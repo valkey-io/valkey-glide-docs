@@ -118,9 +118,19 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```csharp
     using Valkey.Glide;
 
-    await foreach (var key in clusterClient.ScanAsync())
+    async Task ScanAllKeys(GlideClusterClient clusterClient)
     {
-        Console.WriteLine($"Key: {key}");
+        try
+        {
+            await foreach (var key in clusterClient.ScanAsync())
+            {
+                Console.WriteLine($"Key: {key}");
+            }
+        }
+        catch (Errors.TimeoutException)
+        {
+            return;
+        }
     }
     ```
   </ClientTab>
