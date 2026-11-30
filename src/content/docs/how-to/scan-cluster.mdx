@@ -36,6 +36,7 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     import glide.api.GlideClusterClient;
     import glide.api.models.commands.scan.ClusterScanCursor;
     import glide.api.models.exceptions.TimeoutException;
+
     import java.util.LinkedHashSet;
     import java.util.Set;
     import java.util.concurrent.ExecutionException;
@@ -58,11 +59,13 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
             // Optional: release the old cursor's resources instead of waiting for garbage collection.
             cursor.releaseCursorHandle();
             cursor = (ClusterScanCursor) response[0];
+
             final Object[] data = (Object[]) response[1];
             for (Object datum : data) {
                 result.add(datum.toString());
             }
         }
+
         cursor.releaseCursorHandle();
     }
     ```
@@ -173,24 +176,25 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```java
     Set<String> result = new LinkedHashSet<>();
     ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
-    while (!cursor.isFinished()) {
-        final Object[] response =
-                        clusterClient
-                                .scan(
-                                        cursor,
-                                        ScanOptions.builder()
-                                                .matchPattern("key:*")
-                                                .type(ScanOptions.ObjectType.STRING)
-                                                .build())
-                                .get();
-        cursor.releaseCursorHandle();
 
-         cursor = (ClusterScanCursor) response[0];
-         final Object[] data = (Object[]) response[1];
-         for (Object datum : data) {
-               result.add(datum.toString());
-          }
+    ScanOptions options =
+            ScanOptions.builder()
+                    .matchPattern("key:*")
+                    .type(ScanOptions.ObjectType.STRING)
+                    .build();
+
+    while (!cursor.isFinished()) {
+        final Object[] response = clusterClient.scan(cursor, options).get();
+
+        cursor.releaseCursorHandle();
+        cursor = (ClusterScanCursor) response[0];
+
+        final Object[] data = (Object[]) response[1];
+        for (Object datum : data) {
+            result.add(datum.toString());
+        }
     }
+
     cursor.releaseCursorHandle();
     ```
   </ClientTab>
@@ -303,16 +307,21 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```java
     Set<String> result = new LinkedHashSet<>();
     ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
-    while (!cursor.isFinished()) {
-        final Object[] response = clusterClient.scan(cursor, ScanOptions.builder().count(100L).build()).get();
-        cursor.releaseCursorHandle();
 
-         cursor = (ClusterScanCursor) response[0];
-         final Object[] data = (Object[]) response[1];
-          for (Object datum : data) {
-               result.add(datum.toString());
-          }
+    ScanOptions options = ScanOptions.builder().count(100L).build();
+
+    while (!cursor.isFinished()) {
+        final Object[] response = clusterClient.scan(cursor, options).get();
+
+        cursor.releaseCursorHandle();
+        cursor = (ClusterScanCursor) response[0];
+
+        final Object[] data = (Object[]) response[1];
+        for (Object datum : data) {
+            result.add(datum.toString());
+        }
     }
+
     cursor.releaseCursorHandle();
     ```
   </ClientTab>
@@ -416,23 +425,24 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```java
     Set<String> result = new LinkedHashSet<>();
     ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
-    while (!cursor.isFinished()) {
-        final Object[] response =
-                        clusterClient
-                                .scan(
-                                        cursor,
-                                        ScanOptions.builder()
-                                                .type(ScanOptions.ObjectType.STRING)
-                                                .build())
-                                .get();
-        cursor.releaseCursorHandle();
 
-         cursor = (ClusterScanCursor) response[0];
-         final Object[] data = (Object[]) response[1];
-         for (Object datum : data) {
-               result.add(datum.toString());
-          }
+    ScanOptions options =
+            ScanOptions.builder()
+                    .type(ScanOptions.ObjectType.STRING)
+                    .build();
+
+    while (!cursor.isFinished()) {
+        final Object[] response = clusterClient.scan(cursor, options).get();
+
+        cursor.releaseCursorHandle();
+        cursor = (ClusterScanCursor) response[0];
+
+        final Object[] data = (Object[]) response[1];
+        for (Object datum : data) {
+            result.add(datum.toString());
+        }
     }
+
     cursor.releaseCursorHandle();
     ```
   </ClientTab>
