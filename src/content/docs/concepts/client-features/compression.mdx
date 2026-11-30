@@ -78,4 +78,4 @@ These commands are disabled when compression is enabled:
 
 The incompatibility exists because the server operates on stored bytes directly. Since it doesn't know the bytes are compressed,
 operations like `APPEND` would concatenate compressed data, and `STRLEN` would return the compressed length rather than the original length.
-Comparison commands fail for the same reason. Operations like `DELEX`, `DELIFEQ`, and `SET ... IFEQ` incorrectly compare the uncompressed comparison value against the compressed data.
+Comparison commands fail for the same reason. Operations like `DELIFEQ` and `SET ... IFEQ` incorrectly compare the uncompressed comparison value against the compressed data.
