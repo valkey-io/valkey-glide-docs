@@ -17,63 +17,99 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
 <ClientTabs>
   <ClientTab slot="python">
     ```py
-    cursor = ClusterScanCursor()
-    all_keys = []
-    while not cursor.is_finished():
-        cursor, keys = await client.scan(cursor)
-        all_keys.extend(keys)
+    from glide import ClusterScanCursor, TimeoutError
+
+    async def scan_all_keys(client):
+        cursor = ClusterScanCursor()
+        all_keys = []
+        while not cursor.is_finished():
+            try:
+                cursor, keys = await client.scan(cursor)
+            except TimeoutError:
+                return
+            all_keys.extend(keys)
     ```
   </ClientTab>
 
   <ClientTab slot="java">
     ```java
-    String key = "key:test_cluster_scan_simple" + UUID.randomUUID();
-    Map<String, String> expectedData = new LinkedHashMap<>();
-    for (int i = 0; i < 100; i++) {
-        expectedData.put(key + ":" + i, "value " + i);
-    }
+    import glide.api.GlideClusterClient;
+    import glide.api.models.commands.scan.ClusterScanCursor;
+    import glide.api.models.exceptions.TimeoutException;
+    import java.util.LinkedHashSet;
+    import java.util.Set;
+    import java.util.concurrent.ExecutionException;
 
-    Set<String> result = new LinkedHashSet<>();
-    ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
-    while (!cursor.isFinished()) {
-         final Object[] response = clusterClient.scan(cursor).get();
-         cursor.releaseCursorHandle();
+    void scanAllKeys(GlideClusterClient clusterClient)
+            throws ExecutionException, InterruptedException {
+        Set<String> result = new LinkedHashSet<>();
+        ClusterScanCursor cursor = ClusterScanCursor.initialCursor();
+        while (!cursor.isFinished()) {
+            final Object[] response;
+            try {
+                response = clusterClient.scan(cursor).get();
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof TimeoutException) {
+                    return;
+                }
+                throw e;
+            }
 
-         cursor = (ClusterScanCursor) response[0];
-         final Object[] data = (Object[]) response[1];
-         for (Object datum : data) {
-             result.add(datum.toString());
-          }
+            // Optional: release the old cursor's resources instead of waiting for garbage collection.
+            cursor.releaseCursorHandle();
+            cursor = (ClusterScanCursor) response[0];
+            final Object[] data = (Object[]) response[1];
+            for (Object datum : data) {
+                result.add(datum.toString());
+            }
+        }
+        cursor.releaseCursorHandle();
     }
-    cursor.releaseCursorHandle();
     ```
   </ClientTab>
 
   <ClientTab slot="node">
     ```typescript
-    let cursor = new ClusterScanCursor();
-    const allKeys: string[] = [];
-    let keys: string[] = [];
+    import { ClusterScanCursor, GlideClusterClient, TimeoutError } from "@valkey/valkey-glide";
 
-    while (!cursor.isFinished()) {
-        [cursor, keys] = await client.scan(cursor);
-        allKeys.push(...keys);
+    async function scanAllKeys(client: GlideClusterClient) {
+        let cursor = new ClusterScanCursor();
+        const allKeys: string[] = [];
+        let keys: string[] = [];
+
+        while (!cursor.isFinished()) {
+            try {
+                [cursor, keys] = await client.scan(cursor);
+            } catch (error) {
+                if (error instanceof TimeoutError) {
+                    return;
+                }
+                throw error;
+            }
+            allKeys.push(...keys);
+        }
     }
     ```
   </ClientTab>
 
   <ClientTab slot="go">
     ```go
-    cursor := models.NewClusterScanCursor()
-    allKeys := []string{}
+    func scanAllKeys(client *glide.ClusterClient) {
+        cursor := models.NewClusterScanCursor()
+        allKeys := []string{}
 
-    for !cursor.IsFinished() {
-        result, err := client.Scan(context.Background(), cursor)
-        if err != nil {
-            break
+        for !cursor.IsFinished() {
+            result, err := client.Scan(context.Background(), cursor)
+            if err != nil {
+                // The Go cursor needs to be restarted after any error.
+                if _, ok := err.(*glide.TimeoutError); ok {
+                    return
+                }
+                panic(err)
+            }
+            allKeys = append(allKeys, result.Keys...)
+            cursor = result.Cursor
         }
-        allKeys = append(allKeys, result.Keys...)
-        cursor = result.Cursor
     }
     ```
   </ClientTab>
@@ -110,10 +146,6 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```
   </ClientTab>
 </ClientTabs>
-
-:::note
-Each scan iteration is bounded by the client's request timeout. To handle timeouts and resume a scan, see [Timeouts and Retries](/concepts/client-features/cluster-scan#timeouts-and-retries).
-:::
 
 ## Scan Using Patterns
 
