@@ -86,3 +86,62 @@ When these commands receive keys that map to multiple slots, they are called mul
 GLIDE supports efficient handling of these commands routing them across the cluster.
 
 For more on multi-slot commands, see this [section](/concepts/client-features/multi-slot-command-handling).
+
+## Multi-Node Routes
+
+Some commands sent to several nodes, such as `info()` with the `allPrimaries` route (its default in cluster mode) or `allNodes`, return one reply per node, keyed by node address. Other multi-node commands combine the replies into one value; for example, `DBSIZE` returns the sum of the per-node counts. For commands that return per-node replies, if any node fails, the command rejects with the first error and the replies from healthy nodes are lost, similar to [multi-slot commands](/concepts/client-features/multi-slot-command-handling).
+
+### Partial results (Node.js only)
+
+The Node.js `GlideClusterClient.info()` accepts `allowPartialResults: true` alongside the usual `sections` and `route` options. Use it for monitoring and health checks that query all primaries, so that one slow or unreachable node does not discard the replies from healthy nodes.
+
+With a multi-node route (all primaries by default, or `"allNodes"`), `info()` resolves to a record with one entry per target node, keyed by `host:port`. Each value is either that node's INFO string or an error for that node:
+
+- `TimeoutError`: the node did not answer in time.
+- `ConnectionError`: the client has no connection to the node, or lost it.
+- `RequestError`: any other failure, for example an ACL denial.
+
+`TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first.
+
+The promise does not reject because some or all nodes failed. It still rejects if no node can be reached at all, or with `TimeoutError` if the whole call has not settled shortly after `requestTimeout`. This is similar to running a batch with `raiseOnError: false` (see [Raise on Error](/concepts/client-features/batch-commands#error-handling---raise-on-error)).
+
+A single-node route, such as `route: "randomNode"`, returns the plain string reply, and the option has no effect.
+
+```typescript
+import {
+    ConnectionError,
+    InfoOptions,
+    RequestError,
+    TimeoutError,
+} from "@valkey/valkey-glide";
+
+// `client` is a GlideClusterClient.
+const result = await client.info({
+    sections: [InfoOptions.Server],
+    allowPartialResults: true,
+});
+
+if (typeof result === "string") {
+    // Single-node route: the reply is a plain string.
+    console.log(result);
+} else {
+    for (const [address, reply] of Object.entries(result)) {
+        // TimeoutError and ConnectionError extend RequestError, so check them first.
+        if (reply instanceof TimeoutError) {
+            console.log(`${address} did not answer in time`);
+        } else if (reply instanceof ConnectionError) {
+            console.log(`${address} is not connected: ${reply.message}`);
+        } else if (reply instanceof RequestError) {
+            console.log(`${address} failed: ${reply.message}`);
+        } else {
+            console.log(`${address}:\n${reply}`);
+        }
+    }
+}
+```
+
+Only `info()` honors this option. Other commands do not support it; `customCommand`, for example, ignores the option at runtime and keeps the fail-fast behavior. Omitting the option keeps the existing behavior and the `ClusterResponse<string>` return type.
+
+:::note
+Passing `allowPartialResults: false` still gives the partial-results TypeScript return type, `string | Record<string, string | RequestError>`, although the call behaves fail-fast at runtime. Omit the option to get `ClusterResponse<string>`.
+:::
