@@ -95,7 +95,7 @@ Some commands sent to several nodes, such as `INFO` with the all-primaries route
 
 ### Partial results
 
-Partial results are available for `INFO` in the Java, Node.js, and Go cluster clients only. Use them for monitoring and health checks that query all primaries, so that one slow or unreachable node does not discard the replies from healthy nodes.
+Partial results are available for `INFO` in the Java, Python, Node.js, and Go cluster clients only. Use them for monitoring and health checks that query all primaries, so that one slow or unreachable node does not discard the replies from healthy nodes.
 
 With a multi-node route (all primaries by default, or all nodes), the result has one entry per target node, keyed by `host:port`. Each entry holds that node's INFO reply or an error for that node:
 
@@ -171,6 +171,45 @@ A single-node route, such as a random node, returns the plain string reply, and 
         }
     }
     ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    `GlideClusterClient.info()` accepts the keyword-only argument `allow_partial_results=True` alongside the usual `sections` and `route` arguments. With a multi-node route (all primaries by default, or `AllNodes()`), `info()` returns a `dict` keyed by node address as `bytes` (for example `b"host:port"`). Each value is either that node's INFO reply as `bytes` or an error for that node:
+
+    - `TimeoutError`: the node did not answer in time.
+    - `ConnectionError`: the client has no connection to the node, or lost it.
+    - `RequestError`: any other failure, for example an ACL denial.
+
+    `TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first. These are GLIDE classes imported from `glide` (or `glide_sync` for the sync client); Python's built-in `TimeoutError` and `ConnectionError` share the names but won't match.
+
+    The call does not raise because some or all nodes failed. It still raises if no node can be reached at all, or raises `TimeoutError` if the whole call has not finished shortly after `request_timeout`.
+
+    A single-node route, such as `RandomNode()`, returns the plain `bytes` reply, and the option has no effect.
+
+    ```python
+    from glide import ConnectionError, InfoSection, RequestError, TimeoutError
+
+    # `client` is a GlideClusterClient.
+    result = await client.info([InfoSection.SERVER], allow_partial_results=True)
+
+    if isinstance(result, bytes):
+        # Single-node route: the reply is a plain bytes string.
+        print(result.decode())
+    else:
+        for address, reply in result.items():
+            node = address.decode()
+            # TimeoutError and ConnectionError extend RequestError, so check them first.
+            if isinstance(reply, TimeoutError):
+                print(f"{node} did not answer in time")
+            elif isinstance(reply, ConnectionError):
+                print(f"{node} is not connected: {reply}")
+            elif isinstance(reply, RequestError):
+                print(f"{node} failed: {reply}")
+            else:
+                print(f"{node}:\n{reply.decode()}")
+    ```
+
+    The sync client (`glide_sync`) has the same API; call `info()` without `await`. Only `info()` takes this option; `custom_command()` has no such parameter, and passing it raises Python's `TypeError`. Omitting the option, or passing a literal `False`, keeps the existing behavior and the `TClusterResponse[bytes]` return type. Passing a `bool` such as `True` or a variable gives `Union[bytes, Dict[bytes, Union[bytes, RequestError]]]`.
   </ClientTab>
 
   <ClientTab slot="node">
