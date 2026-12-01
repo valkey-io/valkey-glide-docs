@@ -26,9 +26,9 @@
           "docs": "/how-to/connections/address-resolver/"
         },
         "data_compression": {
-          "displayName": "Data Compression",
+          "displayName": "Transparent Compression",
           "description": "Compresses supported values in the client before sending them to the server.",
-          "docs": "/concepts/client-features/compression/"
+          "docs": "/concepts/client-features/transparent-compression/"
         },
         "custom_commands": {
           "displayName": "Custom Commands",

@@ -172,11 +172,6 @@
     background: var(--sl-color-accent-low);
   }
 
-  .compression-value-anatomy figcaption {
-    color: var(--sl-color-gray-3);
-    font-size: var(--sl-text-sm);
-  }
-
   @media (max-width: 30rem) {
     .compression-value-row {
       grid-template-columns: minmax(0, 1fr);
