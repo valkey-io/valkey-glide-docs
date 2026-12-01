@@ -95,7 +95,7 @@ Some commands sent to several nodes, such as `INFO` with the all-primaries route
 
 ### Partial results
 
-Partial results are available for `INFO` in the Node.js and Go cluster clients only. Use them for monitoring and health checks that query all primaries, so that one slow or unreachable node does not discard the replies from healthy nodes.
+Partial results are available for `INFO` in the Java, Node.js, and Go cluster clients only. Use them for monitoring and health checks that query all primaries, so that one slow or unreachable node does not discard the replies from healthy nodes.
 
 With a multi-node route (all primaries by default, or all nodes), the result has one entry per target node, keyed by `host:port`. Each entry holds that node's INFO reply or an error for that node:
 
@@ -108,6 +108,71 @@ The call does not fail because some or all target nodes failed. It still fails i
 A single-node route, such as a random node, returns the plain string reply, and that node's failure fails the call as usual.
 
 <ClientTabs>
+  <ClientTab slot="java">
+    Java uses a separate method, `infoWithPartialResults`, on `GlideClusterClient` rather than an option on `info`, because the return type of `info` (`ClusterValue<String>`) cannot hold a per-node error. `info` is unchanged.
+
+    ```java
+    CompletableFuture<ClusterValue<Object>> infoWithPartialResults();
+    CompletableFuture<ClusterValue<Object>> infoWithPartialResults(Route route);
+    CompletableFuture<ClusterValue<Object>> infoWithPartialResults(Section[] sections);
+    CompletableFuture<ClusterValue<Object>> infoWithPartialResults(Section[] sections, Route route);
+    ```
+
+    Without a route, it goes to all primaries. An empty `sections` array means `Section.DEFAULT`. With all primaries or `ALL_NODES`, `getMultiValue()` returns a `Map<String, Object>` keyed by node address (`host:port`). Each value is either the node's INFO reply `String` or one of these exceptions from `glide.api.models.exceptions`:
+
+    - `TimeoutException`: the node did not answer in time.
+    - `ConnectionException`: the client lost its connection to the node, or has no connection to it.
+    - `RequestException`: any other failure, for example an ACL denial.
+
+    These are sibling subclasses of `GlideException`, so test entries with `instanceof GlideException` or `!(value instanceof String)`. A check for `instanceof RequestException` misses timeouts and connection errors.
+
+    A per-node failure is a value in the map, and the future completes normally even if every target node fails. The future completes exceptionally (`get()` throws an `ExecutionException` whose cause is a `GlideException` subclass) when the client has no connection to any target node, or with a `TimeoutException` if the call has not finished shortly after the request timeout.
+
+    A single-node route, for example `SimpleSingleNodeRoute.RANDOM` or a `ByAddressRoute`, returns the plain string reply through `getSingleValue()`. That node's failure fails the call, as with `info`. Only `INFO` has this API in Java.
+
+    ```java
+    import glide.api.models.ClusterValue;
+    import glide.api.models.commands.InfoOptions.Section;
+    import glide.api.models.exceptions.ConnectionException;
+    import glide.api.models.exceptions.GlideException;
+    // GLIDE's TimeoutException, not java.util.concurrent.TimeoutException.
+    import glide.api.models.exceptions.TimeoutException;
+    import java.util.Map;
+    import java.util.concurrent.ExecutionException;
+
+    // `client` is a GlideClusterClient; the enclosing method declares `throws InterruptedException`.
+    ClusterValue<Object> result;
+    try {
+        result = client.infoWithPartialResults(new Section[] {Section.SERVER}).get();
+    } catch (ExecutionException e) {
+        // No target node could be reached, or the whole call timed out.
+        System.out.println("INFO failed: " + e.getCause());
+        return;
+    }
+
+    if (result.hasSingleData()) {
+        // Single-node route: the reply is a plain string.
+        System.out.println(result.getSingleValue());
+        return;
+    }
+
+    for (Map.Entry<String, Object> entry : result.getMultiValue().entrySet()) {
+        String address = entry.getKey();
+        Object reply = entry.getValue();
+        if (reply instanceof String) {
+            System.out.println(address + ":\n" + reply);
+        } else if (reply instanceof TimeoutException) {
+            System.out.println(address + " did not answer in time");
+        } else if (reply instanceof ConnectionException) {
+            System.out.println(address + " is not connected: " + ((GlideException) reply).getMessage());
+        } else if (reply instanceof GlideException) {
+            // RequestException: any other failure.
+            System.out.println(address + " failed: " + ((GlideException) reply).getMessage());
+        }
+    }
+    ```
+  </ClientTab>
+
   <ClientTab slot="node">
     `GlideClusterClient.info()` accepts `allowPartialResults: true` alongside the usual `sections` and `route` options. With a multi-node route (all primaries by default, or `"allNodes"`), `info()` resolves to a record keyed by `host:port`. Each value is either that node's INFO string or an error for that node:
 
