@@ -303,6 +303,8 @@ Use `INFO MODULES` or `MODULE LIST` command to see the status of all loaded modu
     // $result[0] == 2
     // $result[1] contains "{hash}:0" and "{hash}:1" with their vector values
     ```
+
+    The PHP builders also cover `FT.AGGREGATE` (`FtAggregateBuilder`), `FT.HYBRID` (`FtHybridBuilder`), and `FT.CURSOR` (`ftCursorRead()` and `ftCursorDel()`). See [Valkey Search 1.3 Features (PHP)](#valkey-search-13-features-php). FT.* methods called inside `multi()` or `pipeline()` run immediately and are not part of the `exec()` result. `ftHybrid()` always reads from the primary. On a standalone client, use `READ_FROM_PRIMARY` for queries that open a cursor.
   </ClientTab>
 
   <ClientTab slot="csharp">
@@ -1350,6 +1352,319 @@ client.ft_create(idx,
   filter: "@age > 18",
   score_field: "boost",
   no_highlight: true)
+```
+
+## Valkey Search 1.3 Features (PHP)
+
+These features require valkey-search 1.3 and the PHP client release v2.7 (unreleased). The snippets below assume a connected `$client` (`ValkeyGlide` or `ValkeyGlideCluster`) and an existing index named `idx`. Fields used below: a TEXT field `title`, a NUMERIC field `price`, a TAG field `category`, and a VECTOR field `vec` with two dimensions. Builder classes live in the `ValkeyGlide\Search` namespace.
+
+:::note
+`ftCreate()` and `ftSearch()` now send float values in shortest round-trip form instead of `%.6g`.
+:::
+
+### Restrict a Search to Specific Keys
+
+Call `inKeys()` to search only the listed keys. An empty array sends `INKEYS 0` and matches nothing. Not calling `inKeys()` omits `INKEYS` and applies no restriction.
+
+```php
+use ValkeyGlide\Search\{FtSearchBuilder};
+
+$result = $client->ftSearch(
+    (new FtSearchBuilder())
+        ->index('idx')
+        ->query('@title:hello')
+        ->inKeys(['doc:1', 'doc:2'])
+);
+
+// Matches nothing.
+$client->ftSearch((new FtSearchBuilder())->index('idx')->query('*')->inKeys([]));
+```
+
+### Count Matches Without Fetching Documents
+
+`count()` returns only the number of matches. It sends `LIMIT 0 0`, so it cannot be combined with `limit()`.
+
+```php
+use ValkeyGlide\Search\{FtSearchBuilder};
+
+$result = $client->ftSearch(
+    (new FtSearchBuilder())->index('idx')->query('@title:hello')->count()
+);
+echo $result[0]; // 2
+```
+
+### Use New Aggregate Reducers
+
+`FtReducer` has factory methods for `TOLIST`, `FIRST_VALUE`, and `RANDOM_SAMPLE`. Pass them to `groupBy()`.
+
+```php
+use ValkeyGlide\Search\{FtAggregateBuilder, FtReducer};
+
+$rows = $client->ftAggregate(
+    (new FtAggregateBuilder())
+        ->index('idx')
+        ->query('*')
+        ->load(['category', 'price'])
+        ->groupBy(['@category'], [
+            FtReducer::toList('@price')->as('prices'),
+            FtReducer::firstValue('@price', '@price', 'DESC')->as('max_price'),
+            FtReducer::randomSample('@price', 2)->as('sample'),
+        ])
+);
+```
+
+- `toList()` removes duplicates and nil values, and keeps the order in which values are first seen.
+- `firstValue()` throws `ValkeyGlideException` if you set `$order` without `$by`. Without `$by`, the first record encountered wins. With `$by`, the smallest value wins (`'ASC'`, the default) or the largest (`'DESC'`).
+- `randomSample()` takes a size from 0 to 1000. The server rejects other values.
+
+### Score and Rank Results
+
+Call `withScores()` on `FtSearchBuilder` to get a relevance score for each document. `BM25STD` is the only accepted `scorer()`.
+
+```php
+use ValkeyGlide\Search\{FtSearchBuilder};
+
+$result = $client->ftSearch(
+    (new FtSearchBuilder())->index('idx')->query('hello')->withScores()->scorer('BM25STD')
+);
+
+$docs = $result[1]; // [key, value, key, value, ...]
+for ($i = 0; $i < count($docs); $i += 2) {
+    [$score, $fields] = $docs[$i + 1]; // value is [score, field_map]
+    echo $docs[$i] . ' ' . (float) $score . "\n";
+}
+```
+
+Combined with `withSortKeys()`, each value is `[score, sort_key, field_map]`.
+
+For `FT.AGGREGATE`, call `addScores()` on `FtAggregateBuilder` to expose the score as `@__score`.
+
+```php
+use ValkeyGlide\Search\{FtAggregateBuilder};
+
+$rows = $client->ftAggregate(
+    (new FtAggregateBuilder())
+        ->index('idx')
+        ->query('hello')
+        ->addScores()
+        ->scorer('BM25STD')
+        ->load(['title'])
+        ->sortBy(['@__score' => 'DESC'])
+);
+```
+
+### Page Through Results with Cursors
+
+Call `withCursor()` on `FtAggregateBuilder` to get results in pages. The reply is `[rows, cursor_id]`, and a `cursor_id` of `0` means there are no more pages.
+
+```php
+use ValkeyGlide\Search\{FtAggregateBuilder};
+
+[$rows, $cursorId] = $client->ftAggregate(
+    (new FtAggregateBuilder())
+        ->index('idx')
+        ->query('*')
+        ->load(['title'])
+        ->withCursor(count: 5)
+);
+
+while ($cursorId !== 0) {
+    [$rows, $cursorId] = $client->ftCursorRead('idx', $cursorId);
+}
+```
+
+`withCursor()` accepts `$count` (rows per page) and `$maxIdle` (idle time in milliseconds before the server discards the cursor). `ftCursorRead()` takes an optional third argument, `$count`, to change the page size for that read.
+
+To discard a cursor before it is exhausted:
+
+```php
+$client->ftCursorDel('idx', $cursorId); // true
+```
+
+:::note
+`ValkeyGlideCluster` sends paged queries and every `ftCursorRead()` and `ftCursorDel()` to the primary of the index's slot, regardless of the read strategy.
+
+On a standalone `ValkeyGlide` client with `READ_FROM_PREFER_REPLICA` or an AZ affinity strategy, the cursor can open on a replica, and `ftCursorRead()` and `ftCursorDel()` then fail with `Cursor: not found`. Use `READ_FROM_PRIMARY` for cursor queries on standalone clients. `ftHybrid()` always reads from the primary.
+:::
+
+- Reading an unknown or deleted cursor id throws.
+- Cursors opened by `ftHybrid()` are read and deleted the same way.
+
+### Combine Text and Vector Search with FT.HYBRID
+
+`$client->ftHybrid(FtHybridBuilder $builder)` runs a text query and a vector similarity search together and fuses the results.
+
+Pass the query vector as raw bytes in the `vector` argument of `vsim()`.
+
+```php
+use ValkeyGlide\Search\{FtHybridBuilder};
+
+// Two float32 values in little-endian order.
+$q = pack('g*', 1.0, 1.0);
+
+$rows = $client->ftHybrid(
+    (new FtHybridBuilder())
+        ->index('idx')
+        ->search('hello')
+        ->vsim('vec', vector: $q, k: 5)
+);
+// Each row contains __key and __score by default.
+```
+
+To reference a query parameter instead, pass a `$name` string as `paramRef` and supply the value in `params()`. `vsim()` throws `ValkeyGlideException` unless exactly one of `vector` or `paramRef` is given, or if `paramRef` does not start with `$`.
+
+```php
+use ValkeyGlide\Search\{FtHybridBuilder};
+
+// $q is the vector from the previous example.
+$rows = $client->ftHybrid(
+    (new FtHybridBuilder())
+        ->index('idx')
+        ->search('hello')
+        ->vsim('vec', paramRef: '$myvec', k: 5)
+        ->params(['myvec' => $q])
+);
+```
+
+`search()` takes the query plus `scorer` and `yieldScoreAs`. `vsim()` takes the field name (without a leading `@`), `vector` or `paramRef`, `k`, `efRuntime`, `shardKRatio`, `yieldScoreAs`, and `filter`. Build `filter` with `FtHybridBuilder::vsimFilter($expression, $policy, $batchSize)`, where `$policy` is `'ADHOC'` or `'BATCHES'`.
+
+#### Choose a Fusion Method
+
+Call one of the following on the builder:
+
+```php
+use ValkeyGlide\Search\{FtHybridBuilder};
+
+$builder = (new FtHybridBuilder())->index('idx')->search('hello')->vsim('vec', vector: $q);
+
+$builder->combineRrf(constant: 60.0, window: 20, yieldScoreAs: 'fused');
+
+// Set both alpha and beta, or neither.
+$builder->combineLinear(alpha: 1.0, beta: 0.0);
+
+// Reference arm scores by their yieldScoreAs names, or use
+// @__search_score and @__vector_score.
+$builder->combineFunction('@ss + @vs');
+```
+
+#### Filter, Fuse, and Page
+
+This example filters the vector arm, fuses with RRF, filters the fused rows, and pages the output.
+
+```php
+use ValkeyGlide\Search\{FtHybridBuilder};
+
+// $q is the vector from the first FT.HYBRID example.
+[$rows, $cursorId] = $client->ftHybrid(
+    (new FtHybridBuilder())
+        ->index('idx')
+        ->search('hello', yieldScoreAs: 'ss')
+        ->vsim('vec', vector: $q, k: 5, yieldScoreAs: 'vs',
+            filter: FtHybridBuilder::vsimFilter('@title:hello', 'BATCHES'))
+        ->combineRrf(constant: 60.0)
+        ->filter('@ss > 0')
+        ->withCursor(count: 10)
+);
+
+while ($cursorId !== 0) {
+    [$rows, $cursorId] = $client->ftCursorRead('idx', $cursorId);
+}
+```
+
+Other builder methods: `localOnly()`, `timeout()`, `params()`, `dialect()`, `load()` or `loadAll()`, and the pipeline methods `groupBy()`, `sortBy()`, `apply()`, and `limit()`. `params()` values are used by `$name` vector references and by `filter()` and `apply()` expressions. They are not substituted in the `search()` query text.
+
+:::note
+- `k` defaults to 10.
+- Results are limited to 10 rows unless you call `limit()`, for example `->limit(0, 20)`. This also applies when you page with a cursor.
+- The search arm cannot be a vector (KNN) query.
+- The server rejects any `dialect` other than 2.
+- `load()` must not include either arm's `yieldScoreAs` alias.
+:::
+
+### Load Fields with Aliases
+
+Each `load()` entry is a field name or a `LoadField`. This works in `FtAggregateBuilder` and `FtHybridBuilder`.
+
+```php
+use ValkeyGlide\Search\{FtAggregateBuilder, LoadField};
+
+$rows = $client->ftAggregate(
+    (new FtAggregateBuilder())
+        ->index('idx')
+        ->query('*')
+        ->load(['title', new LoadField('price', 'cost')])
+);
+// Each row has a "cost" field instead of "price".
+```
+
+:::caution
+Aliases need `search.emulate-release` set to 1.3.0 or later. Otherwise the server returns `Index: field AS does not exist`. The client does not check this.
+:::
+
+### Avoid Client-Side Errors
+
+The builders throw `ValkeyGlideException` before the command is sent in these cases:
+
+- `FtSearchBuilder` sets both `count()` and `limit()`.
+- `FtReducer::firstValue()` sets `$order` without `$by`.
+- An `FtTextField`, `FtTagField`, or `FtNumericField` sets `unf()` without `sortable()` (`FtTextField: unf() requires sortable() to be set`).
+- `FtCreateBuilder::filter()` receives an empty string.
+- `FtHybridBuilder::vsim()` gets neither or both of `vector` and `paramRef`, or a `paramRef` that does not start with `$`.
+- `FtHybridBuilder::vsimFilter()` sets `$batchSize` without policy `'BATCHES'`.
+- `vsim()` sets `efRuntime` with a filter whose policy is `'ADHOC'`.
+- `combineRrf()` gets a negative `constant`.
+- `combineLinear()` sets only one of `alpha` or `beta`.
+- `FtHybridBuilder::load()` gets an entry that is neither a string nor a `LoadField`.
+
+These cases raise `E_USER_DEPRECATED` but still send the command:
+
+- `FtSearchBuilder::withSortKeys()` without `sortBy()`. The sort keys are always empty.
+- An `FtAggregateBuilder::load()` entry that is neither a string nor a `LoadField`.
+
+```php
+use ValkeyGlide\Search\{FtCreateBuilder, FtTextField};
+
+try {
+    $client->ftCreate(
+        (new FtCreateBuilder())
+            ->index('idx')
+            ->addField((new FtTextField('title'))->unf())
+    );
+} catch (\ValkeyGlideException $e) {
+    echo $e->getMessage(); // FtTextField: unf() requires sortable() to be set
+}
+```
+
+:::caution
+FT.* methods called inside `multi()` or `pipeline()` run immediately and are not part of the `exec()` result.
+:::
+
+### Create Indexes with RediSearch-Compatible Options
+
+`FtCreateBuilder` and the field classes accept these additional options:
+
+- `'FLOAT16'` or `'BFLOAT16'` as the `$vectorType` argument of `FtVectorField::hnsw()` or `FtVectorField::flat()`. The default is `'FLOAT32'`. You must encode the vector bytes yourself. `BFLOAT16` is the high two bytes of each little-endian `pack('g', $value)`. The server may refuse `BFLOAT16` on CPUs without SIMD BF16 support.
+- `filter()`, an expression that decides which documents the index includes.
+- `scoreField()`, a document field whose numeric value is used as the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
+- `noHighlight()`, which sends `NOHL`. It does nothing on valkey-search and is accepted for RediSearch compatibility.
+- `sortable()->unf()` on an `FtTextField`, `FtTagField`, or `FtNumericField`, which sends `SORTABLE UNF`. `unf()` requires `sortable()`. Vector fields have no `unf()`, and `FtVectorField::sortable()` is accepted but has no effect.
+
+```php
+use ValkeyGlide\Search\{FtCreateBuilder, FtTextField, FtVectorField};
+
+$prefix = '{hash}:';
+
+$client->ftCreate(
+    (new FtCreateBuilder())
+        ->index('idx')
+        ->on('HASH')
+        ->prefix([$prefix])
+        ->filter('@age > 18')
+        ->scoreField('boost')
+        ->noHighlight()
+        ->addField(FtVectorField::flat('vec', 2, 'L2', 'FLOAT16'))
+        ->addField((new FtTextField('title'))->sortable()->unf())
+);
 ```
 
 ## What's Next
