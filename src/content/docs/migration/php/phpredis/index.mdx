@@ -441,6 +441,32 @@ $result = $client->set('key', 'value'); // Returns true (default)
   `OPT_REPLY_LITERAL` affects: `SET`, `MSET`, `SETEX`, `PSETEX`, `SELECT`, `FLUSHDB`, `FLUSHALL`, `RENAME`, `RESTORE`, `CONFIG SET`, `LSET`, `LTRIM`, and `HMSET`.
 </Aside>
 
+### 6. Conditional Delete and Set (IFEQ/IFNE)
+
+`ValkeyGlide::delex()` and `ValkeyGlideCluster::delex()` use the PHPRedis signature `delex(string $key, ?array $options = null)`. `['IFEQ' => $value]` deletes the key only if its value equals `$value`, and `['IFNE' => $value]` only if it differs. Condition names are case-insensitive. `delex()` returns `1` if the key was deleted, `0` otherwise, and `false` on failure. It requires Valkey 9.2+, and works inside `multi()` / `pipeline()` and with `OPT_PREFIX`. `set()` accepts the same conditions (`IFEQ` since Valkey 8.1, `IFNE` since Valkey 9.2).
+
+```php
+$client->set('lock:order:42', 'worker-1');
+$client->delex('lock:order:42', ['IFEQ' => 'worker-2']); // 0, value differs, key kept
+$client->delex('lock:order:42', ['IFEQ' => 'worker-1']); // 1, deleted
+
+$client->set('key', 'new', ['IFNE' => 'old']);           // true unless the current value is 'old'
+```
+
+Valkey GLIDE intentionally differs from PHPRedis in these cases:
+
+* **No valid condition** (`null`, `[]`, only unknown keys, or the flag form `['IFNE']`): returns `false` without sending anything. PHPRedis sends `DELEX key`, which deletes the key unconditionally.
+* **Non-string comparison value** (for example, `['IFEQ' => 42]`): returns `false` without sending anything.
+* **Conflicting or duplicate conditions** (`IFEQ` with `IFNE`, or the same condition under different spellings such as `'IFEQ'` and `'ifeq'`): all conditions are sent and the server rejects the command (`DELEX`: wrong number of arguments; `SET`: syntax error). The call returns `false`. PHPRedis uses the first condition for `delex()` and the last for `set()`. This also changes `set()`, which in v1.2.0 used the last of duplicate `IFEQ` conditions.
+* **Unknown option keys** are ignored without a warning.
+* **`IFDEQ` / `IFDNE`** are not supported because Valkey does not implement them.
+
+`getLastError()` contains the server error for conflicting or duplicate conditions. It is not updated when no valid condition or a non-string value is given, because nothing is sent.
+
+:::caution
+`delex()` and `set()` with `IFEQ` or `IFNE` are not supported when [compression](/concepts/client-features/compression/) is enabled. glide-core rejects the command, the call returns `false`, and `getLastError()` contains "incompatible with compression".
+:::
+
 ## Advanced Features
 
 ### Pub/Sub
