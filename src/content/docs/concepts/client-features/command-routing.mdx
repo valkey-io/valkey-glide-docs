@@ -3,6 +3,8 @@ title: Command Routing
 description: How Valkey GLIDE routes commands to the correct nodes in a cluster
 ---
 
+import { ClientTab, ClientTabs } from '@components/client-tabs';
+
 import { Aside } from '@astrojs/starlight/components';
 
 Valkey GLIDE can determine and route commands efficiently to nodes in a Valkey (or Redis) cluster. This section will go over how command routing works in Valkey GLIDE.
@@ -89,59 +91,137 @@ For more on multi-slot commands, see this [section](/concepts/client-features/mu
 
 ## Multi-Node Routes
 
-Some commands sent to several nodes, such as `info()` with the `allPrimaries` route (its default in cluster mode) or `allNodes`, return one reply per node, keyed by node address. Other multi-node commands combine the replies into one value; for example, `DBSIZE` returns the sum of the per-node counts. For commands that return per-node replies, if any node fails, the command rejects with the first error and the replies from healthy nodes are lost, similar to [multi-slot commands](/concepts/client-features/multi-slot-command-handling).
+Some commands sent to several nodes, such as `INFO` with the all-primaries route (its default in cluster mode) or the all-nodes route, return one reply per node, keyed by node address. Other multi-node commands combine the replies into one value; for example, `DBSIZE` returns the sum of the per-node counts. For commands that return per-node replies, if any node fails, the command fails with the first error and the replies from healthy nodes are lost, similar to [multi-slot commands](/concepts/client-features/multi-slot-command-handling).
 
-### Partial results (Node.js only)
+### Partial results
 
-The Node.js `GlideClusterClient.info()` accepts `allowPartialResults: true` alongside the usual `sections` and `route` options. Use it for monitoring and health checks that query all primaries, so that one slow or unreachable node does not discard the replies from healthy nodes.
+Partial results are available for `INFO` in the Node.js and Go cluster clients only. Use them for monitoring and health checks that query all primaries, so that one slow or unreachable node does not discard the replies from healthy nodes.
 
-With a multi-node route (all primaries by default, or `"allNodes"`), `info()` resolves to a record with one entry per target node, keyed by `host:port`. Each value is either that node's INFO string or an error for that node:
+With a multi-node route (all primaries by default, or all nodes), the result has one entry per target node, keyed by `host:port`. Each entry holds that node's INFO reply or an error for that node:
 
-- `TimeoutError`: the node did not answer in time.
-- `ConnectionError`: the client has no connection to the node, or lost it.
-- `RequestError`: any other failure, for example an ACL denial.
+- A timeout error if the node did not answer in time.
+- A connection error if the client has no connection to the node, or lost it.
+- A general error for any other failure, for example an ACL denial.
 
-`TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first.
+The call does not fail because some or all target nodes failed. It still fails if the client has no connection to any target node, or with a timeout error if the whole call has not finished shortly after the request timeout. This is similar to running a batch with `raiseOnError: false` (see [Raise on Error](/concepts/client-features/batch-commands#error-handling---raise-on-error)).
 
-The promise does not reject because some or all nodes failed. It still rejects if no node can be reached at all, or with `TimeoutError` if the whole call has not settled shortly after `requestTimeout`. This is similar to running a batch with `raiseOnError: false` (see [Raise on Error](/concepts/client-features/batch-commands#error-handling---raise-on-error)).
+A single-node route, such as a random node, returns the plain string reply, and that node's failure fails the call as usual.
 
-A single-node route, such as `route: "randomNode"`, returns the plain string reply, and the option has no effect.
+<ClientTabs>
+  <ClientTab slot="node">
+    `GlideClusterClient.info()` accepts `allowPartialResults: true` alongside the usual `sections` and `route` options. With a multi-node route (all primaries by default, or `"allNodes"`), `info()` resolves to a record keyed by `host:port`. Each value is either that node's INFO string or an error for that node:
 
-```typescript
-import {
-    ConnectionError,
-    InfoOptions,
-    RequestError,
-    TimeoutError,
-} from "@valkey/valkey-glide";
+    - `TimeoutError`: the node did not answer in time.
+    - `ConnectionError`: the client has no connection to the node, or lost it.
+    - `RequestError`: any other failure, for example an ACL denial.
 
-// `client` is a GlideClusterClient.
-const result = await client.info({
-    sections: [InfoOptions.Server],
-    allowPartialResults: true,
-});
+    `TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first.
 
-if (typeof result === "string") {
-    // Single-node route: the reply is a plain string.
-    console.log(result);
-} else {
-    for (const [address, reply] of Object.entries(result)) {
-        // TimeoutError and ConnectionError extend RequestError, so check them first.
-        if (reply instanceof TimeoutError) {
-            console.log(`${address} did not answer in time`);
-        } else if (reply instanceof ConnectionError) {
-            console.log(`${address} is not connected: ${reply.message}`);
-        } else if (reply instanceof RequestError) {
-            console.log(`${address} failed: ${reply.message}`);
-        } else {
-            console.log(`${address}:\n${reply}`);
+    The promise does not reject because some or all nodes failed. It still rejects if no node can be reached at all, or with `TimeoutError` if the whole call has not settled shortly after `requestTimeout`.
+
+    A single-node route, such as `route: "randomNode"`, returns the plain string reply, and the option has no effect.
+
+    ```typescript
+    import {
+        ConnectionError,
+        InfoOptions,
+        RequestError,
+        TimeoutError,
+    } from "@valkey/valkey-glide";
+
+    // `client` is a GlideClusterClient.
+    const result = await client.info({
+        sections: [InfoOptions.Server],
+        allowPartialResults: true,
+    });
+
+    if (typeof result === "string") {
+        // Single-node route: the reply is a plain string.
+        console.log(result);
+    } else {
+        for (const [address, reply] of Object.entries(result)) {
+            // TimeoutError and ConnectionError extend RequestError, so check them first.
+            if (reply instanceof TimeoutError) {
+                console.log(`${address} did not answer in time`);
+            } else if (reply instanceof ConnectionError) {
+                console.log(`${address} is not connected: ${reply.message}`);
+            } else if (reply instanceof RequestError) {
+                console.log(`${address} failed: ${reply.message}`);
+            } else {
+                console.log(`${address}:\n${reply}`);
+            }
         }
     }
-}
-```
+    ```
 
-Only `info()` honors this option. Other commands do not support it; `customCommand`, for example, ignores the option at runtime and keeps the fail-fast behavior. Omitting the option keeps the existing behavior and the `ClusterResponse<string>` return type.
+    Only `info()` honors this option. Other commands do not support it; `customCommand`, for example, ignores the option at runtime and keeps the fail-fast behavior. Omitting the option keeps the existing behavior and the `ClusterResponse<string>` return type.
 
-:::note
-Passing `allowPartialResults: false` still gives the partial-results TypeScript return type, `string | Record<string, string | RequestError>`, although the call behaves fail-fast at runtime. Omit the option to get `ClusterResponse<string>`.
-:::
+    :::note
+    Passing `allowPartialResults: false` still gives the partial-results TypeScript return type, `string | Record<string, string | RequestError>`, although the call behaves fail-fast at runtime. Omit the option to get `ClusterResponse<string>`.
+    :::
+  </ClientTab>
+
+  <ClientTab slot="go">
+    `ClusterClient.InfoWithPartialResults` is a separate method rather than an option on `Info` or `InfoWithOptions`, because their return types (`map[string]string`, `models.ClusterValue[string]`) cannot hold a per-node error. It is also declared on `interfaces.ServerManagementClusterCommands`.
+
+    ```go
+    func (client *ClusterClient) InfoWithPartialResults(ctx context.Context, options options.ClusterInfoOptions) (models.ClusterValue[any], error)
+    ```
+
+    It takes the same `options.ClusterInfoOptions` as `InfoWithOptions` (sections and `RouteOption`). Without a route, it goes to all primaries; `config.AllNodes` includes replicas. With a multi-node route, `MultiValue()` returns a `map[string]any` keyed by node address. Each value is one of:
+
+    - A `string`: the node's INFO reply.
+    - A `*glide.TimeoutError`: the node did not answer in time.
+    - A `*glide.DisconnectError`: the client lost its connection to the node, or cannot connect to it.
+    - Another `error`: any other failure, for example an ACL denial. This is the same error a plain `Info` call returns.
+
+    A per-node failure is a value in the map, and the method's own `error` is nil in that case. The returned `error` is non-nil when the client has no connection to any target node, or is a `*glide.TimeoutError` if the call has not finished shortly after the request timeout.
+
+    A single-node route, for example `config.RandomRoute`, returns the plain string reply: `IsSingleValue()` is true and `SingleValue()` holds a `string`. That node's failure fails the call, as with `InfoWithOptions`. Only `INFO` has this API in Go.
+
+    ```go
+    import (
+        "context"
+        "errors"
+        "fmt"
+
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/constants"
+        "github.com/valkey-io/valkey-glide/go/v2/options"
+    )
+
+    // `client` is a *glide.ClusterClient.
+    result, err := client.InfoWithPartialResults(context.Background(), options.ClusterInfoOptions{
+        InfoOptions: &options.InfoOptions{Sections: []constants.Section{constants.Server}},
+    })
+    if err != nil {
+        // No target node could be reached, or the whole call timed out.
+        fmt.Println("INFO failed:", err)
+        return
+    }
+
+    if !result.IsMultiValue() {
+        // Single-node route: the reply is a plain string.
+        fmt.Println(result.SingleValue())
+        return
+    }
+
+    for address, reply := range result.MultiValue() {
+        var timeoutErr *glide.TimeoutError
+        var disconnectErr *glide.DisconnectError
+        switch reply := reply.(type) {
+        case error:
+            if errors.As(reply, &timeoutErr) {
+                fmt.Printf("%s did not answer in time\n", address)
+            } else if errors.As(reply, &disconnectErr) {
+                fmt.Printf("%s is not connected: %v\n", address, reply)
+            } else {
+                fmt.Printf("%s failed: %v\n", address, reply)
+            }
+        case string:
+            fmt.Printf("%s:\n%s\n", address, reply)
+        }
+    }
+    ```
+  </ClientTab>
+</ClientTabs>
