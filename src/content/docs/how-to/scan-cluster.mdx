@@ -111,6 +111,10 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
   </ClientTab>
 </ClientTabs>
 
+:::note
+Starting with GLIDE 2.7, each scan call in Python, Java, Node.js, and Go is bounded by the client's [request timeout](/how-to/connections/timeouts-and-reconnect-strategy). After a timeout, call scan again with the same cursor to resume. In Go, restart from `models.NewClusterScanCursor()` instead. If scans keep timing out, use a smaller `COUNT` or a longer request timeout.
+:::
+
 ## Scan Using Patterns
 
 <ClientTabs>
