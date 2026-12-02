@@ -441,6 +441,16 @@ $result = $client->set('key', 'value'); // Returns true (default)
   `OPT_REPLY_LITERAL` affects: `SET`, `MSET`, `SETEX`, `PSETEX`, `SELECT`, `FLUSHDB`, `FLUSHALL`, `RENAME`, `RESTORE`, `CONFIG SET`, `LSET`, `LTRIM`, and `HMSET`.
 </Aside>
 
+### 6. DELEX compatibility
+
+`delex()` requires Valkey 9.2 or later. PHPRedis calls that use `['IFEQ' => $value]` or `['IFNE' => $value]` with a string value work unchanged.
+
+When migrating other calls:
+
+* PHPRedis with Redis allows `delex($key)`, `delex($key, null)`, and `delex($key, [])` as unconditional deletes. Valkey requires a condition, so GLIDE returns `false`. Use `del($key)` instead.
+* PHPRedis supports the Redis-only `IFDEQ` and `IFDNE` digest conditions. Valkey does not provide an equivalent.
+* GLIDE requires the `IFEQ` or `IFNE` comparison value to be a string. Convert or serialize other values before calling `delex()`.
+
 ## Advanced Features
 
 ### Pub/Sub
