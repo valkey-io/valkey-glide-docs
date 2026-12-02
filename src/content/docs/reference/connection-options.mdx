@@ -450,6 +450,15 @@ It applies to cluster clients only and has no effect on standalone clients.
         WithSearchCoordinator(true)
     ```
   </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $client = new ValkeyGlideCluster(
+        addresses: [['host' => 'localhost', 'port' => 6379]],
+        search_coordinator: true
+    );
+    ```
+  </ClientTab>
 </ClientTabs>
 
 :::caution
