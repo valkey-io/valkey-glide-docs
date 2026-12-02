@@ -1526,7 +1526,7 @@ $rows = $client->ftHybrid(
 );
 ```
 
-`search()` takes the query plus `scorer` and `yieldScoreAs`. `vsim()` takes the field name (without a leading `@`), `vector` or `paramRef`, `k`, `efRuntime`, `shardKRatio`, `yieldScoreAs`, and `filter`. Build `filter` with `FtHybridBuilder::vsimFilter($expression, $policy, $batchSize)`, where `$policy` is `'ADHOC'` or `'BATCHES'`.
+`search()` takes the query plus `scorer` and `yieldScoreAs`. `vsim()` takes the field name (without a leading `@`), `vector` or `paramRef`, `k`, `efRuntime`, `yieldScoreAs`, and `filter`. Build `filter` with `FtHybridBuilder::vsimFilter($expression, $policy)`, where `$policy` is `'ADHOC'` or `'BATCHES'`.
 
 #### Choose a Fusion Method
 
@@ -1607,10 +1607,8 @@ The builders throw `ValkeyGlideException` before the command is sent in these ca
 
 - `FtSearchBuilder` sets both `count()` and `limit()`.
 - `FtReducer::firstValue()` sets `$order` without `$by`.
-- An `FtTextField`, `FtTagField`, or `FtNumericField` sets `unf()` without `sortable()` (`FtTextField: unf() requires sortable() to be set`).
 - `FtCreateBuilder::filter()` receives an empty string.
 - `FtHybridBuilder::vsim()` gets neither or both of `vector` and `paramRef`, or a `paramRef` that does not start with `$`.
-- `FtHybridBuilder::vsimFilter()` sets `$batchSize` without policy `'BATCHES'`.
 - `vsim()` sets `efRuntime` with a filter whose policy is `'ADHOC'`.
 - `combineRrf()` gets a negative `constant`.
 - `combineLinear()` sets only one of `alpha` or `beta`.
@@ -1621,33 +1619,17 @@ These cases raise `E_USER_DEPRECATED` but still send the command:
 - `FtSearchBuilder::withSortKeys()` without `sortBy()`. The sort keys are always empty.
 - An `FtAggregateBuilder::load()` entry that is neither a string nor a `LoadField`.
 
-```php
-use ValkeyGlide\Search\{FtCreateBuilder, FtTextField};
-
-try {
-    $client->ftCreate(
-        (new FtCreateBuilder())
-            ->index('idx')
-            ->addField((new FtTextField('title'))->unf())
-    );
-} catch (\ValkeyGlideException $e) {
-    echo $e->getMessage(); // FtTextField: unf() requires sortable() to be set
-}
-```
-
 :::caution
 FT.* methods called inside `multi()` or `pipeline()` run immediately and are not part of the `exec()` result.
 :::
 
-### Create Indexes with RediSearch-Compatible Options
+### Create Indexes with Additional Options
 
 `FtCreateBuilder` and the field classes accept these additional options:
 
 - `'FLOAT16'` or `'BFLOAT16'` as the `$vectorType` argument of `FtVectorField::hnsw()` or `FtVectorField::flat()`. The default is `'FLOAT32'`. You must encode the vector bytes yourself. `BFLOAT16` is the high two bytes of each little-endian `pack('g', $value)`. The server may refuse `BFLOAT16` on CPUs without SIMD BF16 support.
 - `filter()`, an expression that decides which documents the index includes.
 - `scoreField()`, a document field whose numeric value is used as the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
-- `noHighlight()`, which sends `NOHL`. It does nothing on valkey-search and is accepted for RediSearch compatibility.
-- `sortable()->unf()` on an `FtTextField`, `FtTagField`, or `FtNumericField`, which sends `SORTABLE UNF`. `unf()` requires `sortable()`. Vector fields have no `unf()`, and `FtVectorField::sortable()` is accepted but has no effect.
 
 ```php
 use ValkeyGlide\Search\{FtCreateBuilder, FtTextField, FtVectorField};
@@ -1661,9 +1643,8 @@ $client->ftCreate(
         ->prefix([$prefix])
         ->filter('@age > 18')
         ->scoreField('boost')
-        ->noHighlight()
         ->addField(FtVectorField::flat('vec', 2, 'L2', 'FLOAT16'))
-        ->addField((new FtTextField('title'))->sortable()->unf())
+        ->addField((new FtTextField('title'))->sortable())
 );
 ```
 
