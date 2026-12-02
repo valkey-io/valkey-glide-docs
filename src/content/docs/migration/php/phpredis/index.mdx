@@ -128,14 +128,15 @@ Valkey GLIDE PHP supports flexible connection patterns for compatibility with PH
             ['host' => '127.0.0.1', 'port' => 7000],
             ['host' => '127.0.0.1', 'port' => 7001]
         ],
-        timeout: 2.5
+        timeout: 2.5,  // Connection timeout in seconds
+        auth: ['user', 'password']  // Username and password
     );
     ```
   </TabItem>
 </Tabs>
 
 :::caution
-You cannot mix PHPRedis-style and ValkeyGlide-style parameters in the same call. Choose one style and use it consistently.
+Do not combine PHPRedis-style parameters with `addresses` or with the equivalent Valkey GLIDE parameter: `auth` with `credentials`, a non-zero `read_timeout` with `request_timeout`, or a non-zero `timeout` with `advanced_config['connection_timeout']`.
 :::
 
 ### PHPRedis Compatibility
@@ -309,7 +310,7 @@ $cluster = new ValkeyGlideCluster(
 ```
 
 :::caution
-Cannot mix PHPRedis-style and ValkeyGlide-style parameters.
+Cannot mix PHPRedis-style parameters with `addresses` or with the ValkeyGlide-style parameter they replace. See [Cluster Connection](#cluster-connection).
 :::
 
 ### 2. Method Signatures
