@@ -14,6 +14,16 @@ An Isolated Execution Scope provides a dedicated, per-connection state for runni
 
 Use isolated scopes when you need optimistic concurrency control (OCC) — for example, incrementing a counter only if no other client modified it, or implementing compare-and-swap patterns.
 
+## Why Use an Isolated Scope
+
+Creating a separate client for each transaction isolates `WATCH` state, but each client opens its own connections (to every node in cluster mode) and repeats connection setup and authentication. A scope gives you the isolation without that cost:
+
+- **Correct optimistic locking:** Your `WATCH` keys stay valid until you call `EXEC`, because no other caller uses the connection.
+- **Lighter and faster than a new client:** In cluster mode a scope connects only to the node that owns its key's slot, not to every node. Released scope connections are reused, so later scopes skip the cost of a new connection.
+- **Other callers aren't held up:** Blocking commands, large values, and slow transactions run on the scope's own connection, so the shared client is unaffected.
+
+If you need an atomic `MULTI`/`EXEC` without `WATCH`, use an atomic [batch](/how-to/send-batch-commands/) instead.
+
 ## Acquire a Scope
 
 <ClientTabs>
@@ -261,11 +271,13 @@ These are intentional constraints for this release. Design your application arou
 - **A scope does not outlive its client:** Closing the client, or the pool the client was borrowed from, invalidates any scope still open on it. Further commands on that scope fail.
 - **No automatic reconnection:** If the connection drops mid-scope, the command fails and the scope becomes unusable. Reconnecting silently would return a connection without the `WATCH` keys, queued `MULTI` commands, or tracking registrations the caller is relying on, so an `EXEC` could commit where it should have aborted. Acquire a new scope instead.
 - **Single caller per scope:** Only one coroutine or thread should use a scope at a time. Commands on one scope are serialized, but a scope has a single `WATCH`/`MULTI` state, so two callers sharing it will see each other's queued commands and conflicts. Use one scope per caller.
+- **Create scopes after `fork()`:** In Python, a scope opened in the parent process raises `RuntimeError` in a forked child, and an async client created before the fork refuses new scopes there. Create the client after forking.
 
 ### Known issues
 
 These are being tracked and are expected to be resolved in a future release.
 
+- **A new scope can reuse a dropped connection:** If a scope's connection drops, releasing it and acquiring a new scope can return the same closed connection, so commands keep failing until the connection has been idle for the idle timeout (30 seconds by default). The error says the client will attempt to reconnect, but a scope never reconnects. If a scope keeps failing with a connection error, create a new client to recover.
 - **Cluster scopes without a routing key can fail with `MOVED`:** In Go and Node.js, a scope acquired without a routing key is not pinned by its first keyed command. If that key's slot is not on the slot-0 primary, the command fails with `MOVED`. Always pass a routing key in cluster mode.
 - **Scope replies don't fully match the parent client:** Binary values are corrupted or raise, and binary arguments are not supported in Java and Python. Java decodes string, array, and map replies from `command()`, including responses larger than 16 KiB. In Go and Python, `exec()` can't distinguish a `WATCH` abort from an empty transaction. Server errors are not raised as the binding's GLIDE error type. Scope connections use RESP2 even when the parent client uses RESP3. Use scopes with string data, and don't rely on GLIDE error types for errors raised by scope commands.
 - **Some connection state carries over to the next scope:** Release does not reset `AUTH` identity, `HELLO`/`RESET` protocol changes, `CLIENT NO-EVICT`, or `CLIENT NO-TOUCH`. Don't change connection-level state inside a scope.
