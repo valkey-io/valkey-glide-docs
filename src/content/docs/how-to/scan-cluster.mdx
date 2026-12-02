@@ -17,102 +17,63 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
 <ClientTabs>
   <ClientTab slot="python">
     ```py
-    from glide import ClusterScanCursor, TimeoutError
-
-    async def scan_all_keys(client):
-        cursor = ClusterScanCursor()
-        all_keys = []
-        while not cursor.is_finished():
-            try:
-                cursor, keys = await client.scan(cursor)
-            except TimeoutError:
-                return
-            all_keys.extend(keys)
+    cursor = ClusterScanCursor()
+    all_keys = []
+    while not cursor.is_finished():
+        cursor, keys = await client.scan(cursor)
+        all_keys.extend(keys)
     ```
   </ClientTab>
 
   <ClientTab slot="java">
     ```java
-    import glide.api.GlideClusterClient;
-    import glide.api.models.commands.scan.ClusterScanCursor;
-    import glide.api.models.exceptions.TimeoutException;
-
-    import java.util.LinkedHashSet;
-    import java.util.Set;
-    import java.util.concurrent.ExecutionException;
-
-    void scanAllKeys(GlideClusterClient clusterClient)
-            throws ExecutionException, InterruptedException {
-        Set<String> result = new LinkedHashSet<>();
-        ClusterScanCursor cursor = ClusterScanCursor.initialCursor();
-        while (!cursor.isFinished()) {
-            final Object[] response;
-            try {
-                response = clusterClient.scan(cursor).get();
-            } catch (ExecutionException e) {
-                if (e.getCause() instanceof TimeoutException) {
-                    return;
-                }
-                throw e;
-            }
-
-            // Optional: release the old cursor's resources instead of waiting for garbage collection.
-            cursor.releaseCursorHandle();
-            cursor = (ClusterScanCursor) response[0];
-
-            final Object[] data = (Object[]) response[1];
-            for (Object datum : data) {
-                result.add(datum.toString());
-            }
-        }
-
-        cursor.releaseCursorHandle();
+    String key = "key:test_cluster_scan_simple" + UUID.randomUUID();
+    Map<String, String> expectedData = new LinkedHashMap<>();
+    for (int i = 0; i < 100; i++) {
+        expectedData.put(key + ":" + i, "value " + i);
     }
+
+    Set<String> result = new LinkedHashSet<>();
+    ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
+    while (!cursor.isFinished()) {
+         final Object[] response = clusterClient.scan(cursor).get();
+         cursor.releaseCursorHandle();
+
+         cursor = (ClusterScanCursor) response[0];
+         final Object[] data = (Object[]) response[1];
+         for (Object datum : data) {
+             result.add(datum.toString());
+          }
+    }
+    cursor.releaseCursorHandle();
     ```
   </ClientTab>
 
   <ClientTab slot="node">
     ```typescript
-    import { ClusterScanCursor, GlideClusterClient, TimeoutError } from "@valkey/valkey-glide";
+    let cursor = new ClusterScanCursor();
+    const allKeys: string[] = [];
+    let keys: string[] = [];
 
-    async function scanAllKeys(client: GlideClusterClient) {
-        let cursor = new ClusterScanCursor();
-        const allKeys: string[] = [];
-        let keys: string[] = [];
-
-        while (!cursor.isFinished()) {
-            try {
-                [cursor, keys] = await client.scan(cursor);
-            } catch (error) {
-                if (error instanceof TimeoutError) {
-                    return;
-                }
-                throw error;
-            }
-            allKeys.push(...keys);
-        }
+    while (!cursor.isFinished()) {
+        [cursor, keys] = await client.scan(cursor);
+        allKeys.push(...keys);
     }
     ```
   </ClientTab>
 
   <ClientTab slot="go">
     ```go
-    func scanAllKeys(client *glide.ClusterClient) {
-        cursor := models.NewClusterScanCursor()
-        allKeys := []string{}
+    cursor := models.NewClusterScanCursor()
+    allKeys := []string{}
 
-        for !cursor.IsFinished() {
-            result, err := client.Scan(context.Background(), cursor)
-            if err != nil {
-                // The Go cursor needs to be restarted after any error.
-                if _, ok := err.(*glide.TimeoutError); ok {
-                    return
-                }
-                panic(err)
-            }
-            allKeys = append(allKeys, result.Keys...)
-            cursor = result.Cursor
+    for !cursor.IsFinished() {
+        result, err := client.Scan(context.Background(), cursor)
+        if err != nil {
+            break
         }
+        allKeys = append(allKeys, result.Keys...)
+        cursor = result.Cursor
     }
     ```
   </ClientTab>
@@ -121,19 +82,9 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```csharp
     using Valkey.Glide;
 
-    async Task ScanAllKeys(GlideClusterClient clusterClient)
+    await foreach (var key in clusterClient.ScanAsync())
     {
-        try
-        {
-            await foreach (var key in clusterClient.ScanAsync())
-            {
-                Console.WriteLine($"Key: {key}");
-            }
-        }
-        catch (Errors.TimeoutException)
-        {
-            return;
-        }
+        Console.WriteLine($"Key: {key}");
     }
     ```
   </ClientTab>
@@ -160,7 +111,11 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
   </ClientTab>
 </ClientTabs>
 
-### With patterns
+:::note
+Starting with GLIDE 2.7, each scan call in Python, Java, Node.js, and Go is bounded by the client's [request timeout](/how-to/connections/timeouts-and-reconnect-strategy). After a timeout, call scan again with the same cursor to resume. In Go, restart from `models.NewClusterScanCursor()` instead. If scans keep timing out, use a smaller `COUNT` or a longer request timeout.
+:::
+
+## Scan Using Patterns
 
 <ClientTabs>
   <ClientTab slot="python">
@@ -176,25 +131,24 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```java
     Set<String> result = new LinkedHashSet<>();
     ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
-
-    ScanOptions options =
-            ScanOptions.builder()
-                    .matchPattern("key:*")
-                    .type(ScanOptions.ObjectType.STRING)
-                    .build();
-
     while (!cursor.isFinished()) {
-        final Object[] response = clusterClient.scan(cursor, options).get();
-
+        final Object[] response =
+                        clusterClient
+                                .scan(
+                                        cursor,
+                                        ScanOptions.builder()
+                                                .matchPattern("key:*")
+                                                .type(ScanOptions.ObjectType.STRING)
+                                                .build())
+                                .get();
         cursor.releaseCursorHandle();
-        cursor = (ClusterScanCursor) response[0];
 
-        final Object[] data = (Object[]) response[1];
-        for (Object datum : data) {
-            result.add(datum.toString());
-        }
+         cursor = (ClusterScanCursor) response[0];
+         final Object[] data = (Object[]) response[1];
+         for (Object datum : data) {
+               result.add(datum.toString());
+          }
     }
-
     cursor.releaseCursorHandle();
     ```
   </ClientTab>
@@ -291,7 +245,7 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
   </ClientTab>
 </ClientTabs>
 
-### With count option
+## Scan With The Count Option
 
 <ClientTabs>
   <ClientTab slot="python">
@@ -307,21 +261,16 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```java
     Set<String> result = new LinkedHashSet<>();
     ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
-
-    ScanOptions options = ScanOptions.builder().count(100L).build();
-
     while (!cursor.isFinished()) {
-        final Object[] response = clusterClient.scan(cursor, options).get();
-
+        final Object[] response = clusterClient.scan(cursor, ScanOptions.builder().count(100L).build()).get();
         cursor.releaseCursorHandle();
-        cursor = (ClusterScanCursor) response[0];
 
-        final Object[] data = (Object[]) response[1];
-        for (Object datum : data) {
-            result.add(datum.toString());
-        }
+         cursor = (ClusterScanCursor) response[0];
+         final Object[] data = (Object[]) response[1];
+          for (Object datum : data) {
+               result.add(datum.toString());
+          }
     }
-
     cursor.releaseCursorHandle();
     ```
   </ClientTab>
@@ -405,7 +354,7 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
   </ClientTab>
 </ClientTabs>
 
-### Return a specific type
+## Scan For a Specific Data Type.
 
 <ClientTabs>
   <ClientTab slot="python">
@@ -425,24 +374,23 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```java
     Set<String> result = new LinkedHashSet<>();
     ClusterScanCursor cursor = ClusterScanCursor.initalCursor();
-
-    ScanOptions options =
-            ScanOptions.builder()
-                    .type(ScanOptions.ObjectType.STRING)
-                    .build();
-
     while (!cursor.isFinished()) {
-        final Object[] response = clusterClient.scan(cursor, options).get();
-
+        final Object[] response =
+                        clusterClient
+                                .scan(
+                                        cursor,
+                                        ScanOptions.builder()
+                                                .type(ScanOptions.ObjectType.STRING)
+                                                .build())
+                                .get();
         cursor.releaseCursorHandle();
-        cursor = (ClusterScanCursor) response[0];
 
-        final Object[] data = (Object[]) response[1];
-        for (Object datum : data) {
-            result.add(datum.toString());
-        }
+         cursor = (ClusterScanCursor) response[0];
+         final Object[] data = (Object[]) response[1];
+         for (Object datum : data) {
+               result.add(datum.toString());
+          }
     }
-
     cursor.releaseCursorHandle();
     ```
   </ClientTab>
