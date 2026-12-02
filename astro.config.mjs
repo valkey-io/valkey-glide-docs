@@ -46,6 +46,10 @@ const googleTagManagerBody = isDev
 
 export default defineConfig({
   site: "https://glide.valkey.io",
+  redirects: {
+    "/concepts/client-features/compression":
+      "/concepts/client-features/transparent-compression",
+  },
   integrations: [
     mermaid({
       theme: "default",
