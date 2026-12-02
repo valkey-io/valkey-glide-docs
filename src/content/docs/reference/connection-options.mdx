@@ -459,6 +459,18 @@ It applies to cluster clients only and has no effect on standalone clients.
     );
     ```
   </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "localhost", port: 6379 }],
+      cluster_mode: true,
+      search_coordinator: true
+    )
+    ```
+  </ClientTab>
 </ClientTabs>
 
 :::caution
