@@ -220,6 +220,10 @@ In case you want to remove the password from the connection configuration, you c
 When dynamically switching to a new credential, ensure that it has enough permissions to run connection startup commands. See the [ACL Permissions Requirements](/reference/access-control) for more details.
 :::
 
+:::caution[PHP: NUL bytes]
+In the PHP client, `updateConnectionPassword()` throws `ValkeyGlideException` (`Password must not contain NUL bytes.`) if the new password contains a NUL byte, and leaves the current password unchanged.
+:::
+
 ## Optional Username
 
 In scenarios where a username is not required (e.g., IAM authentication), you can omit it or set it to `null`.

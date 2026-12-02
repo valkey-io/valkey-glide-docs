@@ -261,6 +261,10 @@ Both standalone and cluster mode support authentication authentication with user
   </ClientTab>
 </ClientTabs>
 
+:::caution[PHP: NUL bytes in credentials]
+In the PHP client, a `username`, `password`, or IAM `clusterName` or `region` that contains a NUL byte (`\0`) throws `ValkeyGlideException` when you create a `ValkeyGlide` or `ValkeyGlideCluster` client (for example, `Credential 'password' must not contain NUL bytes.`). This also applies to every form of the cluster client's PHPRedis-style `$auth` argument. Earlier versions silently truncated the value at the first NUL byte, so a password such as `"abc\0def"` authenticated as `"abc"`.
+:::
+
 ## Best Practices
 
 * **Regular Credential Rotation** — Frequently update passwords and tokens using [Dynamic Authentication](/how-to/security/dynamic-authentication/) to maintain secure connections.
