@@ -128,14 +128,15 @@ Valkey GLIDE PHP supports flexible connection patterns for compatibility with PH
             ['host' => '127.0.0.1', 'port' => 7000],
             ['host' => '127.0.0.1', 'port' => 7001]
         ],
-        timeout: 2.5
+        timeout: 2.5,  // Connection timeout in seconds
+        auth: ['user', 'password']  // Username and password
     );
     ```
   </TabItem>
 </Tabs>
 
 :::caution
-You cannot mix PHPRedis-style and ValkeyGlide-style parameters in the same call. Choose one style and use it consistently.
+Do not combine PHPRedis-style parameters with `addresses` or with the equivalent Valkey GLIDE parameter: `auth` with `credentials`, a non-zero `read_timeout` with `request_timeout`, or a non-zero `timeout` with `advanced_config['connection_timeout']`.
 :::
 
 ### PHPRedis Compatibility
@@ -309,7 +310,7 @@ $cluster = new ValkeyGlideCluster(
 ```
 
 :::caution
-Cannot mix PHPRedis-style and ValkeyGlide-style parameters.
+Cannot mix PHPRedis-style parameters with `addresses` or with the ValkeyGlide-style parameter they replace. See [Cluster Connection](#cluster-connection).
 :::
 
 ### 2. Method Signatures
@@ -441,6 +442,16 @@ $result = $client->set('key', 'value'); // Returns true (default)
   `OPT_REPLY_LITERAL` affects: `SET`, `MSET`, `SETEX`, `PSETEX`, `SELECT`, `FLUSHDB`, `FLUSHALL`, `RENAME`, `RESTORE`, `CONFIG SET`, `LSET`, `LTRIM`, and `HMSET`.
 </Aside>
 
+### 6. DELEX compatibility
+
+`delex()` requires Valkey 9.2 or later. PHPRedis calls that use `['IFEQ' => $value]` or `['IFNE' => $value]` with a string value work unchanged.
+
+When migrating other calls:
+
+* PHPRedis with Redis allows `delex($key)`, `delex($key, null)`, and `delex($key, [])` as unconditional deletes. Valkey requires a condition, so GLIDE returns `false`. Use `del($key)` instead.
+* PHPRedis supports the Redis-only `IFDEQ` and `IFDNE` digest conditions. Valkey does not provide an equivalent.
+* GLIDE requires the `IFEQ` or `IFNE` comparison value to be a string. Convert or serialize other values before calling `delex()`.
+
 ## Advanced Features
 
 ### Pub/Sub
@@ -479,6 +490,19 @@ if ($balance >= 100) {
     $client->exec();
 }
 ```
+
+:::caution[SCAN commands in multi() or pipeline]
+`scan()`, `sScan()`, `hScan()` and `zScan()` (standalone and cluster) throw a `ValkeyGlideException` when called inside `multi()` or `multi(ValkeyGlide::PIPELINE)`. Nothing is queued, the iterator or cursor is not modified, and the batch stays open so `exec()` and `discard()` still work. PHPRedis raises a fatal `E_ERROR` for `Redis` and throws `RedisClusterException` for `RedisCluster`. GLIDE throws a catchable `ValkeyGlideException` in both cases. Run SCAN commands outside the batch:
+
+```php
+$client->multi();
+$client->set('key1', 'value1');
+$results = $client->exec();
+
+$iterator = null;
+$keys = $client->sScan('myset', $iterator);
+```
+:::
 
 ### TLS/SSL Support
 
@@ -544,6 +568,10 @@ while ($cursor->hasNext()) {
 }
 ```
 
+:::caution
+Cluster `scan()` cannot be called inside `multi()` or `multi(ValkeyGlide::PIPELINE)`. It throws a `ValkeyGlideException`, so run it outside the batch.
+:::
+
 ## Supported Features
 
 Valkey GLIDE PHP supports all major Redis/Valkey features including:
@@ -566,6 +594,7 @@ Valkey GLIDE PHP supports all major Redis/Valkey features including:
 * [ ] Update return type expectations for consistency
 * [ ] Test cluster operations if using cluster mode
 * [ ] Verify code that depends on `getLastError()` / `clearLastError()`, such as Symfony Lock
+* [ ] Move SCAN, SSCAN, HSCAN and ZSCAN calls out of multi()/pipeline()
 * [ ] Update configuration to use `connect()` method parameters
 * [ ] Verify TLS/SSL configuration if using encrypted connections
 * [ ] Test IAM authentication if using AWS ElastiCache

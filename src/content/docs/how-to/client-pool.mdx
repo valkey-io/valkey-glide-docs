@@ -33,7 +33,7 @@ The pool is configured with a `PoolConfig` object. All parameters are optional a
 | `max_size` / `maxSize` / `MaxSize` | int | 10 | Maximum number of client instances in the pool |
 | `min_idle` / `minIdle` / `MinIdle` | int | 1 | Number of clients to pre-warm at creation |
 | `idle_timeout_ms` / `idleTimeout` / `IdleTimeout` | duration | 5 min (Node.js: 30 sec) | How long an idle client stays in the pool before eviction |
-| `request_timeout_ms` / `requestTimeout` / `RequestTimeout` | duration | 5 sec | Base timeout for state reset (`DISCARD`, `SELECT`) when returning a client; the reset is abandoned and the connection discarded after 2× this value. (Node.js has no pool field; it uses the client config's `requestTimeout`.) |
+| `request_timeout_ms` / `requestTimeout` / `RequestTimeout` | duration | 5 sec | Base timeout for state reset (such as `DISCARD`, `UNWATCH`, `SELECT`) when returning a client; the reset is abandoned and the connection discarded after 2× this value. (Node.js has no pool field; it uses the client config's `requestTimeout`.) |
 | `acquire_timeout_s` / `acquireTimeoutS` / `AcquireTimeout` | duration | 5 sec | How long to wait for a client when the pool is exhausted |
 | `abandon_timeout_ms` / `abandonTimeoutMs` / `AbandonTimeout` | duration | 5 min (300000 ms) | Maximum inactivity time for a borrowed client before the pool reclaims it. The timer resets on every command sent. The abandon monitor skips clients executing blocking commands. Set to 0 to disable (in Go, set to a negative value to disable; 0 means use default). |
 
@@ -114,7 +114,7 @@ The pool is configured with a `PoolConfig` object. All parameters are optional a
 
 ## Borrow and Return Clients
 
-Acquire a client from the pool before use, and always release it when done. Use context managers or try/finally blocks to guarantee the client is returned even if an error occurs.
+Acquire a client from the pool before use, and always release it when done. Use context managers or try/finally blocks to guarantee the client is returned even if an error occurs. A client is valid only until it is released: commands sent on it afterward fail with a closing error (`ClosingError`, or `ClosingException` in Java).
 
 <ClientTabs>
   <ClientTab slot="python">
@@ -222,7 +222,7 @@ The pool runs a background monitor that reclaims borrowed clients when they have
 - A borrowed client is reclaimed if no command has been sent to it within the threshold.
 - The inactivity timer resets on every command sent to the borrowed client.
 - Blocking commands (`BLPOP`, `BRPOP`, `XREAD BLOCK`, etc.) are automatically detected and excluded from reclaim.
-- When a client is reclaimed, the connection is discarded and a fresh one is created on the next `acquire()`.
+- When a client is reclaimed, the connection is discarded and a fresh one is created on the next `acquire()`. Later commands on the reclaimed client fail with a closing error.
 
 ### Configure a Custom Timeout
 
@@ -350,21 +350,20 @@ The following apply to the preview release.
 
 These are intentional constraints for this release. Design your application around them.
 
-- **No Pub/Sub subscriptions:** Clients with active subscriptions are rejected at pool creation, because subscription state cannot be reliably reset when the client is returned. A borrowed client that subscribes is discarded on release instead of being reused. Use a dedicated client for Pub/Sub.
-- **Close any `WATCH` before releasing a client:** On release the pool resets state with `DISCARD` and `SELECT`, which does not clear a `WATCH` that was set without a following `MULTI`. The next borrower inherits that `WATCH`, so its `EXEC` can abort over a key it never watched. Always end a `WATCH` with `EXEC`, `DISCARD`, or `UNWATCH` before returning the client.
+- **No Pub/Sub subscriptions:** Clients with active subscriptions are rejected at pool creation, because subscription state cannot be reliably reset when the client is returned. A borrowed client that subscribes, or runs `MONITOR`, `RESET`, or `CLIENT REPLY OFF`/`SKIP`, is discarded on release instead of being reused. Use a dedicated client for Pub/Sub.
 - **No custom IAM credential providers:** Python, Java, Node.js, and Go reject a pooled client configuration that contains a custom IAM credential provider. Omit the provider to use IAM authentication with the default AWS credential chain in a pool.
 - **Custom address resolver support varies by binding:** Node.js pools support custom address resolvers. Java and Go reject a pool configuration that contains one. Python uses the resolver for its connectivity probe but does not forward it to pooled connections. Resolve addresses before creating Python, Java, or Go pools.
 - **No background eviction:** Idle clients are evicted lazily when `acquire()` is called, not on a background timer.
 - **No automatic pool sharing:** Each call that creates a pool produces an independent pool. Two pools built from the same configuration are not deduplicated or shared. Hold and reuse the pool you created wherever you need it.
 - **Scopes do not outlive the pool:** Closing the pool invalidates any isolated scope still open on a borrowed client. Commands on such a scope fail rather than continuing to run on a connection the pool no longer owns.
+- **Release a client after its commands finish:** A command still running on a borrowed client, such as one on another thread, can complete after the client is released, and a blocking command keeps its connection until it returns. Wait for your commands to finish before releasing the client.
+- **Create pools after `fork()`:** A pool or scope created in a forked child process works. In Python, a pool created before the fork raises `ClosingError` in the child, so create the pool after forking.
 
 ### Known issues
 
 These are being tracked and are expected to be resolved in a future release.
 
-- **A borrowed client stays usable after its borrow ends:** A handle is not tied to the borrow it came from, so after release it can still run commands on a connection the pool has lent to someone else. In Go, call `Close()` exactly once per borrow; a second call releases the next borrower's client. In Java, don't keep the client returned by `unwrap()`, and use `acquire(timeout)` instead of cancelling the returned future, since a cancelled acquire leaks a pool slot. In Node.js and Python, keep borrows shorter than the abandon timeout.
-- **Some connection state carries over to the next borrower:** Release does not reset `AUTH` identity, `HELLO`/`RESET` protocol changes, `CLIENT NO-EVICT`, `CLIENT NO-TOUCH`, `CLIENT SETNAME`, `CLIENT TRACKING`, or cluster `READONLY`. Don't change connection-level state on a borrowed client; use a dedicated client instead.
+- **Some connection state carries over to the next borrower:** Release does not reset `AUTH` identity, `HELLO` protocol changes, `CLIENT NO-EVICT`, `CLIENT NO-TOUCH`, `CLIENT SETNAME`, `CLIENT TRACKING`, or cluster `READONLY`. Don't change connection-level state on a borrowed client; use a dedicated client instead.
 - **Cluster pools return a standalone client in Java and Go:** A client borrowed from a cluster pool doesn't expose cluster-only APIs, such as routing options or Go's `ClusterClient.ScopedConnection()`. Node.js and Python return a cluster client.
 - **`close()` does not wait for borrowed clients:** Closing a pool tears it down immediately, interrupting commands still running on borrowed clients. Release all clients before closing the pool.
-- **Python async pools require asyncio:** Borrowing from an `AsyncClientPool` fails under trio when the borrow has to wait, and borrowed clients are bound to the asyncio event loop. Use asyncio with Python client pools.
 - **Pool timeouts and errors are inconsistent across bindings:** An acquire timeout of `0` uses the configured default instead of not waiting in Python async, Go, and Node.js. Pool exhaustion is not raised as the binding's GLIDE `TimeoutError` in Java, Node.js, and Python. Use a positive timeout, and handle exhaustion as a generic error.
