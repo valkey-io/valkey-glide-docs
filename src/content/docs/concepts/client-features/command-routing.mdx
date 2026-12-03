@@ -125,7 +125,7 @@ A single-node route, such as a random node or a node address, is not accepted. J
     - `getReply()` returns the node's reply. If the node failed, it throws the node's error as a new exception of the same class, with the original error as its cause.
     - `getError()` returns the node's error, or `null` if the node replied.
 
-    The errors are `GlideException` subclasses from `glide.api.models.exceptions`, such as `TimeoutException` and `ConnectionException`. To tell them apart, use `instanceof` on the error. When the whole call fails, the future completes exceptionally.
+    The errors are `GlideException` subclasses from `glide.api.models.exceptions`: `TimeoutException`, `ConnectionException`, or `RequestException` for any other failure. To tell them apart, use `instanceof` on the error. When the whole call fails, the future completes exceptionally.
 
     ```java
     import static glide.api.models.configuration.RequestRoutingConfiguration.SimpleMultiNodeRoute.ALL_NODES;
@@ -257,9 +257,9 @@ A single-node route, such as a random node or a node address, is not accepted. J
     ) (map[string]models.NodeResult, error)
     ```
 
-    The route is `config.AllPrimaries` or `config.AllNodes`; `nil` means all primaries.
+    The route is `config.AllPrimaries` or `config.AllNodes`; `nil` means all primaries. Any other `config.SimpleMultiNodeRoute` value returns an error.
 
-    The map's keys are node addresses. Each value is a `models.NodeResult` with two fields, `Reply` and `Err`. Exactly one is set: `Reply` holds the node's reply when the node answered, and `Err` holds the node's error when it failed. To tell errors apart, use `errors.As`, for example with `*glide.TimeoutError` or `*glide.DisconnectError`.
+    The map's keys are node addresses. Each value is a `models.NodeResult` with two fields, `Reply` and `Err`. Exactly one is set: `Reply` holds the node's reply when the node answered, and `Err` holds the node's error when it failed. To tell errors apart, use `errors.As` with `*glide.TimeoutError` or `*glide.DisconnectError`. Any other failure is a plain `error`.
 
     A failed node is an entry in the map, not the returned `error`. The returned `error` is non-nil only when the whole call fails.
 
