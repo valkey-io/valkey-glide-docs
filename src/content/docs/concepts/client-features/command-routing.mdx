@@ -4,6 +4,7 @@ description: How Valkey GLIDE routes commands to the correct nodes in a cluster
 ---
 
 import { Aside } from '@astrojs/starlight/components';
+import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 Valkey GLIDE can determine and route commands efficiently to nodes in a Valkey (or Redis) cluster. This section will go over how command routing works in Valkey GLIDE.
 
@@ -78,6 +79,112 @@ GLIDE detects circular MOVED redirects — cases where a redirect points back to
 :::note
 All redirect handling is transparent to the application. No special error handling or retry logic is needed in your code.
 :::
+
+## Per-node INFO results with partial failures
+
+:::note
+Unreleased, planned for GLIDE 2.7. Available in Node.js, Python, Java, and Go. C#, PHP, and Ruby do not support it yet.
+:::
+
+By default, `info()` on a cluster client fails as a whole if any one node fails or times out. `infoWithPartialResults` returns a map from node address to that node's reply, or to that node's error. `info()` is unchanged.
+
+- Each target node maps to its reply, or to its error if it fails or doesn't answer before the request timeout.
+- If every connected node fails, you still get the map, with an error in every entry.
+- The call itself fails when the client has no connection to any target node, or is too busy to return within the request timeout plus a small margin.
+- Only multi-node routes are accepted: all primaries (the default) or all nodes. Single-node routes don't compile in TypeScript, Java, and Go. Node.js and Python raise `RequestError` before sending anything, and Go returns an error.
+
+| Client  | Signature                                                                                                                                                                         | Returns                                         |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Node.js | `infoWithPartialResults({ sections?, route?: "allPrimaries" \| "allNodes" })`                                                                                                     | `Promise<Record<string, string \| RequestError>>` |
+| Python  | `info_with_partial_results(sections=None, route=None)`, where `route` is `AllPrimaries` or `AllNodes` (async and sync clients)                                                    | `Dict[bytes, Union[bytes, RequestError]]`       |
+| Java    | `GlideClusterClient.infoWithPartialResults()`, `(MultiNodeRoute)`, `(Section[])`, `(Section[], MultiNodeRoute)`                                                                   | `CompletableFuture<Map<String, NodeResult>>`    |
+| Go      | `(*ClusterClient).InfoWithPartialResults(ctx, options.InfoOptions, config.MultiNodeRoute)`. A `nil` route means all primaries. Only `config.AllPrimaries` and `config.AllNodes` are accepted. | `(map[string]models.NodeResult, error)`         |
+
+In Java, `NodeResult` is either a `Reply` (`reply()`) or a `Failure` (`error()`). Read it with `match(reply, failure)`, `isError()`, `getReply()`, or `getError()`. Calling `getReply()` on a failure throws a new exception of the same class as the node's error, with the node's error as its cause. Error entries hold a `GlideException` subclass. In Go, `models.NodeResult` is `struct { Reply string; Err error }` with exactly one field set.
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.models.NodeResult;
+    import glide.api.models.commands.InfoOptions.Section;
+    import glide.api.models.configuration.RequestRoutingConfiguration.SimpleMultiNodeRoute;
+    import java.util.Map;
+
+    Map<String, NodeResult> results =
+        client
+            .infoWithPartialResults(new Section[] {Section.SERVER}, SimpleMultiNodeRoute.ALL_NODES)
+            .get();
+
+    for (Map.Entry<String, NodeResult> entry : results.entrySet()) {
+        NodeResult node = entry.getValue();
+        if (node.isError()) {
+            System.out.println(entry.getKey() + " failed: " + node.getError().getMessage());
+        } else {
+            System.out.println(entry.getKey() + ": " + node.getReply().length() + " characters");
+        }
+    }
+    ```
+  </ClientTab>
+  <ClientTab slot="python">
+    ```python
+    from glide import AllNodes, InfoSection, RequestError
+
+    results = await client.info_with_partial_results([InfoSection.SERVER], AllNodes())
+
+    for address, reply in results.items():
+        if isinstance(reply, RequestError):
+            print(f"{address.decode()} failed: {reply}")
+        else:
+            print(f"{address.decode()}: {len(reply)} characters")
+    ```
+  </ClientTab>
+  <ClientTab slot="node">
+    ```typescript
+    import { InfoOptions } from "@valkey/valkey-glide";
+
+    const results = await client.infoWithPartialResults({
+        sections: [InfoOptions.Server],
+        route: "allNodes",
+    });
+
+    for (const [address, reply] of Object.entries(results)) {
+        if (typeof reply === "string") {
+            console.log(`${address}: ${reply.length} characters`);
+        } else {
+            console.log(`${address} failed: ${reply.message}`);
+        }
+    }
+    ```
+  </ClientTab>
+  <ClientTab slot="go">
+    ```go
+    import (
+        "context"
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+        "github.com/valkey-io/valkey-glide/go/v2/constants"
+        "github.com/valkey-io/valkey-glide/go/v2/options"
+    )
+
+    opts := options.InfoOptions{Sections: []constants.Section{constants.Server}}
+
+    results, err := client.InfoWithPartialResults(context.Background(), opts, config.AllNodes)
+    if err != nil {
+        fmt.Println("Glide example failed with an error: ", err)
+        return
+    }
+
+    for address, node := range results {
+        if node.Err != nil {
+            fmt.Printf("%s failed: %v\n", address, node.Err)
+        } else {
+            fmt.Printf("%s: %d characters\n", address, len(node.Reply))
+        }
+    }
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ## Multi-Slot Commands
 
