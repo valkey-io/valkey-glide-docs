@@ -103,7 +103,7 @@ The method takes the sections to retrieve and a multi-node route: all primaries 
 - A connection error if the client lost its connection to the node, or has no connection to it.
 - A request error for any other failure, for example an ACL denial.
 
-The call does not fail because some or all target nodes failed; in that case those entries hold errors. The call fails only if the client has no connection to any target node, or if the call itself times out. This is similar to running a batch with `raiseOnError: false` (see [Raise on Error](/concepts/client-features/batch-commands#error-handling---raise-on-error)).
+If every connected node fails, you still get the map, with an error in every entry. The call itself fails when the client has no connection to any target node, or when the client is too busy to return the map within the request timeout plus a small margin. This is similar to running a batch with `raiseOnError: false` (see [Raise on Error](/concepts/client-features/batch-commands#error-handling---raise-on-error)).
 
 A single-node route, such as a random node or a node address, is not accepted. Java, Go and TypeScript reject it at compile time. At runtime, Python raises a `RequestError` and Node.js rejects with one, before the command is sent.
 
