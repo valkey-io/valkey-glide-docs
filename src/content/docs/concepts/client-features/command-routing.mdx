@@ -112,44 +112,49 @@ A single-node route, such as a random node or a node address, is not accepted. J
     `GlideClusterClient.infoWithPartialResults` has four overloads:
 
     ```java
-    CompletableFuture<Map<String, Object>> infoWithPartialResults();
-    CompletableFuture<Map<String, Object>> infoWithPartialResults(MultiNodeRoute route);
-    CompletableFuture<Map<String, Object>> infoWithPartialResults(Section[] sections);
-    CompletableFuture<Map<String, Object>> infoWithPartialResults(Section[] sections, MultiNodeRoute route);
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults();
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults(MultiNodeRoute route);
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults(Section[] sections);
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults(Section[] sections, MultiNodeRoute route);
     ```
 
     The route is `ALL_PRIMARIES` (used when you omit it) or `ALL_NODES`, from `SimpleMultiNodeRoute`. An empty `sections` array means `Section.DEFAULT`.
 
-    The map's values are either the node's reply as a `String` or one of these exceptions from `glide.api.models.exceptions`:
+    The map has one `NodeResult` (from `glide.api.models`) per node. It is either a `NodeResult.Reply` or a `NodeResult.Failure`. To handle both cases in one call, use `match(reply -> ..., failure -> ...)`. You can also check `isError()`, then call `getReply()` or `getError()`:
 
-    - `TimeoutException`: the node did not answer in time.
-    - `ConnectionException`: the client lost its connection to the node, or has no connection to it.
-    - `RequestException`: any other failure.
+    - `getReply()` returns the node's reply. If the node failed, it throws the node's error as a new exception of the same class, with the original error as its cause.
+    - `getError()` returns the node's error, or `null` if the node replied.
 
-    These are sibling subclasses of `GlideException`, so test an entry with `instanceof GlideException`. A check for `instanceof RequestException` misses timeouts and connection errors. When the whole call fails, the future completes exceptionally.
+    The errors are `GlideException` subclasses from `glide.api.models.exceptions`, such as `TimeoutException` and `ConnectionException`. To tell them apart, use `instanceof` on the error. When the whole call fails, the future completes exceptionally.
 
     ```java
     import static glide.api.models.configuration.RequestRoutingConfiguration.SimpleMultiNodeRoute.ALL_NODES;
 
+    import glide.api.models.NodeResult;
     import glide.api.models.commands.InfoOptions.Section;
-    import glide.api.models.exceptions.GlideException;
     import glide.api.models.exceptions.TimeoutException;
     import java.util.Map;
 
-    Map<String, Object> replies =
+    Map<String, NodeResult> results =
             client.infoWithPartialResults(new Section[] {Section.SERVER}, ALL_NODES).get();
 
-    for (Map.Entry<String, Object> entry : replies.entrySet()) {
+    for (Map.Entry<String, NodeResult> entry : results.entrySet()) {
         String address = entry.getKey();
-        Object reply = entry.getValue();
-        if (reply instanceof TimeoutException) {
+        NodeResult node = entry.getValue();
+        if (!node.isError()) {
+            System.out.println(address + ":\n" + node.getReply());
+        } else if (node.getError() instanceof TimeoutException) {
             System.out.println(address + " did not answer in time");
-        } else if (reply instanceof GlideException) {
-            System.out.println(address + " failed: " + ((GlideException) reply).getMessage());
         } else {
-            System.out.println(address + ":\n" + reply);
+            System.out.println(address + " failed: " + node.getError().getMessage());
         }
     }
+    ```
+
+    With `match`, the same loop body is one expression:
+
+    ```java
+    String line = node.match(reply -> "replied", error -> "failed: " + error.getMessage());
     ```
   </ClientTab>
 
@@ -249,19 +254,14 @@ A single-node route, such as a random node or a node address, is not accepted. J
         ctx context.Context,
         infoOptions options.InfoOptions,
         route config.MultiNodeRoute,
-    ) (map[string]any, error)
+    ) (map[string]models.NodeResult, error)
     ```
 
     The route is `config.AllPrimaries` or `config.AllNodes`; `nil` means all primaries.
 
-    The map's keys are node addresses. Each value is one of:
+    The map's keys are node addresses. Each value is a `models.NodeResult` with two fields, `Reply` and `Err`. Exactly one is set: `Reply` holds the node's reply when the node answered, and `Err` holds the node's error when it failed. To tell errors apart, use `errors.As`, for example with `*glide.TimeoutError` or `*glide.DisconnectError`.
 
-    - A `string`: the node's reply.
-    - A `*glide.TimeoutError`: the node did not answer in time.
-    - A `*glide.DisconnectError`: the client lost its connection to the node, or has no connection to it.
-    - Another `error`: any other failure.
-
-    A failed node is a value in the map, not the returned `error`. The returned `error` is non-nil only when the whole call fails.
+    A failed node is an entry in the map, not the returned `error`. The returned `error` is non-nil only when the whole call fails.
 
     ```go
     import (
@@ -275,7 +275,7 @@ A single-node route, such as a random node or a node address, is not accepted. J
         "github.com/valkey-io/valkey-glide/go/v2/options"
     )
 
-    replies, err := client.InfoWithPartialResults(
+    results, err := client.InfoWithPartialResults(
         context.Background(),
         options.InfoOptions{Sections: []constants.Section{constants.Server}},
         config.AllNodes,
@@ -285,20 +285,15 @@ A single-node route, such as a random node or a node address, is not accepted. J
         return
     }
 
-    for address, reply := range replies {
+    for address, node := range results {
         var timeoutErr *glide.TimeoutError
-        var disconnectErr *glide.DisconnectError
-        switch reply := reply.(type) {
-        case string:
-            fmt.Printf("%s:\n%s\n", address, reply)
-        case error:
-            if errors.As(reply, &timeoutErr) {
-                fmt.Printf("%s did not answer in time\n", address)
-            } else if errors.As(reply, &disconnectErr) {
-                fmt.Printf("%s is not connected: %v\n", address, reply)
-            } else {
-                fmt.Printf("%s failed: %v\n", address, reply)
-            }
+        switch {
+        case errors.As(node.Err, &timeoutErr):
+            fmt.Println(address, "did not answer in time")
+        case node.Err != nil:
+            fmt.Println(address, "failed:", node.Err)
+        default:
+            fmt.Printf("%s:\n%s\n", address, node.Reply)
         }
     }
     ```
