@@ -511,11 +511,11 @@ When using `STATIC` mode through a proxy, do not configure a client name because
   </ClientTab>
 </ClientTabs>
 
-## Standalone read-only mode
+### Standalone read-only mode
 
-Enable read-only mode on a standalone client to connect to a replica-only endpoint. The option is off by default. With it enabled, the client skips primary-role discovery. At least one configured endpoint must be reachable to serve reads. The client rejects ordinary write commands.
+Enable read-only mode on a standalone client to connect to a replica-only endpoint. The option is off by default. With it enabled, the client skips primary-role discovery. At least one configured endpoint must be reachable to serve reads. The client rejects write commands, including writes in batches and transactions.
 
-The option is available starting with GLIDE v2.3.0 for Python, Java, Node.js, and Go. C#, PHP, and Ruby do not expose it. Do not combine it with AZ-affinity read strategies.
+This option is currently not available for C#, PHP, and Ruby. Do not combine it with AZ-affinity read strategies.
 
 <ClientTabs>
   <ClientTab slot="python">
@@ -577,8 +577,6 @@ The option is available starting with GLIDE v2.3.0 for Python, Java, Node.js, an
 </ClientTabs>
 
 [Read strategies](/how-to/connections/read-strategy/) choose where to send reads within the known topology. Setting `ReadFrom` alone still requires a primary for a standalone client. Enabling standalone read-only mode does not send the Valkey Cluster [`READONLY` command](https://valkey.io/commands/readonly/), which configures reads on a cluster replica connection.
-
-Keep standalone batches read-only. In GLIDE releases through v2.6.0 (v2.6.1 for Go), do not rely on client-side write rejection inside a batch. See the [standalone Batch routing discussion](https://github.com/valkey-io/valkey-glide/issues/4339).
 
 ## Configuration Options
 
