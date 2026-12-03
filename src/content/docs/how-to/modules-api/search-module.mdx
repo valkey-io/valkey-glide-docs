@@ -363,6 +363,8 @@ Use `INFO MODULES` or `MODULE LIST` command to see the status of all loaded modu
     Console.WriteLine($"Total results: {result.TotalResults}");     // Total results: 2
     Console.WriteLine($"Vectors: [{string.Join(", ", vectors)}]");  // Vectors: [0000000000000000, 00000000000080BF]
     ```
+
+    The C# `Ft` class also covers `FT.AGGREGATE` (`Ft.AggregateAsync`), `FT.HYBRID` (`Ft.HybridAsync`), `FT.CURSOR` (`Ft.CursorReadAsync` and `Ft.CursorDeleteAsync`), and `FT.INFO` (`Ft.InfoLocalAsync`). See [Valkey Search 1.3 Features (C#)](#valkey-search-13-features-c).
   </ClientTab>
 
   <ClientTab slot="ruby">
@@ -1641,6 +1643,328 @@ $client->ftCreate(
         ->addField(FtVectorField::flat('vec', 2, 'L2', 'FLOAT16'))
         ->addField((new FtTextField('title'))->sortable())
 );
+```
+
+## Valkey Search 1.3 Features (C#)
+
+These features require valkey-search 1.3. The snippets below assume a connected `client` (`GlideClusterClient` or `GlideClient`) and an existing index named `idx`. Fields used below: a TEXT field `title`, a NUMERIC field `price`, a TAG field `category`, and a VECTOR field `vec` with two dimensions. All APIs are static methods and nested types of the `Ft` class in the `Valkey.Glide.ServerModules` namespace.
+
+:::caution
+`Ft.LoadField.Alias`, an `Ft.AggregateLimit` clause placed directly next to an `Ft.AggregateSortBy` clause to keep more than the 10 rows `SORTBY` keeps by default, and `Ft.InfoLocalResult.ScoreField` and `DefaultScore` need the server setting `search.emulate-release` at 1.3.0 or later. The default is 1.0.0 on a stock valkey-search 1.3 module, and the client does not set it.
+:::
+
+:::note
+On the tested valkey-search version, `FT.CREATE` is not broadcast to every primary of a cluster. In a cluster with several primaries, give the index name and the key prefix a shared hashtag, such as `{hash}:`, so the index and its documents live on the same slot.
+:::
+
+### Restrict a Search to Specific Keys
+
+Set `InKeys` on `Ft.SearchOptions` to search only the listed keys. An empty collection sends `INKEYS 0` and matches nothing. Leaving `InKeys` as `null` (the default) omits `INKEYS` and applies no restriction.
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+var result = await Ft.SearchAsync(client, "idx", "@title:hello",
+    new Ft.SearchOptions { InKeys = ["doc:1", "doc:2"] });
+
+// Matches nothing.
+var none = await Ft.SearchAsync(client, "idx", "*",
+    new Ft.SearchOptions { InKeys = [] });
+```
+
+### Use New Aggregate Reducers
+
+`Ft.AggregateReducer` has factory methods for `ToList`, `FirstValue`, and `RandomSample`. Use them in an `Ft.AggregateGroupBy` clause and name the output with `As`.
+
+```csharp
+using System.Text.Json;
+using Valkey.Glide;
+using Valkey.Glide.ServerModules;
+
+var rows = await Ft.AggregateAsync(client, "idx", "*",
+    new Ft.AggregateOptions
+    {
+        LoadFields = ["category", "price"],
+        Clauses =
+        [
+            new Ft.AggregateGroupBy
+            {
+                Fields = ["@category"],
+                Reducers =
+                [
+                    Ft.AggregateReducer.ToList("@price").As("prices"),
+                    Ft.AggregateReducer.FirstValue("@price",
+                        new Ft.AggregateSortExpression { Expression = "@price", Order = SortOrder.Descending })
+                        .As("max_price"),
+                    Ft.AggregateReducer.RandomSample("@price", 2).As("sample"),
+                ],
+            },
+        ],
+    });
+
+// ToList and RandomSample values are JSON array strings, such as ["10","30"].
+var prices = JsonSerializer.Deserialize<string[]>(rows[0]["prices"].ToString()!);
+```
+
+- `ToList(expression)` removes duplicates and nil values.
+- `FirstValue(expression)` takes the value from the first record encountered. `FirstValue(expression, by)` takes it from the record that sorts first by `by`, and ties keep the first record encountered.
+- `RandomSample(expression, size)` takes a size from 0 to 1000. The server rejects other values.
+- The `COUNT_DISTINCTISH` and `QUANTILE` reducers are not yet supported.
+
+### Score and Rank Results
+
+Set `WithScores` on `Ft.SearchOptions` to get a relevance score for each document. The score is in `SearchDocument.Score`, a `double?` that is `null` when `WithScores` is not set.
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+var result = await Ft.SearchAsync(client, "idx", "hello",
+    new Ft.SearchOptions { WithScores = true });
+
+foreach (var doc in result.Documents)
+{
+    Console.WriteLine($"{doc.Key} {doc.Score}");
+}
+```
+
+For `FT.AGGREGATE`, set `AddScores` on `Ft.AggregateOptions` to expose the score as a `__score` column. Sort on it as `@__score`.
+
+```csharp
+using Valkey.Glide;
+using Valkey.Glide.ServerModules;
+
+var rows = await Ft.AggregateAsync(client, "idx", "hello",
+    new Ft.AggregateOptions
+    {
+        AddScores = true,
+        LoadFields = ["title"],
+        Clauses =
+        [
+            new Ft.AggregateSortBy
+            {
+                Expressions = [new Ft.AggregateSortExpression { Expression = "@__score", Order = SortOrder.Descending }],
+            },
+        ],
+    });
+
+Console.WriteLine(rows[0]["__score"]);
+```
+
+### Page Through Results with Cursors
+
+Pass an `Ft.CursorOptions` to `Ft.AggregateAsync` to get results in pages. The call returns an `Ft.AggregateCursorResult` with the page's `Rows` and a `Cursor`. `Cursor.IsFinished` is `true` when there are no more pages.
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+var page = await Ft.AggregateAsync(client, "idx", "*",
+    new Ft.AggregateOptions { LoadFields = ["title"] },
+    new Ft.CursorOptions { Count = 5 });
+
+while (true)
+{
+    foreach (var row in page.Rows)
+    {
+        Console.WriteLine(row["title"]);
+    }
+
+    if (page.Cursor.IsFinished)
+    {
+        break;
+    }
+
+    page = await Ft.CursorReadAsync(client, page.Cursor);
+}
+```
+
+`Ft.CursorOptions` accepts `Count` (rows per page) and `MaxIdle` (a `TimeSpan` for how long the cursor can sit idle before the server discards it). `Ft.CursorReadAsync(client, cursor, count)` takes an optional `count` to change the page size for that read and later reads. The overload without `Ft.AggregateOptions` is `Ft.AggregateAsync(client, index, query, cursorOptions)`.
+
+To discard a cursor before it is exhausted:
+
+```csharp
+await Ft.CursorDeleteAsync(client, page.Cursor);
+```
+
+:::note
+Cursors are local to one node. In cluster mode, the paged overloads of `Ft.AggregateAsync` and `Ft.HybridAsync`, `Ft.CursorReadAsync`, and `Ft.CursorDeleteAsync` go to the primary of the index's slot, regardless of the client's read-from setting.
+
+On a standalone `GlideClient`, the paged overloads do not set a read-from override in the C# client. Routing standalone `WITHCURSOR` queries to the primary is tracked in [valkey-io/valkey-glide#7973](https://github.com/valkey-io/valkey-glide/issues/7973). With `ReadFromStrategy.PreferReplica` or an AZ affinity strategy, `Ft.AggregateAsync` can open the cursor on a replica, and `Ft.CursorReadAsync` and `Ft.CursorDeleteAsync` then fail with `Cursor: not found`. Use `ReadFromStrategy.Primary` (the default) on standalone clients that page results.
+:::
+
+- Reading a deleted cursor throws `Errors.RequestException`.
+- Cursors opened by `Ft.HybridAsync` are read and deleted the same way.
+
+### Combine Text and Vector Search with FT.HYBRID
+
+`Ft.HybridAsync(client, index, options)` runs a text query and a vector similarity search together and fuses the results. `Search` takes the text query. A string converts to `Ft.HybridSearchOptions` implicitly. `Vsim` takes the vector search.
+
+Unlike the other clients, the C# `Vsim.Vector` is always a `$name` reference, and `Vsim.Field` includes the leading `@`. Put the query vector bytes in `Params` under the same name without the `$`.
+
+```csharp
+using Valkey.Glide;
+using Valkey.Glide.ServerModules;
+
+// Two float32 values.
+byte[] q = [.. BitConverter.GetBytes(1f), .. BitConverter.GetBytes(1f)];
+
+var rows = await Ft.HybridAsync(client, "idx", new Ft.HybridOptions
+{
+    Search = "hello",
+    Vsim = new Ft.HybridVsimOptions { Field = "@vec", Vector = "$vec", K = 5 },
+    Params = new Dictionary<ValkeyValue, ValkeyValue> { ["vec"] = q },
+});
+// Each row contains __key and __score by default.
+```
+
+`Ft.HybridSearchOptions` takes `Query` and `YieldScoreAs`. `Ft.HybridVsimOptions` takes `Field`, `Vector`, `K`, `EfRuntime`, `Filter`, and `YieldScoreAs`.
+
+#### Choose a Fusion Method
+
+Set `Combine` in `Ft.HybridOptions` to one of the following:
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+var rrf = new Ft.HybridRrf { Constant = 60, Window = 20, YieldScoreAs = "fused" };
+
+// Pass both weights, or use new Ft.HybridLinear() for the server defaults.
+var linear = new Ft.HybridLinear(alpha: 1.0, beta: 0.0);
+
+// Reference arm scores by their YieldScoreAs names.
+var fn = new Ft.HybridFunction { Expression = "@ss + @vs" };
+```
+
+#### Filter, Fuse, and Page
+
+This example filters the vector arm, fuses with RRF, filters the fused rows, and pages the output. Pass an `Ft.CursorOptions` to the `Ft.HybridAsync` overload to get an `Ft.AggregateCursorResult`, and read the remaining pages with `Ft.CursorReadAsync`.
+
+```csharp
+using Valkey.Glide;
+using Valkey.Glide.ServerModules;
+
+// q is the byte[] from the first FT.HYBRID example.
+var page = await Ft.HybridAsync(client, "idx",
+    new Ft.HybridOptions
+    {
+        Search = new Ft.HybridSearchOptions { Query = "hello", YieldScoreAs = "ss" },
+        Vsim = new Ft.HybridVsimOptions
+        {
+            Field = "@vec",
+            Vector = "$vec",
+            K = 5,
+            YieldScoreAs = "vs",
+            Filter = new Ft.HybridVsimFilter("@title:hello") { Policy = Ft.HybridFilterPolicy.Batches },
+        },
+        Combine = new Ft.HybridRrf { Constant = 60 },
+        Clauses = [new Ft.AggregateFilter("@ss > 0")],
+        Params = new Dictionary<ValkeyValue, ValkeyValue> { ["vec"] = q },
+    },
+    new Ft.CursorOptions { Count = 10 });
+
+// page.Rows holds the first page.
+while (!page.Cursor.IsFinished)
+{
+    page = await Ft.CursorReadAsync(client, page.Cursor);
+}
+```
+
+Other `Ft.HybridOptions` properties: `Timeout`, `Params`, `LoadFields`, and `Clauses`. `Clauses` accepts `Ft.AggregateFilter`, `Ft.AggregateLimit`, `Ft.AggregateGroupBy`, `Ft.AggregateSortBy`, and `Ft.AggregateApply`. `Ft.HybridVsimFilter.Policy` is `Ft.HybridFilterPolicy.Adhoc` or `Ft.HybridFilterPolicy.Batches`.
+
+:::note
+- `K` defaults to 10.
+- Results are limited to 10 rows unless you add an `Ft.AggregateLimit` clause, for example `new Ft.AggregateLimit { Offset = 0, Count = 20 }`. This also applies when you page with a cursor.
+- The search query cannot be a vector (KNN) query. Put vector queries in `Vsim`.
+- A `YieldScoreAs` name must differ from the fused score's name and from any column `LoadFields` emits.
+:::
+
+### Load Fields with Aliases
+
+`Ft.LoadField` loads a field and renames it with `AS`. In `Ft.AggregateOptions`, pass `Ft.LoadField` entries in `LoadFieldEntries`. In `Ft.HybridOptions`, pass them in `LoadFields`. Use `Ft.LoadAll` to load every field and `Ft.LoadNone` to load none.
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+var rows = await Ft.AggregateAsync(client, "idx", "*",
+    new Ft.AggregateOptions
+    {
+        LoadFieldEntries = [new Ft.LoadField("title"), new Ft.LoadField("price", "cost")],
+    });
+// Each row has a "cost" key instead of "price".
+```
+
+An empty list omits the `LOAD` clause.
+
+:::caution
+Aliases need `search.emulate-release` set to 1.3.0 or later. Otherwise the server returns `Index: field AS does not exist`. The client does not check this.
+:::
+
+### Avoid Client-Side Errors
+
+The C# client throws before the command is sent in these cases:
+
+- `Ft.AggregateOptions` sets both `LoadFields` and `LoadFieldEntries`. `Ft.AggregateAsync` throws `ArgumentException` (`LoadFields and LoadFieldEntries cannot both be set.`).
+- `Ft.CursorOptions.MaxIdle` is zero or negative. Creating the object throws `ArgumentOutOfRangeException`.
+- `Ft.HybridOptions.Timeout` is negative. Creating the object throws `ArgumentOutOfRangeException`.
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+// Throws ArgumentException: LoadFields and LoadFieldEntries cannot both be set.
+await Ft.AggregateAsync(client, "idx", "*",
+    new Ft.AggregateOptions
+    {
+        LoadFields = ["title"],
+        LoadFieldEntries = [new Ft.LoadField("price", "cost")],
+    });
+
+// Throws ArgumentOutOfRangeException.
+var cursorOptions = new Ft.CursorOptions { MaxIdle = TimeSpan.Zero };
+```
+
+### Create Indexes with Additional Options
+
+`Ft.CreateAsync` accepts these additional options:
+
+- `Type = Ft.VectorType.Float16` or `Ft.VectorType.BFloat16` on `Ft.CreateVectorFieldFlat` or `Ft.CreateVectorFieldHnsw`. The default is `Float32`. You must encode the vector bytes yourself. `BFloat16` is the top two bytes of a little-endian float32. The server may refuse `BFloat16` on CPUs without SIMD BF16 support.
+- `Filter` in `Ft.CreateOptions`, an expression that decides which documents the index includes.
+- `ScoreField` in `Ft.CreateOptions`, a document field whose numeric value scales the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
+- `Language` in `Ft.CreateOptions`, such as `Ft.Language.English`, which sets the default stemming language.
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+var prefix = "{hash}:";
+
+var fields = new Ft.CreateField[]
+{
+    new Ft.CreateVectorFieldFlat
+    {
+        Identifier = "vec",
+        Dimensions = 2,
+        DistanceMetric = Ft.DistanceMetric.Euclidean,
+        Type = Ft.VectorType.Float16,
+    },
+    new Ft.CreateTextField("title"),
+};
+await Ft.CreateAsync(client, "idx", fields, new Ft.CreateOptions
+{
+    Prefixes = [prefix],
+    Filter = "@age > 18",
+    ScoreField = "boost",
+    Language = Ft.Language.English,
+});
+```
+
+`Ft.InfoLocalAsync` reports these settings in `Ft.InfoLocalResult` as `Filter`, `FilterRejectedKeys`, `ScoreField`, `DefaultScore`, and `Language`. A vector field's element type is in `Ft.InfoVectorField.Type`.
+
+```csharp
+using Valkey.Glide.ServerModules;
+
+var info = await Ft.InfoLocalAsync(client, "idx");
+Console.WriteLine(info.Filter);
+Console.WriteLine(info.ScoreField);
+var vec = info.Attributes.OfType<Ft.InfoVectorField>().First();
+Console.WriteLine(vec.Type); // Float16
 ```
 
 ## What's Next
