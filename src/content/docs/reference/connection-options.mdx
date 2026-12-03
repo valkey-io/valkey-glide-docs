@@ -460,6 +460,18 @@ It applies to cluster clients only and has no effect on standalone clients.
     ```
   </ClientTab>
 
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using static Valkey.Glide.ConnectionConfiguration;
+
+    var config = new ClusterClientConfigurationBuilder()
+        .WithAddress("localhost", 6379)
+        .WithSearchCoordinator(true)
+        .Build();
+    ```
+  </ClientTab>
+
   <ClientTab slot="ruby">
     ```ruby
     require "valkey"
