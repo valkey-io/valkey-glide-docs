@@ -34,20 +34,59 @@ client. The Rust core starts each command as its own task, and its runtime does 
 they were submitted.
 
 If your application relies on that order, for example several `RPUSH` commands to the same key that are not awaited one
-by one, await each command before sending the next, or set `GLIDE_SUBMISSION_ORDER=1` in the environment before the
-client is created:
+by one, await each command before sending the next, or turn on submission order in the client's advanced configuration.
+The client then starts its commands in the order they were submitted:
+
+<ClientTabs>
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        AdvancedGlideClientConfiguration,
+        GlideClient,
+        GlideClientConfiguration,
+        NodeAddress,
+    )
+
+    config = GlideClientConfiguration(
+        [NodeAddress("localhost", 6379)],
+        advanced_config=AdvancedGlideClientConfiguration(submission_order=True),
+    )
+    client = await GlideClient.create(config)
+    ```
+
+    The cluster client takes the same argument on `AdvancedGlideClusterClientConfiguration`. The option applies to the
+    async client; the sync client ignores it.
+  </ClientTab>
+
+  <ClientTab slot="java">
+    ```java
+    GlideClientConfiguration config =
+        GlideClientConfiguration.builder()
+            .address(NodeAddress.builder().host("localhost").port(6379).build())
+            .advancedConfiguration(
+                AdvancedGlideClientConfiguration.builder().submissionOrder(true).build())
+            .build();
+    GlideClient client = GlideClient.createClient(config).get();
+    ```
+
+    The cluster client takes the same setting on `AdvancedGlideClusterClientConfiguration`.
+  </ClientTab>
+</ClientTabs>
+
+The setting is read when the client is created, and each client keeps its own setting. Setting it to `false` turns
+submission order off for that client.
+
+When the option is not set in code, the `GLIDE_SUBMISSION_ORDER` environment variable decides, so existing deployments
+can turn it on without a code change. Set it before the client is created:
 
 ```bash
 export GLIDE_SUBMISSION_ORDER=1
 ```
 
-With this setting the client starts its commands in the order they were submitted. Unset or any other value keeps the
-default. When the variable is read differs by client:
+`1` turns submission order on for every client that does not set the option; unset or any other value leaves it off,
+which is the default. A value set in code always wins over the variable.
 
-* Python async client: when each client is created; every client keeps its own order.
-* Java client: once per process, when the process sends its first command. One order is kept for every client in the
-  process, so the setting cannot change while the process runs.
-* Go client: not affected either way, because each Go call waits for its reply.
+The Go client is not affected either way, because each Go call waits for its reply.
 
 Note:
 
@@ -55,7 +94,8 @@ Note:
   commands can start at the same time and the order is not kept.
 * Under load the order can still change on any client. Each node connection holds a limited number of requests in
   flight; when it is full, a command that waits for room can be sent after a later command that found room. In
-  cluster mode, a single-key command can also reach its node before an earlier batch of the same client.
+  cluster mode, a single-key command can also reach its node before an earlier batch or multi-node command of the same
+  client.
 * Keeping the order costs throughput when a client's single runtime worker is saturated: a few percent, and up to
   about 10% for the Java client.
 
