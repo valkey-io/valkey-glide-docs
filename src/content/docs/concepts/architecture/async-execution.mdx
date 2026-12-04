@@ -25,6 +25,80 @@ However, in some scenarios, opening connections for separate tasks can be more b
 To learn more, see our guides on [managing connections](/how-to/connection-management/).
 :::
 
+## Order of Commands Sent Without Awaiting
+
+Commands that a caller awaits one after another reach the server in that order. Commands that are submitted without
+awaiting the earlier ones can reach the server in a different order: for example many coroutines started together
+with `asyncio.gather` on one Python async client, or several `CompletableFuture`s issued back to back by the Java
+client. The Rust core starts each command as its own task, and its runtime does not start those tasks in the order
+they were submitted.
+
+If your application relies on that order, for example several `RPUSH` commands to the same key that are not awaited one
+by one, await each command before sending the next, or turn on submission order in the client's advanced configuration.
+The client then starts its commands in the order they were submitted:
+
+<ClientTabs>
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        AdvancedGlideClientConfiguration,
+        GlideClient,
+        GlideClientConfiguration,
+        NodeAddress,
+    )
+
+    config = GlideClientConfiguration(
+        [NodeAddress("localhost", 6379)],
+        advanced_config=AdvancedGlideClientConfiguration(submission_order=True),
+    )
+    client = await GlideClient.create(config)
+    ```
+
+    The cluster client takes the same argument on `AdvancedGlideClusterClientConfiguration`. The option applies to the
+    async client; the sync client ignores it.
+  </ClientTab>
+
+  <ClientTab slot="java">
+    ```java
+    GlideClientConfiguration config =
+        GlideClientConfiguration.builder()
+            .address(NodeAddress.builder().host("localhost").port(6379).build())
+            .advancedConfiguration(
+                AdvancedGlideClientConfiguration.builder().submissionOrder(true).build())
+            .build();
+    GlideClient client = GlideClient.createClient(config).get();
+    ```
+
+    The cluster client takes the same setting on `AdvancedGlideClusterClientConfiguration`.
+  </ClientTab>
+</ClientTabs>
+
+The setting is read when the client is created, and each client keeps its own setting. Setting it to `false` turns
+submission order off for that client.
+
+When the option is not set in code, the `GLIDE_SUBMISSION_ORDER` environment variable decides, so existing deployments
+can turn it on without a code change. Set it before the client is created:
+
+```bash
+export GLIDE_SUBMISSION_ORDER=1
+```
+
+`1` turns submission order on for every client that does not set the option; unset or any other value leaves it off,
+which is the default. A value set in code always wins over the variable.
+
+The Go client is not affected either way, because each Go call waits for its reply.
+
+Note:
+
+* The order is kept with the default single runtime worker thread. With `GLIDE_TOKIO_WORKER_THREADS` above 1, two
+  commands can start at the same time and the order is not kept.
+* Under load the order can still change on any client. Each node connection holds a limited number of requests in
+  flight; when it is full, a command that waits for room can be sent after a later command that found room. In
+  cluster mode, a single-key command can also reach its node before an earlier batch or multi-node command of the same
+  client.
+* Keeping the order costs throughput when a client's single runtime worker is saturated: a few percent, and up to
+  about 10% for the Java client.
+
 ## Asynchronous Patterns
 
 One of GLIDE's goals is to provide a consistent and friendly interface.
