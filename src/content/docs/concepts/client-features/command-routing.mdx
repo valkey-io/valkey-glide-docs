@@ -3,6 +3,8 @@ title: Command Routing
 description: How Valkey GLIDE routes commands to the correct nodes in a cluster
 ---
 
+import { ClientTab, ClientTabs } from '@components/client-tabs';
+
 import { Aside } from '@astrojs/starlight/components';
 
 Valkey GLIDE can determine and route commands efficiently to nodes in a Valkey (or Redis) cluster. This section will go over how command routing works in Valkey GLIDE.
@@ -86,3 +88,214 @@ When these commands receive keys that map to multiple slots, they are called mul
 GLIDE supports efficient handling of these commands routing them across the cluster.
 
 For more on multi-slot commands, see this [section](/concepts/client-features/multi-slot-command-handling).
+
+## Multi-Node Routes
+
+Some commands sent to several nodes, such as `INFO` with the all-primaries route (its default in cluster mode) or the all-nodes route, return one reply per node, keyed by node address. Other multi-node commands combine the replies into one value; for example, `DBSIZE` returns the sum of the per-node counts. For commands that return per-node replies, if any node fails, the command fails with the first error and the replies from healthy nodes are lost, similar to [multi-slot commands](/concepts/client-features/multi-slot-command-handling).
+
+### Partial results
+
+The Java, Python, Node.js and Go cluster clients have a separate method for `INFO` that keeps the replies of healthy nodes when other nodes fail. Use it for monitoring and health checks, so that one slow or unreachable node does not discard the replies from the rest of the cluster. The regular `INFO` methods fail on the first node error, as described above.
+
+The method takes the sections to retrieve and a multi-node route: all primaries (the default) or all nodes. It always returns a map with one entry per target node, keyed by node address (`host:port`). Each entry holds either that node's INFO reply or that node's error:
+
+- A timeout error if the node did not answer in time.
+- A connection error if the client lost its connection to the node, or has no connection to it.
+- A request error for any other failure, for example an ACL denial.
+
+If every connected node fails, you still get the map, with an error in every entry. The call itself fails when the client has no connection to any target node, or when the client is too busy to return the map within the request timeout plus a small margin. This is similar to running a batch with `raiseOnError: false` (see [Raise on Error](/concepts/client-features/batch-commands#error-handling---raise-on-error)).
+
+A single-node route, such as a random node or a node address, is not accepted. Java, Go and TypeScript reject it at compile time. At runtime, Python raises a `RequestError` and Node.js rejects with one, before the command is sent.
+
+<ClientTabs>
+  <ClientTab slot="java">
+    `GlideClusterClient.infoWithPartialResults` has four overloads:
+
+    ```java
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults();
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults(MultiNodeRoute route);
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults(Section[] sections);
+    CompletableFuture<Map<String, NodeResult>> infoWithPartialResults(Section[] sections, MultiNodeRoute route);
+    ```
+
+    The route is `ALL_PRIMARIES` (used when you omit it) or `ALL_NODES`, from `SimpleMultiNodeRoute`. An empty `sections` array means `Section.DEFAULT`.
+
+    The map has one `NodeResult` (from `glide.api.models`) per node. It is either a `NodeResult.Reply` or a `NodeResult.Failure`. To handle both cases in one call, use `match(reply -> ..., failure -> ...)`. You can also check `isError()`, then call `getReply()` or `getError()`:
+
+    - `getReply()` returns the node's reply. If the node failed, it throws the node's error as a new exception of the same class, with the original error as its cause.
+    - `getError()` returns the node's error, or `null` if the node replied.
+
+    The errors are `GlideException` subclasses from `glide.api.models.exceptions`: `TimeoutException`, `ConnectionException`, or `RequestException` for any other failure. To tell them apart, use `instanceof` on the error. When the whole call fails, the future completes exceptionally.
+
+    ```java
+    import static glide.api.models.configuration.RequestRoutingConfiguration.SimpleMultiNodeRoute.ALL_NODES;
+
+    import glide.api.models.NodeResult;
+    import glide.api.models.commands.InfoOptions.Section;
+    import glide.api.models.exceptions.TimeoutException;
+    import java.util.Map;
+
+    Map<String, NodeResult> results =
+            client.infoWithPartialResults(new Section[] {Section.SERVER}, ALL_NODES).get();
+
+    for (Map.Entry<String, NodeResult> entry : results.entrySet()) {
+        String address = entry.getKey();
+        NodeResult node = entry.getValue();
+        if (!node.isError()) {
+            System.out.println(address + ":\n" + node.getReply());
+        } else if (node.getError() instanceof TimeoutException) {
+            System.out.println(address + " did not answer in time");
+        } else {
+            System.out.println(address + " failed: " + node.getError().getMessage());
+        }
+    }
+    ```
+
+    With `match`, the same loop body is one expression:
+
+    ```java
+    String line = node.match(reply -> "replied", error -> "failed: " + error.getMessage());
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    `GlideClusterClient.info_with_partial_results`:
+
+    ```python
+    async def info_with_partial_results(
+        self,
+        sections: Optional[List[InfoSection]] = None,
+        route: Optional[Union[AllPrimaries, AllNodes]] = None,
+    ) -> Dict[bytes, Union[bytes, RequestError]]
+    ```
+
+    Without a route, it queries all primaries. Any route other than `AllPrimaries()` or `AllNodes()` raises `RequestError`.
+
+    The keys are node addresses as `bytes`, for example `b"host:port"`. Each value is either the node's reply as `bytes` or one of these errors:
+
+    - `TimeoutError`: the node did not answer in time.
+    - `ConnectionError`: the client lost its connection to the node, or has no connection to it.
+    - `RequestError`: any other failure.
+
+    `TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first. Import them from `glide` (or `glide_sync`); Python's built-in `TimeoutError` and `ConnectionError` have the same names but do not match. When the whole call fails, it raises.
+
+    ```python
+    from glide import AllNodes, ConnectionError, InfoSection, RequestError, TimeoutError
+
+    result = await client.info_with_partial_results([InfoSection.SERVER], AllNodes())
+
+    for address, reply in result.items():
+        node = address.decode()
+        if isinstance(reply, TimeoutError):
+            print(f"{node} did not answer in time")
+        elif isinstance(reply, ConnectionError):
+            print(f"{node} is not connected: {reply}")
+        elif isinstance(reply, RequestError):
+            print(f"{node} failed: {reply}")
+        else:
+            print(f"{node}:\n{reply.decode()}")
+    ```
+
+    The sync client (`glide_sync`) has the same method; call it without `await`.
+  </ClientTab>
+
+  <ClientTab slot="node">
+    `GlideClusterClient.infoWithPartialResults`:
+
+    ```typescript
+    infoWithPartialResults(options?: {
+        sections?: InfoOptions[];
+        route?: "allPrimaries" | "allNodes";
+    }): Promise<Record<string, string | RequestError>>
+    ```
+
+    Without a route, it queries all primaries. Any other route rejects with a `RequestError`.
+
+    The keys are node addresses (`host:port`). Each value is either the node's reply as a `string` or one of these errors:
+
+    - `TimeoutError`: the node did not answer in time.
+    - `ConnectionError`: the client lost its connection to the node, or has no connection to it.
+    - `RequestError`: any other failure.
+
+    `TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first. When the whole call fails, the promise rejects.
+
+    ```typescript
+    import {
+        ConnectionError,
+        InfoOptions,
+        RequestError,
+        TimeoutError,
+    } from "@valkey/valkey-glide";
+
+    const result = await client.infoWithPartialResults({
+        sections: [InfoOptions.Server],
+        route: "allNodes",
+    });
+
+    for (const [address, reply] of Object.entries(result)) {
+        if (reply instanceof TimeoutError) {
+            console.log(`${address} did not answer in time`);
+        } else if (reply instanceof ConnectionError) {
+            console.log(`${address} is not connected: ${reply.message}`);
+        } else if (reply instanceof RequestError) {
+            console.log(`${address} failed: ${reply.message}`);
+        } else {
+            console.log(`${address}:\n${reply}`);
+        }
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    `ClusterClient.InfoWithPartialResults`:
+
+    ```go
+    func (client *ClusterClient) InfoWithPartialResults(
+        ctx context.Context,
+        infoOptions options.InfoOptions,
+        route config.MultiNodeRoute,
+    ) (map[string]models.NodeResult, error)
+    ```
+
+    The route is `config.AllPrimaries` or `config.AllNodes`; `nil` means all primaries. Any other `config.SimpleMultiNodeRoute` value returns an error.
+
+    The map's keys are node addresses. Each value is a `models.NodeResult` with two fields, `Reply` and `Err`. Exactly one is set: `Reply` holds the node's reply when the node answered, and `Err` holds the node's error when it failed. To tell errors apart, use `errors.As` with `*glide.TimeoutError` or `*glide.DisconnectError`. Any other failure is a plain `error`.
+
+    A failed node is an entry in the map, not the returned `error`. The returned `error` is non-nil only when the whole call fails.
+
+    ```go
+    import (
+        "context"
+        "errors"
+        "fmt"
+
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+        "github.com/valkey-io/valkey-glide/go/v2/constants"
+        "github.com/valkey-io/valkey-glide/go/v2/options"
+    )
+
+    results, err := client.InfoWithPartialResults(
+        context.Background(),
+        options.InfoOptions{Sections: []constants.Section{constants.Server}},
+        config.AllNodes,
+    )
+    if err != nil {
+        fmt.Println("INFO failed:", err)
+        return
+    }
+
+    for address, node := range results {
+        var timeoutErr *glide.TimeoutError
+        switch {
+        case errors.As(node.Err, &timeoutErr):
+            fmt.Println(address, "did not answer in time")
+        case node.Err != nil:
+            fmt.Println(address, "failed:", node.Err)
+        default:
+            fmt.Printf("%s:\n%s\n", address, node.Reply)
+        }
+    }
+    ```
+  </ClientTab>
+</ClientTabs>
