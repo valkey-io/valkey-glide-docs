@@ -30,6 +30,10 @@ Strategies that include replicas can return stale data. The `set`/`get` examples
 All AZ strategies require the application's AZ. The value must match the node AZ information reported by the server. An incorrect nonempty AZ can match no nodes and cause cross-AZ fallback. AZ strategies are incompatible with standalone `readOnly` mode.
 :::
 
+:::note[Search routing]
+The cluster-only `search_coordinator` option changes only the slot that `FT.SEARCH`, `FT.AGGREGATE`, and `FT.PROFILE` are sent to; the read strategy still selects the node within that shard. See [Search coordinator routing](/reference/connection-options/#search-coordinator-routing-cluster-only).
+:::
+
 ### All Nodes
 
 Use All Nodes to share reads between the primary and replicas without preferring an AZ. It does not require a client AZ.

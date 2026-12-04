@@ -396,6 +396,99 @@ Choose the option that matches how the connection should be identified:
   </ClientTab>
 </ClientTabs>
 
+### Search coordinator routing (cluster only)
+
+Enable the search coordinator option on a cluster client to spread search queries across shards.
+When it is enabled, `FT.SEARCH`, `FT.AGGREGATE`, and `FT.PROFILE` are routed to a random slot instead of the index slot.
+Commands that use `LOCALONLY`, and `FT.SEARCH` or `FT.AGGREGATE` commands that use `WITHCURSOR`, keep index-slot routing.
+Only the slot changes. The read strategy still picks the node within the shard.
+
+The option is off by default, which keeps index-slot routing.
+It applies to cluster clients only and has no effect on standalone clients.
+
+<ClientTabs>
+  <ClientTab slot="python">
+    ```python
+    from glide import GlideClusterClientConfiguration, NodeAddress
+
+    config = GlideClusterClientConfiguration(
+        addresses=[NodeAddress("localhost", 6379)],
+        search_coordinator=True,
+    )
+    ```
+  </ClientTab>
+
+  <ClientTab slot="java">
+    ```java
+    GlideClusterClientConfiguration config =
+            GlideClusterClientConfiguration.builder()
+                    .address(
+                            NodeAddress.builder()
+                                    .host("localhost")
+                                    .port(6379)
+                                    .build())
+                    .searchCoordinator(true)
+                    .build();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideClusterClientConfiguration } from "@valkey/valkey-glide";
+
+    const config: GlideClusterClientConfiguration = {
+        addresses: [{ host: "localhost", port: 6379 }],
+        searchCoordinator: true,
+    };
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    clusterConfig := config.NewClusterClientConfiguration().
+        WithAddress(&config.NodeAddress{Host: "localhost", Port: 6379}).
+        WithSearchCoordinator(true)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $client = new ValkeyGlideCluster(
+        addresses: [['host' => 'localhost', 'port' => 6379]],
+        search_coordinator: true
+    );
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using static Valkey.Glide.ConnectionConfiguration;
+
+    var config = new ClusterClientConfigurationBuilder()
+        .WithAddress("localhost", 6379)
+        .WithSearchCoordinator(true)
+        .Build();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "localhost", port: 6379 }],
+      cluster_mode: true,
+      search_coordinator: true
+    )
+    ```
+  </ClientTab>
+</ClientTabs>
+
+:::caution
+The valkey-search coordinator must be enabled on every shard (for example, by loading the module with `--use-coordinator`). Otherwise, queries fail with `Index ... not found` on shards that lack the index, or return only one shard's documents. See [Search module](/how-to/modules-api/search-module/).
+:::
+
 ### PHPRedis-compatible runtime options
 
 The PHP client supports client-side key prefixing through `OPT_PREFIX`. The prefix applies to key arguments, multi-key commands, the `KEYS` portion of `EVAL`, `EVALSHA`, and `FCALL`, commands queued in transactions or pipelines, Pub/Sub channels, and cluster route keys. Server replies are not rewritten, and `rawCommand()` arguments are not prefixed.
