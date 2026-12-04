@@ -189,6 +189,7 @@ export default defineConfig({
                 "how-to/connections/circuit-breaker",
                 "how-to/connections/configure-lazy-connection",
                 "how-to/connections/limit-inflight-requests",
+                "how-to/connections/managed-standalone",
                 "how-to/connections/periodic-checks",
                 "how-to/connections/read-strategy",
                 "how-to/connections/recovery-queue",
