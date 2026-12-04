@@ -53,8 +53,9 @@ Note:
 
 * The order is kept with the default single runtime worker thread. With `GLIDE_TOKIO_WORKER_THREADS` above 1, two
   commands can start at the same time and the order is not kept.
-* In cluster mode, a single-key command can still reach its node before an earlier batch of the same client, and with
-  several threads sending through one Java cluster client, some commands can still reach a node out of order.
+* In cluster mode the order can still change under load. Each node connection holds a limited number of requests in
+  flight; when it is full, a command that waits for room can be sent after a later command that found room. A
+  single-key command can also reach its node before an earlier batch of the same client.
 * Keeping the order costs throughput when a client's single runtime worker is saturated: a few percent, and up to
   about 10% for the Java client.
 
