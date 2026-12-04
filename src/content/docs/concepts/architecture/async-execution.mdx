@@ -25,6 +25,39 @@ However, in some scenarios, opening connections for separate tasks can be more b
 To learn more, see our guides on [managing connections](/how-to/connection-management/).
 :::
 
+## Order of Commands Sent Without Awaiting
+
+Commands that a caller awaits one after another reach the server in that order. Commands that are submitted without
+awaiting the earlier ones can reach the server in a different order: for example many coroutines started together
+with `asyncio.gather` on one Python async client, or several `CompletableFuture`s issued back to back by the Java
+client. The Rust core starts each command as its own task, and its runtime does not start those tasks in the order
+they were submitted.
+
+If your application relies on that order, for example several `RPUSH` commands to the same key that are not awaited one
+by one, await each command before sending the next, or set `GLIDE_SUBMISSION_ORDER=1` in the environment before the
+client is created:
+
+```bash
+export GLIDE_SUBMISSION_ORDER=1
+```
+
+With this setting the client starts its commands in the order they were submitted. Unset or any other value keeps the
+default. When the variable is read differs by client:
+
+* Python async client: when each client is created; every client keeps its own order.
+* Java client: once per process, when the process sends its first command. One order is kept for every client in the
+  process, so the setting cannot change while the process runs.
+* Go client: not affected either way, because each Go call waits for its reply.
+
+Note:
+
+* The order is kept with the default single runtime worker thread. With `GLIDE_TOKIO_WORKER_THREADS` above 1, two
+  commands can start at the same time and the order is not kept.
+* In cluster mode, a single-key command can still reach its node before an earlier batch of the same client, and with
+  several threads sending through one Java cluster client, some commands can still reach a node out of order.
+* Keeping the order costs throughput when a client's single runtime worker is saturated: a few percent, and up to
+  about 10% for the Java client.
+
 ## Asynchronous Patterns
 
 One of GLIDE's goals is to provide a consistent and friendly interface.
