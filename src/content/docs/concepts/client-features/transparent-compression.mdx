@@ -22,12 +22,15 @@ Valkey is not aware of the compression and simply stores the bytes it receives f
 <figure className="compression-value-anatomy">
   <div className="compression-value-row">
     <span className="compression-value-label">Uncompressed value</span>
+
     <div className="compression-value-bar">
       <span className="compression-value-segment compression-value-original">Original bytes</span>
     </div>
   </div>
+
   <div className="compression-value-row">
     <span className="compression-value-label">Compressed value</span>
+
     <div className="compression-value-bar compression-value-bar-compressed">
       <span className="compression-value-segment compression-value-header">Header<br />5 bytes</span>
       <span className="compression-value-segment compression-value-payload">Compressed payload</span>
@@ -132,20 +135,18 @@ ACL SETUSER app reset on ><password> ~counter:* &* +@all -@admin -@dangerous (~c
 ```
 
 <div className="compression-diagram">
-
-```mermaid
-flowchart TD
-    accTitle: Separate clients and key prefixes for compressed values and counters
-    accDescr: The application uses a compression-enabled GLIDE client for cache keys and a compression-disabled GLIDE client for counter keys. ACL selectors restrict each client to the appropriate commands and key prefix.
-    A[Application] --> C[Compression-enabled GLIDE client]
-    A --> P[Compression-disabled GLIDE client]
-    C -- GET and SET --> CA[ACL selector for cache:*]
-    P -- INCR and DECR --> PA[ACL selector for counter:*]
-    CA --> Cache[(cache:* compressed values)]
-    PA --> Counter[(counter:* plain counters)]
-    P -. Numeric commands denied .-> CA
-```
-
+  ```mermaid
+  flowchart TD
+      accTitle: Separate clients and key prefixes for compressed values and counters
+      accDescr: The application uses a compression-enabled GLIDE client for cache keys and a compression-disabled GLIDE client for counter keys. ACL selectors restrict each client to the appropriate commands and key prefix.
+      A[Application] --> C[Compression-enabled GLIDE client]
+      A --> P[Compression-disabled GLIDE client]
+      C -- GET and SET --> CA[ACL selector for cache:*]
+      P -- INCR and DECR --> PA[ACL selector for counter:*]
+      CA --> Cache[(cache:* compressed values)]
+      PA --> Counter[(counter:* plain counters)]
+      P -. Numeric commands denied .-> CA
+  ```
 </div>
 
 On Valkey 9.0 or later, add `-delifeq` inside the `cache:*` selector. On Valkey 9.2 or later, also add `-delex -increx` there if those commands are available. The root rule and each selector are independent: a single rule set must allow the command and every key it uses. For example, `MGET counter:a cache:b` can be denied because neither rule set permits both keys. In cluster mode, multi-key commands must also satisfy the server's hash-slot requirements.

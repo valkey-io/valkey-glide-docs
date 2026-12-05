@@ -71,7 +71,7 @@ This happens when:
 
 When the server replies with a result or an error, such as a value too large for the window or a checksum mismatch, the region stays open and can be used again.
 A region also stays open when the transfer was refused before it was sent, such as with an open MULTI, or when its handshake failed.
-A handshake the server refuses, such as on a node without the module, raises `RdmaError`. 
+A handshake the server refuses, such as on a node without the module, raises `RdmaError`.
 One that leaves the connection unusable raises `ConnectionError`, and the client replaces the connection (the cluster client re-sends the transfer on it).
 
 The type of the error doesn't tell you whether the region was closed, so check `region.closed` after any error.
