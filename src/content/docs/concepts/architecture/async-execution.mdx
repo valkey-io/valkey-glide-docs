@@ -96,6 +96,9 @@ Note:
   flight; when it is full, a command that waits for room can be sent after a later command that found room. In
   cluster mode, a single-key command can also reach its node before an earlier batch or multi-node command of the same
   client.
+* A client created with lazy connect (`lazy_connect=True` in Python, `lazyConnect(true)` in Java) connects when its
+  first command arrives. Commands submitted while it is still connecting can start in any order, so wait for one
+  command to complete before you rely on the order.
 * Keeping the order costs throughput when a client's single runtime worker is saturated: a few percent, and up to
   about 10% for the Java client.
 
