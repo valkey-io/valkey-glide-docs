@@ -60,6 +60,8 @@ To start iterating, create a `ClusterScanCursor`:
 
 Each cursor returned by an iteration is an RC to a new state object. Using the same cursor object will handle the same scan iteration again. A new cursor object should be used for each iteration to continue the scan.
 
+In PHP, when a page fails, `getNextCursor()` returns the cursor of the failed page, which is not finished, so the scan can be resumed from it. See [Scan a Cluster](/how-to/scan-cluster) for an example.
+
 ### Optional Parameters
 
 The `SCAN` command accepts three optional parameters:
