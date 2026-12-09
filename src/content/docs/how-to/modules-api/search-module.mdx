@@ -39,7 +39,7 @@ Create the shared `products` index:
     FieldInfo[] schema = {
         new FieldInfo("name", new TextField()),
         new FieldInfo("category", new TagField()),
-        new FieldInfo("price", new NumericField(true)),
+        new FieldInfo("price", new NumericField()),
         new FieldInfo(
                 "embedding",
                 VectorFieldHnsw.builder(DistanceMetric.COSINE, 2).build())
@@ -66,7 +66,7 @@ Create the shared `products` index:
     const schema: Field[] = [
         { type: "TEXT", name: "name" },
         { type: "TAG", name: "category" },
-        { type: "NUMERIC", name: "price", sortable: true },
+        { type: "NUMERIC", name: "price" },
         {
             type: "VECTOR",
             name: "embedding",
@@ -106,7 +106,7 @@ Create the shared `products` index:
     schema = [
         TextField("name"),
         TagField("category"),
-        NumericField("price", sortable=True),
+        NumericField("price"),
         VectorField(
             "embedding",
             VectorAlgorithm.HNSW,
@@ -144,7 +144,7 @@ Create the shared `products` index:
     schema := []options.Field{
         options.NewTextField("name"),
         options.NewTagField("category"),
-        options.NewNumericField("price").SetSortable(true),
+        options.NewNumericField("price"),
         options.NewVectorFieldHNSW("embedding", constants.DistanceMetricCosine, 2),
     }
 
@@ -177,11 +177,11 @@ Create the shared `products` index:
             ->prefix(['product:'])
             ->addField(new FtTextField('name'))
             ->addField(new FtTagField('category'))
-            ->addField((new FtNumericField('price'))->sortable())
+            ->addField(new FtNumericField('price'))
             ->addField(FtVectorField::hnsw('embedding', 2, 'COSINE'))
     );
 
-    echo $result; // OK
+    var_dump($result); // bool(true)
     ```
   </ClientTab>
 
@@ -215,7 +215,7 @@ Create the shared `products` index:
     schema = [
       Valkey::Search::TextField.new("name"),
       Valkey::Search::TagField.new("category"),
-      Valkey::Search::NumericField.new("price", sortable: true),
+      Valkey::Search::NumericField.new("price"),
       Valkey::Search::VectorField.hnsw(
         "embedding",
         dim: 2,
@@ -235,13 +235,12 @@ Create the shared `products` index:
   </ClientTab>
 </ClientTabs>
 
-By default, the vector field uses two-dimensional `FLOAT32` values. The application must encode each vector as bytes before it stores the vector in an indexed hash.
+The `embedding` field stores two-dimensional `FLOAT32` vectors. The application must encode each vector as little-endian `FLOAT32` bytes before it stores the vector in an indexed hash.
 
 Behavior:
 
 * By default, index creation starts a backfill of existing keys. Use the skip-initial-scan option to skip this backfill.
-* The client rejects conflicting options, such as enabling and disabling offsets at the same time.
-* Field aliases change the names used in queries and results. The field type controls the indexing behavior.
+* A field alias sets the name that queries use for the field. The field type controls the indexing behavior.
 
 See the [Valkey `FT.CREATE` reference](https://valkey.io/commands/ft.create/).
 
@@ -254,8 +253,6 @@ This example assumes the `products` index contains hashes with `category`, `pric
 <ClientTabs>
   <ClientTab slot="java">
     ```java
-    import static glide.api.models.GlideString.gs;
-
     import glide.api.commands.servermodules.FT;
     import glide.api.models.GlideString;
     import glide.api.models.commands.FT.FTSearchOptions;
@@ -263,9 +260,6 @@ This example assumes the `products` index contains hashes with `category`, `pric
     import java.util.Map;
 
     FTSearchOptions options = FTSearchOptions.builder()
-            .params(Map.of(
-                    gs("minimum"), gs("10"),
-                    gs("maximum"), gs("50")))
             .addReturnField("name")
             .addReturnField("price")
             .sortBy("price", SortOrder.ASC)
@@ -275,11 +269,12 @@ This example assumes the `products` index contains hashes with `category`, `pric
     Object[] result = FT.search(
             client,
             "products",
-            "@category:{books} @price:[$minimum $maximum]",
+            "@category:{books} @price:[10 50]",
             options)
             .get();
 
     long totalMatches = (Long) result[0];
+    @SuppressWarnings("unchecked")
     Map<GlideString, Object> documents =
             (Map<GlideString, Object>) result[1];
 
@@ -295,12 +290,8 @@ This example assumes the `products` index contains hashes with `category`, `pric
     const [totalMatches, documents] = await GlideFt.search(
         client,
         "products",
-        "@category:{books} @price:[$minimum $maximum]",
+        "@category:{books} @price:[10 50]",
         {
-            params: [
-                { key: "minimum", value: "10" },
-                { key: "maximum", value: "50" },
-            ],
             returnFields: [
                 { fieldIdentifier: "name" },
                 { fieldIdentifier: "price" },
@@ -323,9 +314,8 @@ This example assumes the `products` index contains hashes with `category`, `pric
     result = await ft.search(
         client,
         "products",
-        "@category:{books} @price:[$minimum $maximum]",
+        "@category:{books} @price:[10 50]",
         FtSearchOptions(
-            params={"minimum": "10", "maximum": "50"},
             return_fields=[ReturnField("name"), ReturnField("price")],
             sortby="price",
             sortby_order=OrderBy.ASC,
@@ -341,16 +331,20 @@ This example assumes the `products` index contains hashes with `category`, `pric
 
   <ClientTab slot="go">
     ```go
+    import (
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/constants"
+        "github.com/valkey-io/valkey-glide/go/v2/options"
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
     result, err := glideft.FtSearch(
         ctx,
         client,
         "products",
-        "@category:{books} @price:[$minimum $maximum]",
+        "@category:{books} @price:[10 50]",
         &options.FtSearchOptions{
-            Params: []options.FtSearchParam{
-                {Key: "minimum", Value: "10"},
-                {Key: "maximum", Value: "50"},
-            },
             ReturnFields: []options.FtSearchReturnField{
                 {FieldIdentifier: "name"},
                 {FieldIdentifier: "price"},
@@ -376,8 +370,7 @@ This example assumes the `products` index contains hashes with `category`, `pric
     [$totalMatches, $documents] = $client->ftSearch(
         (new FtSearchBuilder())
             ->index('products')
-            ->query('@category:{books} @price:[$minimum $maximum]')
-            ->params(['minimum' => '10', 'maximum' => '50'])
+            ->query('@category:{books} @price:[10 50]')
             ->returnFields(['name', 'price'])
             ->sortBy('price', 'ASC')
             ->limit(0, 10)
@@ -396,14 +389,9 @@ This example assumes the `products` index contains hashes with `category`, `pric
     var result = await Ft.SearchAsync(
         client,
         "products",
-        "@category:{books} @price:[$minimum $maximum]",
+        "@category:{books} @price:[10 50]",
         new Ft.SearchOptions
         {
-            Params = new Dictionary<ValkeyValue, ValkeyValue>
-            {
-                ["minimum"] = "10",
-                ["maximum"] = "50",
-            },
             Return = new Ft.SearchReturnField[] { "name", "price" },
             SortBy = new Ft.SearchSortBy
             {
@@ -414,7 +402,10 @@ This example assumes the `products` index contains hashes with `category`, `pric
         });
 
     Console.WriteLine(result.TotalResults);
-    Console.WriteLine(string.Join(", ", result.Documents.Select(document => document.Key)));
+    foreach (var document in result.Documents)
+    {
+        Console.WriteLine($"{document.Key}: {string.Join(", ", document.Fields.Select(field => $"{field.Key}={field.Value}"))}");
+    }
     ```
   </ClientTab>
 
@@ -422,8 +413,7 @@ This example assumes the `products` index contains hashes with `category`, `pric
     ```ruby
     result = client.ft_search(
       "products",
-      "@category:{books} @price:[$minimum $maximum]",
-      params: { "minimum" => "10", "maximum" => "50" },
+      "@category:{books} @price:[10 50]",
       return_fields: ["name", "price"],
       sort_by: "price",
       sort_order: :asc,
@@ -438,7 +428,7 @@ This example assumes the `products` index contains hashes with `category`, `pric
 
 Behavior:
 
-* A count-only query returns the number of matches without document rows. Do not combine count-only mode with a result limit.
+* Query parameters supply values for vector clauses. Valkey Search does not substitute them in numeric ranges or tag filters, so the example writes the price range in the query.
 * An empty key-restriction list matches no documents. Leaving the option unset applies no key restriction.
 
 See the [Valkey `FT.SEARCH` reference](https://valkey.io/commands/ft.search/).
@@ -457,6 +447,7 @@ Group all products by category and count the products in each group:
     import glide.api.models.commands.FT.FTAggregateOptions;
     import glide.api.models.commands.FT.FTAggregateOptions.GroupBy;
     import glide.api.models.commands.FT.FTAggregateOptions.GroupBy.Reducer;
+    import java.util.Arrays;
     import java.util.Map;
 
     FTAggregateOptions options =
@@ -472,6 +463,8 @@ Group all products by category and count the products in each group:
 
     Map<GlideString, Object>[] rows =
             FT.aggregate(client, "products", "*", options).get();
+
+    System.out.println(Arrays.toString(rows));
     ```
   </ClientTab>
 
@@ -495,6 +488,8 @@ Group all products by category and count the products in each group:
             },
         ],
     });
+
+    console.log(rows);
     ```
   </ClientTab>
 
@@ -521,11 +516,20 @@ Group all products by category and count the products in each group:
             ],
         ),
     )
+
+    print(rows)
     ```
   </ClientTab>
 
   <ClientTab slot="go">
     ```go
+    import (
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/options"
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
     rows, err := glideft.FtAggregate(
         ctx,
         client,
@@ -550,6 +554,8 @@ Group all products by category and count the products in each group:
     if err != nil {
         panic(err)
     }
+
+    fmt.Println(rows)
     ```
   </ClientTab>
 
@@ -567,6 +573,8 @@ Group all products by category and count the products in each group:
                 [FtReducer::count()->as('product_count')]
             )
     );
+
+    print_r($rows);
     ```
   </ClientTab>
 
@@ -586,17 +594,15 @@ Group all products by category and count the products in each group:
                 new Ft.AggregateGroupBy
                 {
                     Fields = ["@category"],
-                    Reducers =
-                    [
-                        new Ft.AggregateReducer
-                        {
-                            Function = Ft.ReducerFunction.Count,
-                            Name = "product_count",
-                        },
-                    ],
+                    Reducers = [Ft.AggregateReducer.Count().As("product_count")],
                 },
             ],
         });
+
+    foreach (var row in rows)
+    {
+        Console.WriteLine(string.Join(", ", row.Select(field => $"{field.Key}={field.Value}")));
+    }
     ```
   </ClientTab>
 
@@ -615,6 +621,8 @@ Group all products by category and count the products in each group:
         )
       ]
     )
+
+    puts rows
     ```
   </ClientTab>
 </ClientTabs>
@@ -622,7 +630,7 @@ Group all products by category and count the products in each group:
 Behavior:
 
 * GLIDE runs pipeline clauses in the order that you provide them.
-* You can load a field under an alias when the client supports load-field aliases.
+* You can load a field under an alias.
 * To page through large result sets, open a cursor with the aggregate operation and read the remaining pages with the cursor API.
 
 See the [Valkey `FT.AGGREGATE` reference](https://valkey.io/commands/ft.aggregate/).
@@ -643,6 +651,7 @@ This example searches for products whose name contains `book`. It combines these
     import glide.api.models.commands.FT.FTHybridVsimArm;
     import java.nio.ByteBuffer;
     import java.nio.ByteOrder;
+    import java.util.Arrays;
 
     byte[] queryVector =
             ByteBuffer.allocate(8)
@@ -665,6 +674,8 @@ This example searches for products whose name contains `book`. It combines these
                             FTHybridVsimArm.builder("embedding", queryVector).k(5).build(),
                             options)
                     .get();
+
+    System.out.println(Arrays.toString(rows));
     ```
   </ClientTab>
 
@@ -686,6 +697,8 @@ This example searches for products whose name contains `book`. It combines these
             loadFields: ["name", "category", "price"],
         },
     );
+
+    console.log(rows);
     ```
   </ClientTab>
 
@@ -713,6 +726,8 @@ This example searches for products whose name contains `book`. It combines these
             load_fields=["name", "category", "price"],
         ),
     )
+
+    print(rows)
     ```
   </ClientTab>
 
@@ -771,6 +786,8 @@ This example searches for products whose name contains `book`. It combines these
             ->combineRrf(constant: 60.0)
             ->load(['name', 'category', 'price'])
     );
+
+    print_r($rows);
     ```
   </ClientTab>
 
@@ -801,6 +818,11 @@ This example searches for products whose name contains `book`. It combines these
         Combine = new Ft.HybridRrf { Constant = 60 },
         LoadFields = ["name", "category", "price"],
     });
+
+    foreach (var row in rows)
+    {
+        Console.WriteLine(string.Join(", ", row.Select(field => $"{field.Key}={field.Value}")));
+    }
     ```
   </ClientTab>
 
@@ -819,13 +841,15 @@ This example searches for products whose name contains `book`. It combines these
       combine: Valkey::Search::HybridCombine.rrf(constant: 60),
       load: ["name", "category", "price"]
     )
+
+    puts rows
     ```
   </ClientTab>
 </ClientTabs>
 
 Behavior:
 
-* Encode the query vector as two little-endian `FLOAT32` values. Some clients accept the bytes directly. Other clients require a named query parameter.
+* Encode the query vector as two little-endian `FLOAT32` values.
 * The default value of `k` is 10. Without a limit clause, the final result is also limited to 10 rows.
 * To page through results, open a cursor with the hybrid operation and read the remaining pages with the cursor API.
 
@@ -835,20 +859,35 @@ See the [Valkey `FT.HYBRID` reference](https://valkey.io/commands/ft.hybrid/).
 
 Use `FT.CURSOR` to read another page from a cursor that `FT.AGGREGATE` or `FT.HYBRID` opened. You can also use it to delete a cursor before the cursor is exhausted.
 
-This example uses cursor state from a paged aggregate or hybrid operation. It reads the next page from the `products` index. If more results remain, it deletes the cursor:
+This example opens a cursor with an aggregate operation that returns three rows per page. It reads and prints the next page. If more results remain, it deletes the cursor:
 
 <ClientTabs>
   <ClientTab slot="java">
     ```java
     import glide.api.commands.servermodules.FT;
     import glide.api.models.GlideString;
+    import glide.api.models.commands.FT.FTAggregateOptions;
+    import glide.api.models.commands.FT.FTWithCursor;
+    import java.util.Arrays;
     import java.util.Map;
 
+    FTAggregateOptions options =
+            FTAggregateOptions.builder()
+                    .loadFields(new String[] {"name"})
+                    .withCursor(new FTWithCursor(3))
+                    .build();
+
+    Object[] firstPage =
+            FT.aggregateWithCursor(client, "products", "*", options).get();
+    long cursorId = (Long) firstPage[1];
+
     Object[] page = FT.cursorRead(client, "products", cursorId).get();
+    @SuppressWarnings("unchecked")
     Map<GlideString, Object>[] rows =
             (Map<GlideString, Object>[]) page[0];
     long nextCursorId = (Long) page[1];
 
+    System.out.println(Arrays.toString(rows));
     if (nextCursorId != 0) {
         FT.cursorDel(client, "products", nextCursorId).get();
     }
@@ -859,12 +898,18 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
     ```typescript
     import { GlideFt } from "@valkey/valkey-glide";
 
+    const [, cursorId] = await GlideFt.aggregate(client, "products", "*", {
+        loadFields: ["name"],
+        withCursor: { count: 3 },
+    });
+
     const [rows, nextCursorId] = await GlideFt.cursorRead(
         client,
         "products",
         cursorId,
     );
 
+    console.log(rows);
     if (nextCursorId !== 0) {
         await GlideFt.cursorDel(client, "products", nextCursorId);
     }
@@ -873,7 +918,14 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
 
   <ClientTab slot="python">
     ```python
-    from glide import ft
+    from glide import FtAggregateOptions, FtWithCursor, ft
+
+    _, cursor_id = await ft.aggregate(
+        client,
+        "products",
+        "*",
+        FtAggregateOptions(loadFields=["name"], with_cursor=FtWithCursor(count=3)),
+    )
 
     rows, next_cursor_id = await ft.cursor_read(
         client,
@@ -881,6 +933,7 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
         cursor_id,
     )
 
+    print(rows)
     if next_cursor_id != 0:
         await ft.cursor_del(client, "products", next_cursor_id)
     ```
@@ -891,8 +944,24 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
     import (
         "fmt"
 
+        "github.com/valkey-io/valkey-glide/go/v2/options"
         "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
     )
+
+    count := 3
+    _, cursorID, err := glideft.FtAggregateWithCursor(
+        ctx,
+        client,
+        "products",
+        "*",
+        &options.FtAggregateOptions{
+            LoadFields: []string{"name"},
+            WithCursor: &options.FtWithCursor{Count: &count},
+        },
+    )
+    if err != nil {
+        panic(err)
+    }
 
     rows, nextCursorID, err := glideft.FtCursorRead(
         ctx,
@@ -921,11 +990,22 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
 
   <ClientTab slot="php">
     ```php
+    use ValkeyGlide\Search\FtAggregateBuilder;
+
+    [, $cursorId] = $client->ftAggregate(
+        (new FtAggregateBuilder())
+            ->index('products')
+            ->query('*')
+            ->load(['name'])
+            ->withCursor(count: 3)
+    );
+
     [$rows, $nextCursorId] = $client->ftCursorRead(
         'products',
         $cursorId
     );
 
+    print_r($rows);
     if ($nextCursorId !== 0) {
         $client->ftCursorDel('products', $nextCursorId);
     }
@@ -940,9 +1020,15 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
         client,
         "products",
         "*",
-        new Ft.CursorOptions { Count = 1 });
+        new Ft.AggregateOptions { LoadFields = ["name"] },
+        new Ft.CursorOptions { Count = 3 });
 
     var nextPage = await Ft.CursorReadAsync(client, page.Cursor);
+
+    foreach (var row in nextPage.Rows)
+    {
+        Console.WriteLine(string.Join(", ", row.Select(field => $"{field.Key}={field.Value}")));
+    }
 
     if (!nextPage.Cursor.IsFinished)
     {
@@ -953,11 +1039,19 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
 
   <ClientTab slot="ruby">
     ```ruby
+    _, cursor_id = client.ft_aggregate(
+      "products",
+      "*",
+      load: ["name"],
+      with_cursor: Valkey::Search::WithCursor.new(count: 3)
+    )
+
     rows, next_cursor_id = client.ft_cursor_read(
       "products",
       cursor_id
     )
 
+    puts rows
     if next_cursor_id != 0
       client.ft_cursor_del("products", next_cursor_id)
     end
@@ -967,10 +1061,9 @@ This example uses cursor state from a paged aggregate or hybrid operation. It re
 
 Behavior:
 
-* Cursor replies contain the result rows and the state needed to read the next page. A numeric cursor ID of `0`, or an equivalent finished state, means that the cursor is exhausted.
+* Each cursor reply contains result rows and the cursor state for the next read. After the last page, the cursor is exhausted and the server deletes it.
 * You can override the page size for an individual cursor read.
 * In cluster mode, GLIDE routes all cursor operations to the primary that owns the index slot. The client read strategy does not change this routing.
-* On a standalone client, use the primary read strategy when you open a cursor. You cannot read or delete a cursor from the primary if you opened it on a replica.
 * GLIDE returns an error when you read or delete an unknown, expired, or deleted cursor.
 
 See the [Valkey `FT.CURSOR` reference](https://valkey.io/commands/ft.cursor/).
@@ -983,13 +1076,14 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
   <ClientTab slot="java">
     ```java
     import glide.api.commands.servermodules.FT;
+    import java.util.Arrays;
     import java.util.Map;
 
     Map<String, Object> info = FT.info(client, "products").get();
 
-    System.out.println(info.get("index_status"));
+    System.out.println(info.get("state"));
     System.out.println(info.get("num_docs"));
-    System.out.println(info.get("fields"));
+    System.out.println(Arrays.deepToString((Object[]) info.get("attributes")));
     ```
   </ClientTab>
 
@@ -999,9 +1093,9 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
 
     const info = await GlideFt.info(client, "products");
 
-    console.log(info.index_status);
+    console.log(info.state);
     console.log(info.num_docs);
-    console.log(info.fields);
+    console.log(info.attributes);
     ```
   </ClientTab>
 
@@ -1011,22 +1105,28 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
 
     info = await ft.info(client, "products")
 
-    print(info[b"index_status"])
+    print(info[b"state"])
     print(info[b"num_docs"])
-    print(info[b"fields"])
+    print(info[b"attributes"])
     ```
   </ClientTab>
 
   <ClientTab slot="go">
     ```go
+    import (
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
     info, err := glideft.FtInfo(ctx, client, "products")
     if err != nil {
         panic(err)
     }
 
-    fmt.Println(info["index_status"])
+    fmt.Println(info["state"])
     fmt.Println(info["num_docs"])
-    fmt.Println(info["fields"])
+    fmt.Println(info["attributes"])
     ```
   </ClientTab>
 
@@ -1034,9 +1134,9 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
     ```php
     $info = $client->ftInfo('products');
 
-    var_dump($info['index_status']);
+    var_dump($info['state']);
     var_dump($info['num_docs']);
-    print_r($info['fields']);
+    print_r($info['attributes']);
     ```
   </ClientTab>
 
@@ -1056,9 +1156,9 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
     ```ruby
     info = client.ft_info("products")
 
-    puts info["index_status"]
+    puts info["state"]
     puts info["num_docs"]
-    puts info["fields"]
+    p info["attributes"]
     ```
   </ClientTab>
 </ClientTabs>
@@ -1068,8 +1168,6 @@ The response contains the index definition, fields, state, document counts, and 
 Behavior:
 
 * By default, the API requests information from the node that receives the command.
-* In cluster mode, clients that support an information scope can request data from primary nodes or the full cluster.
-* Cluster-wide scopes are not valid for a standalone client.
 
 See the [Valkey `FT.INFO` reference](https://valkey.io/commands/ft.info/).
 
@@ -1121,6 +1219,12 @@ Check whether the `products` index is present:
 
   <ClientTab slot="go">
     ```go
+    import (
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
     indexes, err := glideft.FtList(ctx, client)
     if err != nil {
         panic(err)
@@ -1210,6 +1314,12 @@ Delete the `products` index:
 
   <ClientTab slot="go">
     ```go
+    import (
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
     result, err := glideft.FtDropIndex(ctx, client, "products")
     if err != nil {
         panic(err)
@@ -1223,7 +1333,7 @@ Delete the `products` index:
     ```php
     $result = $client->ftDropIndex('products');
 
-    echo $result; // OK
+    var_dump($result); // bool(true)
     ```
   </ClientTab>
 
@@ -1247,6 +1357,112 @@ Delete the `products` index:
 The API deletes the index and its indexed content. It does not delete the underlying `product:` hashes.
 
 See the [Valkey `FT.DROPINDEX` reference](https://valkey.io/commands/ft.dropindex/).
+
+## Search coordinator routing (cluster only)
+
+By default, a cluster client sends each search command to the shard that owns the slot of the index name. Enable the search coordinator option to spread `FT.SEARCH` and `FT.AGGREGATE` queries across shards. When the option is enabled, GLIDE routes these commands to a random slot instead of the index slot. Commands that open a cursor with `WITHCURSOR` keep index-slot routing. Only the slot changes. The read strategy still selects the node within the shard.
+
+The option is off by default and applies only to cluster clients.
+
+Create a cluster client with the search coordinator option enabled:
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.GlideClusterClient;
+    import glide.api.models.configuration.GlideClusterClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+
+    GlideClusterClientConfiguration config =
+            GlideClusterClientConfiguration.builder()
+                    .address(NodeAddress.builder().host("localhost").port(6379).build())
+                    .searchCoordinator(true)
+                    .build();
+
+    GlideClusterClient client = GlideClusterClient.createClient(config).get();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideClusterClient } from "@valkey/valkey-glide";
+
+    const client = await GlideClusterClient.createClient({
+        addresses: [{ host: "localhost", port: 6379 }],
+        searchCoordinator: true,
+    });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import GlideClusterClient, GlideClusterClientConfiguration, NodeAddress
+
+    config = GlideClusterClientConfiguration(
+        addresses=[NodeAddress("localhost", 6379)],
+        search_coordinator=True,
+    )
+
+    client = await GlideClusterClient.create(config)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+    )
+
+    clusterConfig := config.NewClusterClientConfiguration().
+        WithAddress(&config.NodeAddress{Host: "localhost", Port: 6379}).
+        WithSearchCoordinator(true)
+
+    client, err := glide.NewClusterClient(clusterConfig)
+    if err != nil {
+        panic(err)
+    }
+    defer client.Close()
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $client = new ValkeyGlideCluster(
+        addresses: [['host' => 'localhost', 'port' => 6379]],
+        search_coordinator: true
+    );
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using static Valkey.Glide.ConnectionConfiguration;
+
+    var config = new ClusterClientConfigurationBuilder()
+        .WithAddress("localhost", 6379)
+        .WithSearchCoordinator(true)
+        .Build();
+
+    var client = await GlideClusterClient.CreateClient(config);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    client = Valkey.new(
+      nodes: [{ host: "localhost", port: 6379 }],
+      cluster_mode: true,
+      search_coordinator: true
+    )
+    ```
+  </ClientTab>
+</ClientTabs>
+
+:::caution
+The valkey-search coordinator must be enabled on every shard, for example by loading the module with `--use-coordinator`. Otherwise, queries fail with `Index ... not found` on shards that lack the index, or return only one shard's documents.
+:::
 
 ## Learn more
 
