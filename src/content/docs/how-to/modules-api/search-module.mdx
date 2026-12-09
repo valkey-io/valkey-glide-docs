@@ -1,1965 +1,336 @@
 ---
-title: Work with Valkey Search 
-description: Learn how to use the high-performance Valkey Search module with GLIDE.
+title: Using Search Module
+description: Learn how to use the Valkey Search module with GLIDE.
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
-import { Aside } from '@astrojs/starlight/components';
+Valkey Search supports vector, full-text, numeric, and tag searches on Hash and JSON data. GLIDE provides typed APIs to create indexes, query and aggregate data, manage cursors, and inspect indexes.
 
-Valkey-Search (BSD-3-Clause), provided as a Valkey module, is a high-performance Search engine optimized for AI-driven / Search / Analytics / Recommendation System related workloads.
+## How module APIs work
 
-Valkey GLIDE support Search as a built-in module API, allowing you to interact with Search module commands through dedicated client methods.
-
-## Requirements
-
-Before using a module, including the supported modules, it will need to be loaded into Valkey.
-See [Modules Introduction](https://valkey.io/topics/modules-intro/) on how to load modules into your Valkey service.
-
-For more on version requirements, see our introduction on [Modules API](/concepts/client-features/modules/).
-
-:::tip[Check Loaded Modules]
-Use `INFO MODULES` or `MODULE LIST` command to see the status of all loaded modules.
-:::
+The module APIs provide types, builders, argument validation, and IDE support. They send module commands through GLIDE's shared core. The core manages connections, routing, and protocol communication with Valkey. See [Modules API](/concepts/client-features/modules/) for more information about the architecture.
 
 ## Examples
 
+Load the Valkey Search module before you use these APIs. See the [Valkey Modules introduction](https://valkey.io/topics/modules-intro/) for installation and loading instructions.
+
+The examples use a connected `client` and a `products` index. The index contains hashes with keys that start with `product:`. Its schema has a text field named `name`, a tag field named `category`, a numeric field named `price`, and a two-dimensional `FLOAT32` vector field named `embedding`.
+
+### FT.CREATE
+
+Use `FT.CREATE` to select the keys for an index and define its fields. You can configure fields for search, filtering, sorting, or vector comparison.
+
+Create the shared `products` index:
+
 <ClientTabs>
   <ClientTab slot="java">
-    :::tip[Javadoc]
-    The API reference can be found [here](https://glide.valkey.io/languages/java/api/glide/api/commands/servermodules/FT.html).
-    :::
-
     ```java
-    import static glide.api.models.GlideString.gs;
-    import glide.api.GlideClient;
-    import glide.api.models.configuration.GlideClientConfiguration;
-    import glide.api.models.configuration.NodeAddress;
     import glide.api.commands.servermodules.FT;
-    import glide.api.models.GlideString;
     import glide.api.models.commands.FT.FTCreateOptions;
     import glide.api.models.commands.FT.FTCreateOptions.DataType;
     import glide.api.models.commands.FT.FTCreateOptions.DistanceMetric;
     import glide.api.models.commands.FT.FTCreateOptions.FieldInfo;
+    import glide.api.models.commands.FT.FTCreateOptions.NumericField;
+    import glide.api.models.commands.FT.FTCreateOptions.TagField;
+    import glide.api.models.commands.FT.FTCreateOptions.TextField;
     import glide.api.models.commands.FT.FTCreateOptions.VectorFieldHnsw;
-    import glide.api.models.commands.FT.FTSearchOptions;
-    import java.util.HashMap;
-    import java.util.Map;
 
-    // Both standalone and cluster mode are supported
-    GlideClientConfiguration config = GlideClientConfiguration.builder()
-        .address(NodeAddress.builder().host("localhost").port(6379).build())
-        .build();
-    GlideClient client = GlideClient.createClient(config).get();
-
-    // FT.CREATE a Hash index with vector fields
-    String prefix = "{hash}:";
-    String index = prefix + "index";
-    FieldInfo[] fields = new FieldInfo[] {
-        new FieldInfo("vec", "VEC", VectorFieldHnsw.builder(DistanceMetric.L2, 2).build())
-    };
-    FTCreateOptions options =
-            FTCreateOptions.builder().dataType(DataType.HASH).prefixes(new String[] {prefix}).build();
-    FT.create(client, index, fields, options).get(); // returns "OK"
-
-    // Insert hash data with vector fields (2-dimensional float32 vectors = 8 bytes each)
-    byte[] vec0 = new byte[] {
-        (byte) 0, (byte) 0, (byte) 0, (byte) 0,
-        (byte) 0, (byte) 0, (byte) 0, (byte) 0
-    };
-    byte[] vec1 = new byte[] {
-        (byte) 0, (byte) 0, (byte) 0, (byte) 0,
-        (byte) 0, (byte) 0, (byte) 0x80, (byte) 0xBF
+    FieldInfo[] schema = {
+        new FieldInfo("name", new TextField()),
+        new FieldInfo("category", new TagField()),
+        new FieldInfo("price", new NumericField(true)),
+        new FieldInfo(
+                "embedding",
+                VectorFieldHnsw.builder(DistanceMetric.COSINE, 2).build())
     };
 
-    Map<GlideString, GlideString> hash0 = new HashMap<>();
-    hash0.put(gs("vec"), gs(vec0));
-    client.hset(gs(prefix + "0"), hash0).get();
+    String result = FT.create(
+            client,
+            "products",
+            schema,
+            FTCreateOptions.builder()
+                    .dataType(DataType.HASH)
+                    .prefixes(new String[] {"product:"})
+                    .build())
+            .get();
 
-    Map<GlideString, GlideString> hash1 = new HashMap<>();
-    hash1.put(gs("vec"), gs(vec1));
-    client.hset(gs(prefix + "1"), hash1).get();
-
-    Thread.sleep(1000); // let server digest the data and update index
-
-    // FT.SEARCH
-    byte[] queryVec = new byte[] {
-        (byte) 0, (byte) 0, (byte) 0, (byte) 0,
-        (byte) 0, (byte) 0, (byte) 0, (byte) 0
-    };
-    String query = "*=>[KNN 2 @VEC $query_vec]";
-    Map<GlideString, GlideString> params = new HashMap<>();
-    params.put(gs("query_vec"), gs(queryVec));
-    FTSearchOptions searchOptions =
-            FTSearchOptions.builder()
-                    .params(params)
-                    .build();
-    Object[] searchResponse = FT.search(client, index, query, searchOptions).get();
-    // searchResponse[0] == 2L
-    // searchResponse[1] contains a map with "{hash}:0" and "{hash}:1" vector search results
+    System.out.println(result); // OK
     ```
-  </ClientTab>
-
-  <ClientTab slot="node">
-    :::tip[API Reference]
-    The API reference can be found [here](https://glide.valkey.io/languages/nodejs/api/modules/server-modules_GlideFt.html).
-    :::
-
-    ```typescript
-    import {
-        GlideJson,
-        GlideClient,
-        GlideFt,
-        Field,
-        FtSearchOptions,
-        FtSearchReturnType,
-    } from "@valkey/valkey-glide";
-
-    // Both standalone and cluster mode are supported
-    const client = await GlideClient.createClient({
-        addresses: [{ host: "localhost", port: 6379 }],
-    });
-    const prefix = "{json}:";
-
-    await GlideJson.set(client, `${prefix}1`, "$", '[{"arr": 42}, {"val": "hello"}, {"val": "world"}]');
-
-    // FT.CREATE
-    const fields: Field[] = [
-        { type: "NUMERIC", name: "$..arr", alias: "arr" },
-        { type: "TEXT", name: "$..val", alias: "val" },
-    ];
-    await GlideFt.create(client, `${prefix}index`, fields, {
-        dataType: "JSON",
-        prefixes: [prefix],
-    });
-
-    // FT.SEARCH
-    const optionsWithLimit: FtSearchOptions = {
-        returnFields: [
-            { fieldIdentifier: "$..arr", alias: "myarr" },
-            { fieldIdentifier: "$..val", alias: "myval" },
-        ],
-        timeout: 10000,
-        limit: { offset: 0, count: 2 },
-    };
-    const searchResult: FtSearchReturnType = await GlideFt.search(
-        client,
-        `${prefix}index`,
-        "@arr:[-inf +inf]",
-        optionsWithLimit,
-    );
-    console.log(searchResult[0]); // Output: 1
-    console.log(searchResult[1]); // Output: search result containing "{json}:1"
-    ```
-  </ClientTab>
-
-  <ClientTab slot="python">
-    :::tip[API Reference]
-    The API reference can be found [here](https://glide.valkey.io/languages/python/api/reference/glide/async_commands/ft/).
-    :::
-
-    ```python
-    from glide import (
-        GlideClient,
-        GlideClientConfiguration,
-        NodeAddress,
-        ft,
-        glide_json,
-        DataType,
-        NumericField,
-        ReturnField,
-        FtCreateOptions,
-        FtSearchOptions,
-    )
-    import json
-    import time
-
-    # Both standalone and cluster mode are supported
-    config = GlideClientConfiguration([NodeAddress("localhost", 6379)])
-    client = await GlideClient.create(config)
-
-    prefix = "{json}:"
-    json_key1 = prefix + "1"
-    json_key2 = prefix + "2"
-    json_value1 = {"a": 11111, "b": 2, "c": 3}
-    json_value2 = {"a": 22222, "b": 2, "c": 3}
-    index = prefix + "index"
-
-    # FT.CREATE
-    await ft.create(
-        client,
-        index,
-        schema=[
-            NumericField("$.a", "a"),
-            NumericField("$.b", "b"),
-        ],
-        options=FtCreateOptions(data_type=DataType.JSON, prefixes=[prefix]),
-    )
-
-    await glide_json.set(client, json_key1, "$", json.dumps(json_value1))
-    await glide_json.set(client, json_key2, "$", json.dumps(json_value2))
-
-    time.sleep(1)  # let server digest the data and update index
-
-    # FT.SEARCH
-    ft_search_options = FtSearchOptions(
-        return_fields=[
-            ReturnField(field_identifier="a", alias="a_new"),
-            ReturnField(field_identifier="b", alias="b_new"),
-        ]
-    )
-
-    search_result = await ft.search(client, index, "@a:[-inf +inf]", options=ft_search_options)
-    # search_result[0] == 2
-    # search_result[1] contains results with "{json}:1" and "{json}:2"
-    ```
-  </ClientTab>
-
-  <ClientTab slot="go">
-    ```go
-    import (
-        "context"
-        "time"
-
-        glide "github.com/valkey-io/valkey-glide/go/v2"
-        "github.com/valkey-io/valkey-glide/go/v2/config"
-        "github.com/valkey-io/valkey-glide/go/v2/constants"
-        "github.com/valkey-io/valkey-glide/go/v2/options"
-        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
-    )
-
-    // Both standalone and cluster mode are supported
-    cfg := config.NewClientConfiguration().
-        WithAddress(&config.NodeAddress{Host: "localhost", Port: 6379})
-    client, err := glide.NewClient(cfg)
-
-    ctx := context.Background()
-    prefix := "{hash}:"
-    index := prefix + "index"
-
-    // FT.CREATE a Hash index with a vector field
-    _, err = glideft.FtCreate(ctx, client, index,
-        []options.Field{
-            options.NewVectorFieldHNSW("vec", constants.DistanceMetricL2, 2).SetAlias("VEC"),
-        },
-        &options.FtCreateOptions{
-            DataType: constants.IndexDataTypeHash,
-            Prefixes: []string{prefix},
-        },
-    )
-
-    // Insert hash data with vector fields (2-dimensional float32 vectors)
-    vec0 := string([]byte{0, 0, 0, 0, 0, 0, 0, 0})
-    vec1 := string([]byte{0, 0, 0, 0, 0, 0, 0x80, 0xBF})
-    client.HSet(ctx, prefix+"0", map[string]string{"vec": vec0})
-    client.HSet(ctx, prefix+"1", map[string]string{"vec": vec1})
-    time.Sleep(time.Second) // let server digest the data and update index
-
-    // FT.SEARCH
-    result, err := glideft.FtSearch(ctx, client, index, "*=>[KNN 2 @VEC $query_vec]",
-        &options.FtSearchOptions{
-            Params:       []options.FtSearchParam{{Key: "query_vec", Value: vec0}},
-            ReturnFields: []options.FtSearchReturnField{{FieldIdentifier: "vec"}},
-        })
-    // result.TotalResults == 2
-    // result.Documents contains "{hash}:0" and "{hash}:1" with their vector values
-    ```
-  </ClientTab>
-
-  <ClientTab slot="php">
-    ```php
-    use ValkeyGlide\Search\{FtCreateBuilder, FtVectorField, FtSearchBuilder};
-
-    $client = new ValkeyGlide();
-    $client->connect(addresses: [['host' => 'localhost', 'port' => 6379]]);
-
-    $prefix = '{hash}:';
-    $index = $prefix . 'index';
-
-    // FT.CREATE a Hash index with a vector field
-    $client->ftCreate(
-        (new FtCreateBuilder())
-            ->index($index)
-            ->on('HASH')
-            ->prefix([$prefix])
-            ->addField(FtVectorField::hnsw('vec', 2, 'L2'))
-    );
-
-    // Insert hash data with vector fields (2-dimensional float32 vectors)
-    $vec0 = str_repeat("\x00", 8);
-    $vec1 = "\x00\x00\x00\x00\x00\x00\x80\xBF";
-    $client->hSet($prefix . '0', 'vec', $vec0);
-    $client->hSet($prefix . '1', 'vec', $vec1);
-    usleep(1000000); // let server digest the data and update index
-
-    // FT.SEARCH
-    $result = $client->ftSearch(
-        (new FtSearchBuilder())
-            ->index($index)
-            ->query('*=>[KNN 2 @VEC $query_vec]')
-            ->params(['query_vec' => $vec0])
-            ->returnFields(['vec'])
-    );
-    // $result[0] == 2
-    // $result[1] contains "{hash}:0" and "{hash}:1" with their vector values
-    ```
-
-    The PHP builders also cover `FT.AGGREGATE` (`FtAggregateBuilder`), `FT.HYBRID` (`FtHybridBuilder`), and `FT.CURSOR` (`ftCursorRead()` and `ftCursorDel()`). See [Valkey Search 1.3 Features (PHP)](#valkey-search-13-features-php). FT.* methods called inside `multi()` or `pipeline()` run immediately and are not part of the `exec()` result. `ftHybrid()` always reads from the primary. On a standalone client, use `READ_FROM_PRIMARY` for queries that open a cursor.
-  </ClientTab>
-
-  <ClientTab slot="csharp">
-    ```csharp
-    using Valkey.Glide;
-    using Valkey.Glide.ServerModules;
-
-    // Both standalone and cluster mode are supported
-    var config = new ConnectionConfiguration.StandaloneClientConfigurationBuilder()
-        .WithAddress("localhost", 6379)
-        .Build();
-    await using var client = await GlideClient.CreateClient(config);
-
-    var prefix = "{hash}:";
-    var index = prefix + "index";
-
-    // FT.CREATE a Hash index with a vector field
-    var fields = new Ft.CreateField[]
-    {
-        new Ft.CreateVectorFieldHnsw
-        {
-            Identifier = "vec",
-            Alias = "VEC",
-            Dimensions = 2,
-            DistanceMetric = Ft.DistanceMetric.Euclidean,
-        },
-    };
-    var createOptions = new Ft.CreateOptions
-    {
-        DataType = Ft.DataType.Hash,
-        Prefixes = [prefix],
-    };
-    await Ft.CreateAsync(client, index, fields, createOptions);
-
-    // Insert hash data with vector fields (2-dimensional float32 vectors = 8 bytes each)
-    var vec0 = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 };
-    var vec1 = new byte[] { 0, 0, 0, 0, 0, 0, 0x80, 0xBF };
-    await client.HashSetAsync($"{prefix}0", "vec", vec0);
-    await client.HashSetAsync($"{prefix}1", "vec", vec1);
-
-    // Let server digest the data and update index
-    await Task.Delay(TimeSpan.FromSeconds(1));
-
-    // FT.SEARCH
-    var query = "*=>[KNN 2 @VEC $query_vec]";
-    var searchOptions = new Ft.SearchOptions
-    {
-        Params = new Dictionary<ValkeyValue, ValkeyValue>
-        {
-            ["query_vec"] = vec0,
-        },
-    };
-    var result = await Ft.SearchAsync(client, index, query, searchOptions);
-    var vectors = result.Documents.Select(d => Convert.ToHexString((byte[])d.Fields["vec"]));
-
-    Console.WriteLine($"Total results: {result.TotalResults}");     // Total results: 2
-    Console.WriteLine($"Vectors: [{string.Join(", ", vectors)}]");  // Vectors: [0000000000000000, 00000000000080BF]
-    ```
-
-    The C# `Ft` class also covers `FT.AGGREGATE` (`Ft.AggregateAsync`), `FT.HYBRID` (`Ft.HybridAsync`), `FT.CURSOR` (`Ft.CursorReadAsync` and `Ft.CursorDeleteAsync`), and `FT.INFO` (`Ft.InfoLocalAsync`). See [Valkey Search 1.3 Features (C#)](#valkey-search-13-features-c).
-  </ClientTab>
-
-  <ClientTab slot="ruby">
-    ```ruby
-    require "valkey"
-
-    client = Valkey.new(host: "localhost", port: 6379)
-
-    prefix = "{hash}:"
-    index = "#{prefix}index"
-
-    # FT.CREATE a Hash index with a vector field
-    client.ft_create(
-      index,
-      [
-        Valkey::Search::VectorField.hnsw("vec", dim: 2, metric: :l2, as: "VEC"),
-        Valkey::Search::TagField.new("category")
-      ],
-      on: :hash,
-      prefixes: [prefix]
-    )
-
-    # Insert hash data with vector fields (2-dimensional float32 vectors)
-    vec0 = [0.0, 0.0].pack("e*")
-    vec1 = [0.0, -1.0].pack("e*")
-    client.hset("#{prefix}0", { "vec" => vec0, "category" => "demo" })
-    client.hset("#{prefix}1", { "vec" => vec1, "category" => "demo" })
-    sleep 1 # let server digest the data and update index
-
-    # FT.SEARCH
-    result = client.ft_search(
-      index,
-      "*=>[KNN 2 @VEC $query_vec]",
-      params: { query_vec: vec0 },
-      return_fields: ["vec"]
-    )
-    # result.total_results == 2
-    # result.documents contains "{hash}:0" and "{hash}:1" with their vector values
-
-    # FT.AGGREGATE with structured reducer and pipeline builders
-    aggregate = client.ft_aggregate(
-      index,
-      "@category:{demo}",
-      load: ["@category"],
-      clauses: [
-        Valkey::Search::GroupBy.new(
-          ["@category"],
-          reducers: [Valkey::Search::Reducer.count(as: "count")]
-        ),
-        Valkey::Search::SortBy.new("@count", :desc)
-      ]
-    )
-
-    # FT.INFO
-    info = client.ft_info(index)
-    ```
-
-    Ruby's structured builders cover `FT.CREATE`, `FT.SEARCH`, `FT.AGGREGATE`, `FT.INFO`, `FT.HYBRID`, and `FT.CURSOR` (see [Valkey Search 1.3 Features (Ruby)](#valkey-search-13-features-ruby)). Use `client.call(...)` for raw Search commands without a builder. `ft_search`, `ft_aggregate`, `ft_hybrid`, `ft_cursor_read`, and `ft_cursor_del` cannot run inside `pipelined` or `multi`, and `ft_search` is incompatible with `flatten_map: true`. In cluster mode, `ft_create` and `ft_drop_index` broadcast to all primaries. When the client connects to a Search-enabled cluster, pass `Valkey::Search::InfoOptions.new(scope: :cluster)` to request cluster-wide `FT.INFO`.
   </ClientTab>
 </ClientTabs>
 
-## Valkey Search 1.3 Features (Java)
-
-These features require valkey-search 1.3. The snippets below assume a connected `client` (`GlideClusterClient` or `GlideClient`) and an existing index named `idx`. Fields used below: a TEXT field `title`, a NUMERIC field `price`, a TAG field `category`, and a VECTOR field `vec` with two dimensions.
-
-### Restrict a Search to Specific Keys
-
-Pass `inKeys` to search only the listed keys. An empty array sends `INKEYS 0` and matches nothing. Leaving `inKeys` unset omits `INKEYS` and applies no restriction.
-
-```java
-import static glide.api.models.GlideString.gs;
-
-import glide.api.commands.servermodules.FT;
-import glide.api.models.GlideString;
-import glide.api.models.commands.FT.FTSearchOptions;
-
-Object[] res = FT.search(client, "idx", "@title:hello",
-        FTSearchOptions.builder()
-                .inKeys(new GlideString[] {gs("doc:1"), gs("doc:2")})
-                .build())
-        .get();
-
-// Matches nothing.
-FT.search(client, "idx", "*",
-        FTSearchOptions.builder().inKeys(new GlideString[0]).build())
-        .get();
-```
-
-### Count Matches Without Fetching Documents
-
-`count()` returns only the number of matches. It sends `LIMIT 0 0`, so it cannot be combined with `limit(offset, count)`. A bare `COUNT` is not a valid `FT.SEARCH` token.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.commands.FT.FTSearchOptions;
-
-Object[] r = FT.search(client, "idx", "@title:hello",
-        FTSearchOptions.builder().count().build())
-        .get();
-System.out.println(r[0]); // 2
-```
-
-### Use New Aggregate Reducers
-
-`FTAggregateOptions.GroupBy.Reducer` has factory methods for `TOLIST`, `FIRST_VALUE`, and `RANDOM_SAMPLE`. Use them in a `GroupBy` clause.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.GlideString;
-import glide.api.models.commands.FT.FTAggregateOptions;
-import glide.api.models.commands.FT.FTAggregateOptions.GroupBy;
-import glide.api.models.commands.FT.FTAggregateOptions.GroupBy.Reducer;
-import glide.api.models.commands.FT.FTAggregateOptions.SortBy.SortOrder;
-import java.util.Map;
-
-Map<GlideString, Object>[] rows = FT.aggregate(client, "idx", "*",
-        FTAggregateOptions.builder()
-                .loadFields(new String[] {"category", "price"})
-                .addClause(new GroupBy(
-                        new String[] {"@category"},
-                        new Reducer[] {
-                            Reducer.toList("@price", "prices"),
-                            Reducer.firstValue("@price", "@price", SortOrder.DESC, "max_price"),
-                            Reducer.randomSample("@price", 2, "sample"),
-                        }))
-                .build())
-        .get();
-```
-
-- `toList(field, name)` removes duplicates and nil values.
-- `firstValue(field, by, order, name)` throws `IllegalArgumentException` if you set `order` without `by`. Pass `null` for `by` and `order` to take the first record encountered.
-- `randomSample(field, size, name)` takes a size from 0 to 1000. The server rejects other values.
-
-### Score and Rank Results
-
-Call `withScores()` on `FTSearchOptions` to get a relevance score for each document. `BM25STD` is the only accepted `scorer`.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.GlideString;
-import glide.api.models.commands.FT.FTSearchOptions;
-import java.util.Map;
-
-Object[] res = FT.search(client, "idx", "hello",
-        FTSearchOptions.builder().withScores().scorer("BM25STD").build())
-        .get();
-
-Map<GlideString, Object> docs = (Map<GlideString, Object>) res[1];
-for (Map.Entry<GlideString, Object> doc : docs.entrySet()) {
-    Object[] value = (Object[]) doc.getValue(); // value is [score, fieldMap]
-    GlideString score = (GlideString) value[0]; // score is a decimal string
-    System.out.println(doc.getKey() + " " + score);
-}
-```
-
-For `FT.AGGREGATE`, call `addScores()` on `FTAggregateOptions` to expose the score as `@__score`.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.GlideString;
-import glide.api.models.commands.FT.FTAggregateOptions;
-import glide.api.models.commands.FT.FTAggregateOptions.SortBy;
-import glide.api.models.commands.FT.FTAggregateOptions.SortBy.SortOrder;
-import glide.api.models.commands.FT.FTAggregateOptions.SortBy.SortProperty;
-import java.util.Map;
-
-Map<GlideString, Object>[] rows = FT.aggregate(client, "idx", "hello",
-        FTAggregateOptions.builder()
-                .addScores()
-                .scorer("BM25STD")
-                .loadFields(new String[] {"title"})
-                .addClause(new SortBy(new SortProperty[] {
-                    new SortProperty("@__score", SortOrder.DESC)
-                }))
-                .build())
-        .get();
-```
-
-### Page Through Results with Cursors
-
-Set `withCursor` on `FTAggregateOptions` and call `FT.aggregateWithCursor` to get results in pages. The reply is an `Object[]` of `[rows, cursorId]`, and a `cursorId` of `0` means there are no more pages.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.GlideString;
-import glide.api.models.commands.FT.FTAggregateOptions;
-import glide.api.models.commands.FT.FTWithCursor;
-import java.util.Map;
-
-Object[] page = FT.aggregateWithCursor(client, "idx", "*",
-        FTAggregateOptions.builder()
-                .loadFields(new String[] {"title"})
-                .withCursor(new FTWithCursor(5))
-                .build())
-        .get();
-Map<GlideString, Object>[] rows = (Map<GlideString, Object>[]) page[0];
-long cursorId = (Long) page[1];
-
-while (cursorId != 0) {
-    page = FT.cursorRead(client, "idx", cursorId).get();
-    rows = (Map<GlideString, Object>[]) page[0];
-    cursorId = (Long) page[1];
-}
-```
-
-`FTWithCursor` takes an optional `count` (rows per page) and `maxIdle` (idle time in milliseconds before the server discards the cursor): `new FTWithCursor()`, `new FTWithCursor(count)`, or `new FTWithCursor(count, maxIdle)`. `cursorRead` takes an optional fourth argument, `Integer count`, to change the page size for that read.
-
-Plain `FT.aggregate` throws `IllegalArgumentException` if the options set `withCursor`. `FT.aggregateWithCursor` throws if they do not.
-
-To discard a cursor before it is exhausted:
-
-```java
-FT.cursorDel(client, "idx", cursorId).get(); // "OK"
-```
-
-:::note
-In cluster mode, cursor queries and every `cursorRead` and `cursorDel` go to the primary of the index's slot, regardless of `readFrom`.
-
-On a standalone `GlideClient`, a cursor opened with aggregate `WITHCURSOR` can fail with `Cursor: not found` on `cursorRead` or `cursorDel` if the client reads from a replica. Set `ReadFrom.PRIMARY` (the default) on standalone clients that use `withCursor`.
-:::
-
-- Reading or deleting an unknown or deleted cursor id throws.
-- A client created with `readOnly(true)` rejects `cursorRead`, `cursorDel`, `hybrid`, and `hybridWithCursor` before sending them.
-
-### Combine Text and Vector Search with FT.HYBRID
-
-`FT.hybrid(client, index, searchArm, vsimArm, options)` runs a text query and a vector similarity search together and fuses the results. The `options` argument is optional.
-
-Pass the query vector as a `byte[]` to `FTHybridVsimArm.builder(field, vector)`. The client sends it as raw data.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.commands.FT.FTHybridSearchArm;
-import glide.api.models.commands.FT.FTHybridVsimArm;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-
-// Two float32 values in little-endian order.
-byte[] q = ByteBuffer.allocate(8)
-        .order(ByteOrder.LITTLE_ENDIAN)
-        .putFloat(1f)
-        .putFloat(1f)
-        .array();
-
-Object[] rows = FT.hybrid(client, "idx",
-        new FTHybridSearchArm("hello"),
-        FTHybridVsimArm.builder("vec", q).k(5).build())
-        .get();
-// Each row contains __key and __score by default.
-```
-
-To reference a query parameter instead, call `FTHybridVsimArm.builder(field, "$name")` and supply the value in `params`. Only a `String` that starts with `$` is treated as a reference. A `byte[]` is always raw vector data, even if its first byte is `$`.
-
-```java
-import static glide.api.models.GlideString.gs;
-
-import glide.api.commands.servermodules.FT;
-import glide.api.models.commands.FT.FTHybridOptions;
-import glide.api.models.commands.FT.FTHybridSearchArm;
-import glide.api.models.commands.FT.FTHybridVsimArm;
-import java.util.Map;
-
-// q is the byte[] from the previous example.
-Object[] rows = FT.hybrid(client, "idx",
-        new FTHybridSearchArm("hello"),
-        FTHybridVsimArm.builder("vec", "$myvec").k(5).build(),
-        FTHybridOptions.builder().params(Map.of("myvec", gs(q))).build())
-        .get();
-```
-
-Create the search arm with `new FTHybridSearchArm(query)`, `FTHybridSearchArm.withScorer(query, scorer)`, `FTHybridSearchArm.withYieldScoreAs(query, alias)`, or `new FTHybridSearchArm(query, scorer, yieldScoreAs)`. The vector arm builder takes `field` (without a leading `@`) and the vector, then `k`, `efRuntime`, `shardKRatio`, `yieldScoreAs`, and `filter`.
-
-#### Choose a Fusion Method
-
-Pass one of the following to `FTHybridOptions.builder().combine(...)`:
-
-```java
-import glide.api.models.commands.FT.FTHybridCombine;
-
-FTHybridCombine rrf = FTHybridCombine.Rrf.builder()
-        .constant(60)
-        .window(20)
-        .yieldScoreAs("fused")
-        .build();
-
-// Set both alpha and beta, or neither.
-FTHybridCombine linear = FTHybridCombine.Linear.builder().alpha(1.0).beta(0.0).build();
-
-// Reference arm scores by their yieldScoreAs names, or use
-// @__search_score and @__vector_score.
-FTHybridCombine fn = new FTHybridCombine.Function("@ss + @vs");
-```
-
-#### Filter, Fuse, and Page
-
-This example filters the vector arm, fuses with RRF, filters the fused rows, and pages the output. Use `FT.hybridWithCursor` for a paged reply. It returns `[rows, cursorId]` in the same shape as `FT.aggregateWithCursor`. Plain `FT.hybrid` throws `IllegalArgumentException` if the options set `withCursor`.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.GlideString;
-import glide.api.models.commands.FT.FTAggregateOptions;
-import glide.api.models.commands.FT.FTHybridCombine;
-import glide.api.models.commands.FT.FTHybridOptions;
-import glide.api.models.commands.FT.FTHybridSearchArm;
-import glide.api.models.commands.FT.FTHybridVsimArm;
-import glide.api.models.commands.FT.FTHybridVsimFilter;
-import glide.api.models.commands.FT.FTWithCursor;
-import glide.api.models.commands.FT.HybridFilterPolicy;
-import java.util.Map;
-
-// q is the byte[] from the first FT.HYBRID example.
-Object[] page = FT.hybridWithCursor(client, "idx",
-        FTHybridSearchArm.withYieldScoreAs("hello", "ss"),
-        FTHybridVsimArm.builder("vec", q)
-                .k(5)
-                .yieldScoreAs("vs")
-                .filter(new FTHybridVsimFilter("@title:hello", HybridFilterPolicy.BATCHES))
-                .build(),
-        FTHybridOptions.builder()
-                .combine(FTHybridCombine.Rrf.builder().constant(60).build())
-                .addClause(new FTAggregateOptions.Filter("@ss > 0"))
-                .withCursor(new FTWithCursor(10))
-                .build())
-        .get();
-Map<GlideString, Object>[] rows = (Map<GlideString, Object>[]) page[0];
-long cursorId = (Long) page[1];
-
-while (cursorId != 0) {
-    page = FT.cursorRead(client, "idx", cursorId).get();
-    rows = (Map<GlideString, Object>[]) page[0];
-    cursorId = (Long) page[1];
-}
-```
-
-Other `FTHybridOptions` builder methods: `localOnly()`, `timeout(...)`, `params(...)`, `dialect(...)`, and `loadFields(...)` or `loadAll()`.
-
-:::note
-- `k` defaults to 10.
-- Results are limited to 10 rows unless you add an `FTAggregateOptions.Limit` clause. This also applies when you page with a cursor.
-- The search arm cannot be a KNN query.
-- The server rejects any `dialect` other than 2.
-:::
-
-### Load Fields with Aliases
-
-`FTAggregateOptions.LoadField` loads a field and renames it with `AS`. Pass a `LoadField[]` to `loadFields` on `FTAggregateOptions` or `FTHybridOptions`. You can also pass a plain `String[]` in the same builder. The client sends the plain fields first.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.GlideString;
-import glide.api.models.commands.FT.FTAggregateOptions;
-import glide.api.models.commands.FT.FTAggregateOptions.LoadField;
-import java.util.Map;
-
-Map<GlideString, Object>[] rows = FT.aggregate(client, "idx", "*",
-        FTAggregateOptions.builder()
-                .loadFields(new String[] {"title"})
-                .loadFields(new LoadField[] {new LoadField("price", "cost")})
-                .build())
-        .get();
-```
-
-Empty field arrays omit the `LOAD` clause.
-
-:::caution
-Aliases need `search.emulate-release` set to 1.3.0 or later. Otherwise the server returns `Index: field AS does not exist`. The client does not check this.
-:::
-
-### Avoid Client-Side Errors
-
-The Java client throws `IllegalArgumentException` before the command is sent in these cases:
-
-- A `TextField`, `TagField`, or `NumericField` constructor sets `unf` without `sortable` (`unf requires sortable to be set.`).
-- `Reducer.firstValue` sets `order` without `by`.
-- `FT.aggregate` or `FT.hybrid` receives options with `withCursor` set. `FT.aggregateWithCursor` or `FT.hybridWithCursor` receives options without it.
-- `FTSearchOptions` sets both `count()` and `limit(offset, count)`.
-- `efRuntime` is set on a vector arm whose filter policy is `HybridFilterPolicy.ADHOC`.
-- An `FTHybridVsimFilter` sets `batchSize` without `HybridFilterPolicy.BATCHES`.
-- The RRF `constant` is negative.
-- `Linear` sets only one of `alpha` or `beta`.
-- `FTHybridVsimArm.builder(field, String)` receives a reference that does not start with `$`.
-- `filter` in `FTCreateOptions` is an empty string.
-
-```java
-import glide.api.models.commands.FT.FTAggregateOptions.GroupBy.Reducer;
-import glide.api.models.commands.FT.FTAggregateOptions.SortBy.SortOrder;
-import glide.api.models.commands.FT.FTCreateOptions.TextField;
-
-// Throws: unf requires sortable to be set.
-// Arguments: noStem, weight, withSuffixTrie, noSuffixTrie, sortable, unf
-new TextField(false, null, false, false, false, true);
-
-// Throws: firstValue: order requires by to be set.
-Reducer.firstValue("@price", null, SortOrder.DESC, "max_price");
-```
-
-### Create Indexes with RediSearch-Compatible Options
-
-`FT.CREATE` accepts these additional options:
-
-- `type(VectorType.FLOAT16)` or `type(VectorType.BFLOAT16)` on a `VectorFieldHnsw` or `VectorFieldFlat` builder. The default is `FLOAT32`. You must encode the vector bytes yourself. `BFLOAT16` is the top two bytes of a little-endian float32. The server may refuse `BFLOAT16` on CPUs without SIMD BF16 support.
-- `filter(String)`, an expression that decides which documents the index includes.
-- `scoreField(String)`, a document field whose numeric value is used as the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
-- `noHighlight(true)`, which does nothing on valkey-search. It is accepted for RediSearch compatibility.
-- `unf` on a sortable TEXT, TAG, or NUMERIC field. Use the `TextField(noStem, weight, withSuffixTrie, noSuffixTrie, sortable, unf)`, `TagField(separator, caseSensitive, sortable, unf)`, or `NumericField(sortable, unf)` constructor. It keeps the original (un-normalized) value for sorting, and requires `sortable` to be `true`. It does not apply to vector fields.
-
-```java
-import glide.api.commands.servermodules.FT;
-import glide.api.models.commands.FT.FTCreateOptions;
-import glide.api.models.commands.FT.FTCreateOptions.DataType;
-import glide.api.models.commands.FT.FTCreateOptions.DistanceMetric;
-import glide.api.models.commands.FT.FTCreateOptions.FieldInfo;
-import glide.api.models.commands.FT.FTCreateOptions.TextField;
-import glide.api.models.commands.FT.FTCreateOptions.VectorFieldFlat;
-import glide.api.models.commands.FT.FTCreateOptions.VectorType;
-
-String prefix = "{hash}:";
-
-FT.create(client, "idx",
-        new FieldInfo[] {
-            new FieldInfo("vec",
-                    VectorFieldFlat.builder(DistanceMetric.L2, 2).type(VectorType.FLOAT16).build()),
-            // noStem, weight, withSuffixTrie, noSuffixTrie, sortable, unf
-            new FieldInfo("title", new TextField(false, null, false, false, true, true)),
-        },
-        FTCreateOptions.builder()
-                .dataType(DataType.HASH)
-                .prefixes(new String[] {prefix})
-                .filter("@age > 18")
-                .scoreField("boost")
-                .noHighlight(true)
-                .build())
-        .get();
-```
-
-## Valkey Search 1.3 Features (Node.js)
-
-These features require valkey-search 1.3. The snippets below assume a connected `client` (`GlideClusterClient` or `GlideClient`) and an existing index named `idx`. Fields used below: a TEXT field `title`, a NUMERIC field `price`, a TAG field `category`, and a VECTOR field `vec` with two dimensions.
-
-### Restrict a Search to Specific Keys
-
-Pass `inKeys` to search only the listed keys. An empty array matches nothing, while leaving `inKeys` unset applies no restriction.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-const res = await GlideFt.search(client, idx, "@title:hello", {
-    inKeys: ["doc:1", "doc:2"],
-});
-
-await GlideFt.search(client, idx, "*", { inKeys: [] }); // [0]
-```
-
-### Count Matches Without Fetching Documents
-
-`count: true` returns only the number of matches. It sends `LIMIT 0 0`, so it cannot be combined with `limit`. A bare `COUNT` is not a valid `FT.SEARCH` token.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-const r = await GlideFt.search(client, idx, "@title:hello", { count: true });
-console.log(r[0]); // 2
-```
-
-### Use New Aggregate Reducers
-
-`FtAggregateReducer` has factory helpers for `TOLIST`, `FIRST_VALUE`, and `RANDOM_SAMPLE`. Use them in a `GROUPBY` clause.
-
-```typescript
-import { FtAggregateReducer, GlideFt } from "@valkey/valkey-glide";
-
-const rows = await GlideFt.aggregate(client, idx, "*", {
-    loadFields: ["category", "price"],
-    clauses: [
-        {
-            type: "GROUPBY",
-            properties: ["@category"],
-            reducers: [
-                FtAggregateReducer.toList("@price", "prices"),
-                FtAggregateReducer.firstValue(
-                    "@price",
-                    { by: "@price", order: "DESC" },
-                    "max_price",
-                ),
-                FtAggregateReducer.randomSample("@price", 2, "sample"),
-            ],
-        },
-    ],
-});
-```
-
-- `toList` removes duplicates and nil values.
-- `firstValue` throws an `Error` if you set `order` without `by`.
-- `randomSample` takes a size from 0 to 1000. The server rejects other values.
-
-### Score and Rank Results
-
-Set `withScores: true` on `FT.SEARCH` to get a relevance score for each document. `BM25STD` is the only accepted `scorer`.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-const res = await GlideFt.search(client, idx, "hello", {
-    withScores: true,
-    scorer: "BM25STD",
-});
-
-for (const { key, value } of res[1]) {
-    const [score] = value; // value is [score, fields]; score is a string
-    console.log(key, score);
-}
-```
-
-For `FT.AGGREGATE`, set `addScores: true` to expose the score as `@__score`.
-
-```typescript
-import { GlideFt, SortOrder } from "@valkey/valkey-glide";
-
-const rows = await GlideFt.aggregate(client, idx, "hello", {
-    addScores: true,
-    scorer: "BM25STD",
-    loadFields: ["title"],
-    clauses: [
-        {
-            type: "SORTBY",
-            properties: [{ property: "@__score", order: SortOrder.DESC }],
-        },
-    ],
-});
-```
-
-### Page Through Results with Cursors
-
-Set `withCursor` on `FT.AGGREGATE` to get results in pages. The reply is `[rows, cursorId]`, and a `cursorId` of `0` means there are no more pages.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-let [rows, cursorId] = await GlideFt.aggregate(client, idx, "*", {
-    loadFields: ["title"],
-    withCursor: { count: 5 },
-});
-
-while (cursorId !== 0) {
-    [rows, cursorId] = await GlideFt.cursorRead(client, idx, cursorId);
-}
-```
-
-`withCursor` accepts `count` (rows per page) and `maxidle` (idle time in milliseconds before the server discards the cursor). `cursorRead` takes an optional fourth argument, `{ count }`, to change the page size for that read.
-
-To discard a cursor before it is exhausted:
-
-```typescript
-await GlideFt.cursorDel(client, idx, cursorId); // "OK"
-```
-
-:::note
-In cluster mode, cursor queries and every `cursorRead` and `cursorDel` go to the primary of the index's slot, regardless of `readFrom`.
-
-On a standalone `GlideClient`, set `readFrom: "primary"` when you use `withCursor` on `aggregate`. Otherwise the next page can fail with `Cursor: not found`.
-:::
-
-- Reading or deleting an unknown or deleted cursor id throws.
-- A client created with `readOnly: true` rejects `cursorRead`, `cursorDel`, and `hybrid` before sending them.
-
-### Combine Text and Vector Search with FT.HYBRID
-
-`GlideFt.hybrid(client, index, searchArm, vsimArm, options?)` runs a text query and a vector similarity search together and fuses the results.
-
-Pass the query vector as a `Buffer`. The client sends it as raw data.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-// Two float32 values in little-endian order.
-const q = Buffer.alloc(8);
-q.writeFloatLE(1, 0);
-q.writeFloatLE(1, 4);
-
-const rows = await GlideFt.hybrid(
-    client,
-    idx,
-    { query: "hello" },
-    { field: "vec", vector: q, k: 5 },
-);
-// Each row contains __key and __score by default.
-```
-
-To reference a query parameter instead, pass a string that starts with `$` and supply the value in `params`. A `Buffer` is never treated as a reference, even if its first byte is `$`.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-// q is the Buffer from the previous example.
-const rows = await GlideFt.hybrid(
-    client,
-    idx,
-    { query: "hello" },
-    { field: "vec", vector: "$myvec", k: 5 },
-    { params: [{ key: "myvec", value: q }] },
-);
-```
-
-The search arm takes `query`, `scorer`, and `yieldScoreAs`. The vector arm takes `field` (without a leading `@`), `vector`, `k`, `efRuntime`, `shardKRatio`, `yieldScoreAs`, and `filter`.
-
-#### Choose a Fusion Method
-
-Set `combine` in the options. Each method is one of the following:
-
-```typescript
-import type { FtHybridCombine } from "@valkey/valkey-glide";
-
-const rrf: FtHybridCombine = {
-    method: "RRF",
-    constant: 60,
-    window: 20,
-    yieldScoreAs: "fused",
-};
-
-// Set both alpha and beta, or neither.
-const linear: FtHybridCombine = { method: "LINEAR", alpha: 1.0, beta: 0.0 };
-
-// Reference arm scores by their yieldScoreAs names, or use
-// @__search_score and @__vector_score.
-const fn: FtHybridCombine = { method: "FUNCTION", expr: "@ss + @vs" };
-```
-
-#### Filter, Fuse, and Page
-
-This example filters the vector arm, fuses with RRF, filters the fused rows, and pages the output.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-// q is the Buffer from the first FT.HYBRID example.
-let [rows, cursorId] = await GlideFt.hybrid(
-    client,
-    idx,
-    { query: "hello", yieldScoreAs: "ss" },
-    {
-        field: "vec",
-        vector: q,
-        k: 5,
-        yieldScoreAs: "vs",
-        filter: { expression: "@title:hello", policy: "BATCHES" },
-    },
-    {
-        combine: { method: "RRF", constant: 60 },
-        clauses: [{ type: "FILTER", expression: "@ss > 0" }],
-        withCursor: { count: 10 },
-    },
-);
-
-while (cursorId !== 0) {
-    [rows, cursorId] = await GlideFt.cursorRead(client, idx, cursorId);
-}
-```
-
-Other options: `localOnly`, `timeout`, `params`, `dialect`, and `loadFields` or `loadAll`.
-
-:::note
-- `k` defaults to 10.
-- Results are limited to 10 rows unless you add a `LIMIT` clause.
-- The search arm cannot be a KNN query.
-- The server rejects any `dialect` other than 2.
-:::
-
-### Load Fields with Aliases
-
-Each `loadFields` entry is a field name or a `{ fieldIdentifier, alias }` object. This works in `GlideFt.aggregate` and `GlideFt.hybrid`.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-const rows = await GlideFt.aggregate(client, idx, "*", {
-    loadFields: ["title", { fieldIdentifier: "price", alias: "cost" }],
-});
-```
-
-An empty `loadFields` array omits the `LOAD` clause.
-
-:::caution
-Aliases need `search.emulate-release` set to 1.3.0 or later. Otherwise the server returns `Index: field AS does not exist`. The client does not check this.
-:::
-
-### Avoid Client-Side Errors
-
-`GlideFt.hybrid` and `GlideFt.create` reject with an `Error` before the command is sent in these cases:
-
-- `efRuntime` is set on a vector arm whose `filter.policy` is `"ADHOC"`.
-- `filter.batchSize` is set without `filter.policy: "BATCHES"`.
-- The RRF `constant` is negative.
-- A `LINEAR` method sets only one of `alpha` or `beta`.
-- A field sets `unf` without `sortable` (`unf requires sortable to be set.`).
-- `filter` in `GlideFt.create` options is empty.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-// Rejects with: unf requires sortable to be set.
-await GlideFt.create(client, idx, [{ type: "TEXT", name: "title", unf: true }], {
-    dataType: "HASH",
-});
-```
-
-### Create Indexes with RediSearch-Compatible Options
-
-`FT.CREATE` accepts these additional options:
-
-- `type: "FLOAT16"` or `"BFLOAT16"` on a vector field. The default is `FLOAT32`. You must encode the vector bytes yourself. `BFLOAT16` is the top two bytes of a little-endian float32. The server may refuse `BFLOAT16` on CPUs without SIMD BF16 support.
-- `filter`, an expression that decides which documents the index includes.
-- `scoreField`, a document field whose numeric value is used as the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
-- `noHighlight`, which does nothing on valkey-search. It is accepted for RediSearch compatibility.
-- `unf: true` on a sortable TEXT, TAG, or NUMERIC field. It keeps the original (un-normalized) value for sorting, and requires `sortable: true`. It does not apply to vector fields.
-
-```typescript
-import { GlideFt } from "@valkey/valkey-glide";
-
-const prefix = "{hash}:";
-
-await GlideFt.create(
-    client,
-    idx,
-    [
-        {
-            type: "VECTOR",
-            name: "vec",
-            attributes: {
-                algorithm: "FLAT",
-                dimensions: 2,
-                distanceMetric: "L2",
-                type: "FLOAT16",
-            },
-        },
-        { type: "TEXT", name: "title", sortable: true, unf: true },
-    ],
-    {
-        dataType: "HASH",
-        prefixes: [prefix],
-        filter: "@age > 18",
-        scoreField: "boost",
-        noHighlight: true,
-    },
-);
-```
-
-## Valkey Search 1.3 Features (Ruby)
-
-These features require valkey-search 1.3. The snippets below assume `require "valkey"`, a connected `client` (`Valkey.new(host: "localhost", port: 6379)` or a cluster client created with `Valkey.new(nodes: [...], cluster_mode: true)`), and an existing index `idx = "idx"`. Fields used below: a TEXT field `title`, a NUMERIC field `price`, a TAG field `category`, and a VECTOR field `vec` with two FLOAT32 dimensions. Builder classes live under `Valkey::Search`.
-
-`ft_create`, `ft_search`, `ft_aggregate`, `ft_hybrid`, and `ft_info` accept either an options object (`CreateOptions`, `SearchOptions`, `AggregateOptions`, `HybridOptions`, `InfoOptions`) or the same options as keyword arguments, but not both.
-
-Some behaviors need the server setting `search.emulate-release` at 1.3.0 or later: `LOAD ... AS` aliases, a `LIMIT` placed directly before or after `SORTBY` in `FT.AGGREGATE` returning more than the 10 rows `SORTBY` keeps by default, and the `score_field` entry in `FT.INFO`.
-
-### Restrict a Search to Specific Keys
-
-Pass `in_keys:` to search only the listed keys. An empty array matches nothing, while leaving `in_keys` unset (`nil`) applies no restriction.
-
-```ruby
-result = client.ft_search(idx, "@title:hello", in_keys: ["doc:1", "doc:2"])
-
-# The same search with an options object.
-opts = Valkey::Search::SearchOptions.new(in_keys: ["doc:1", "doc:2"])
-result = client.ft_search(idx, "@title:hello", opts)
-
-client.ft_search(idx, "*", in_keys: []).total_results # => 0
-```
-
-### Count Matches Without Fetching Documents
-
-`count: true` returns only the number of matches. It sends `LIMIT 0 0`, so it cannot be combined with `limit:`.
-
-```ruby
-result = client.ft_search(idx, "@title:hello", count: true)
-result.total_results # => 2
-result.documents     # => []
-```
-
-### Use New Aggregate Reducers
-
-`Valkey::Search::Reducer` has factory methods for `TOLIST`, `FIRST_VALUE`, and `RANDOM_SAMPLE`. Use them in a `GroupBy` clause.
-
-```ruby
-rows = client.ft_aggregate(idx, "*",
-  load: ["category", "price"],
-  clauses: [
-    Valkey::Search::GroupBy.new(["@category"], reducers: [
-      Valkey::Search::Reducer.to_list("@price", as: "prices"),
-      Valkey::Search::Reducer.first_value("@price", by: "@price", order: :desc, as: "max_price"),
-      Valkey::Search::Reducer.random_sample("@price", 2, as: "sample")
-    ])
-  ])
-```
-
-- `to_list` removes duplicates and nil values.
-- `first_value` raises `ArgumentError` if you set `order:` without `by:`. With `by:` and no `order:`, the record with the smallest `by` value wins.
-- `random_sample` takes a size from 0 to 1000. The server rejects other values. The result is an array.
-
-### Score and Rank Results
-
-Set `with_scores: true` on `ft_search` to get a relevance score for each document in `doc.score`. `BM25STD` is the only accepted `scorer:`. The server rejects any other value with `Valkey::CommandError`.
-
-```ruby
-result = client.ft_search(idx, "hello", with_scores: true, scorer: "BM25STD")
-
-result.documents.each do |doc|
-  puts "#{doc.key} #{doc.score.to_f}"
-end
-```
-
-For `ft_aggregate`, set `add_scores: true` to expose the score as `@__score`.
-
-```ruby
-rows = client.ft_aggregate(idx, "hello",
-  add_scores: true,
-  scorer: "BM25STD",
-  load: ["title"],
-  clauses: [Valkey::Search::SortBy.new("@__score", :desc)])
-```
-
-### Page Through Results with Cursors
-
-Set `with_cursor:` on `ft_aggregate` to get results in pages. The reply is `[rows, cursor_id]`, and a `cursor_id` of `0` means there are no more pages.
-
-```ruby
-rows, cursor_id = client.ft_aggregate(idx, "*",
-  load: ["title"],
-  with_cursor: Valkey::Search::WithCursor.new(count: 5))
-
-while cursor_id != 0
-  rows, cursor_id = client.ft_cursor_read(idx, cursor_id)
-end
-```
-
-`WithCursor.new` accepts `count:` (rows per page) and `maxidle:` (idle time in milliseconds before the server discards the cursor). `ft_cursor_read` takes an optional `count:` keyword to change the page size for that read.
-
-To discard a cursor before it is exhausted:
-
-```ruby
-client.ft_cursor_del(idx, cursor_id) # => "OK"
-```
-
-:::note
-In cluster mode, cursor queries (`ft_aggregate` and `ft_hybrid` with `with_cursor:`) and every `ft_cursor_read` and `ft_cursor_del` go to the primary of the index's slot, regardless of `read_from`.
-
-On a standalone client with a replica read strategy (`Valkey::ReadFrom::PREFER_REPLICA` or an AZ affinity strategy), `ft_aggregate` with `with_cursor:` can open the cursor on a replica while `ft_cursor_read` and `ft_cursor_del` go to the primary and fail because the cursor is not found. Set `read_from: Valkey::ReadFrom::PRIMARY` for cursor workflows. `ft_hybrid` is not affected.
-:::
-
-- Reading or deleting an unknown or deleted cursor id raises `Valkey::CommandError`.
-- Cursors opened by `ft_hybrid` are read and deleted the same way.
-
-### Combine Text and Vector Search with FT.HYBRID
-
-`client.ft_hybrid(index, search_arm, vsim_arm, options = nil, **kwargs)` runs a text query and a vector similarity search together and fuses the results.
-
-Pass the query vector as a binary-encoded string. The client sends it as raw data.
-
-```ruby
-# Two float32 values in little-endian order. pack returns a binary string.
-q = [1.0, 1.0].pack("e*")
-
-rows = client.ft_hybrid(idx,
-  Valkey::Search::HybridSearchArm.new("hello"),
-  Valkey::Search::HybridVsimArm.new("vec", q, k: 5))
-# Each row contains "__key" and "__score" by default.
-```
-
-To reference a query parameter instead, pass a regular (non-binary) string that starts with `$` and supply the value in `params:`. A binary string is never treated as a reference, even if its first byte is `$`. Use `.b` on raw vector bytes that are not already binary.
-
-```ruby
-# q is the binary string from the previous example.
-rows = client.ft_hybrid(idx,
-  Valkey::Search::HybridSearchArm.new("hello"),
-  Valkey::Search::HybridVsimArm.new("vec", "$myvec", k: 5),
-  params: { "myvec" => q })
-```
-
-`HybridSearchArm.new` takes the query plus `scorer:` and `yield_score_as:`. `HybridVsimArm.new` takes the field name (without a leading `@`), the vector, and `k:`, `ef_runtime:`, `yield_score_as:`, and `filter:`.
-
-#### Choose a Fusion Method
-
-Pass `combine:` in the options. Each method is one of the following:
-
-```ruby
-rrf = Valkey::Search::HybridCombine.rrf(constant: 60, window: 20, yield_score_as: "fused")
-
-# Set both alpha and beta, or neither.
-linear = Valkey::Search::HybridCombine.linear(alpha: 1.0, beta: 0.0)
-
-# Reference arm scores by their yield_score_as names, or use
-# @__search_score and @__vector_score.
-fn = Valkey::Search::HybridCombine.function("@ss + @vs")
-```
-
-#### Filter, Fuse, and Page
-
-This example filters the vector arm, fuses with RRF, filters the fused rows, and pages the output.
-
-```ruby
-# q is the binary string from the first FT.HYBRID example.
-rows, cursor_id = client.ft_hybrid(idx,
-  Valkey::Search::HybridSearchArm.new("hello", yield_score_as: "ss"),
-  Valkey::Search::HybridVsimArm.new("vec", q,
-    k: 5,
-    yield_score_as: "vs",
-    filter: Valkey::Search::HybridVsimFilter.new("@title:hello",
-      policy: Valkey::Search::HybridFilterPolicy::BATCHES)),
-  Valkey::Search::HybridOptions.new(
-    combine: Valkey::Search::HybridCombine.rrf(constant: 60),
-    clauses: [Valkey::Search::Filter.new("@ss > 0")],
-    with_cursor: Valkey::Search::WithCursor.new(count: 10)))
-
-while cursor_id != 0
-  rows, cursor_id = client.ft_cursor_read(idx, cursor_id)
-end
-```
-
-Other options: `local_only:`, `timeout:`, `params:`, `dialect:`, and `load:` (an array of fields or `:all`). There are no `limit:` or `sort_by:` options. Add `Valkey::Search::Limit`, `SortBy`, `Filter`, `Apply`, or `GroupBy` objects to `clauses:` instead.
-
-:::note
-- `k` defaults to 10.
-- Results are limited to 10 rows unless you add a `Valkey::Search::Limit` clause, for example `Valkey::Search::Limit.new(0, 20)`.
-- The search arm cannot be a KNN query.
-- The server rejects any `dialect` other than 2.
-:::
-
-### Load Fields with Aliases
-
-Each `load:` entry is a field name or a `Valkey::Search::LoadField`. This works in `ft_aggregate` and `ft_hybrid`.
-
-```ruby
-rows = client.ft_aggregate(idx, "*",
-  load: ["title", Valkey::Search::LoadField.new("price", as: "cost")])
-# Each row has a "cost" key instead of "price".
-```
-
-An empty `load:` array omits the `LOAD` clause.
-
-:::caution
-Aliases need `search.emulate-release` set to 1.3.0 or later. Otherwise the server raises `Valkey::CommandError` because it reads `AS` as a field name that does not exist. The client does not check this.
-:::
-
-### Avoid Client-Side Errors
-
-The FT methods and `Valkey::Search` builders raise `ArgumentError` before the command is sent in these cases:
-
-- `count: true` is combined with `limit:` (`count and limit are mutually exclusive: count maps to LIMIT 0 0`).
-- `Reducer.first_value` sets `order:` without `by:` (`first_value: order requires by to be set`).
-- `filter:` in the create options is an empty string (`filter cannot be empty`).
-- `HybridVsimArm` sets `ef_runtime:` with a filter whose policy is `HybridFilterPolicy::ADHOC`.
-- `HybridCombine.rrf` gets a negative `constant:` (`constant must not be negative`).
-- `HybridCombine.linear` sets only one of `alpha:` or `beta:` (`alpha and beta must both be set, or both left unset`).
-- A method gets both an options object and keyword options, or a plain Hash in place of the options object.
-- `ft_hybrid` gets a search arm that is not a `HybridSearchArm`, or a vector arm that is not a `HybridVsimArm`.
-- `ft_search`, `ft_aggregate`, `ft_hybrid`, `ft_cursor_read`, or `ft_cursor_del` is called inside `pipelined` or `multi`. Use `client.call` to send the raw command there.
-
-```ruby
-begin
-  client.ft_search(idx, "@title:hello", count: true, limit: { offset: 0, count: 10 })
-rescue ArgumentError => e
-  puts e.message # => count and limit are mutually exclusive: count maps to LIMIT 0 0
-end
-```
-
-### Create Indexes with Additional Options
-
-`ft_create` accepts these additional options:
-
-- `type: "FLOAT16"` or `"BFLOAT16"` on `VectorField.flat` or `VectorField.hnsw`. The default is `"FLOAT32"`. You must encode the vector bytes yourself. The server may refuse `BFLOAT16` on hardware without support for it.
-- `filter:`, an expression that decides which documents the index includes.
-- `score_field:`, a document field whose numeric value is used as the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
-
-```ruby
-prefix = "{hash}:"
-
-client.ft_create(idx,
-  [
-    Valkey::Search::VectorField.flat("vec", dim: 2, metric: :l2, type: "FLOAT16"),
-    Valkey::Search::TextField.new("title", sortable: true)
-  ],
-  on: :hash,
-  prefixes: [prefix],
-  filter: "@age > 18",
-  score_field: "boost")
-```
-
-## Valkey Search 1.3 Features (PHP)
-
-These features require valkey-search 1.3 and the PHP client release v2.7 (unreleased). The snippets below assume a connected `$client` (`ValkeyGlide` or `ValkeyGlideCluster`) and an existing index named `idx`. Fields used below: a TEXT field `title`, a NUMERIC field `price`, a TAG field `category`, and a VECTOR field `vec` with two dimensions. Builder classes live in the `ValkeyGlide\Search` namespace.
-
-:::note
-`ftCreate()` and `ftSearch()` now send float values in shortest round-trip form instead of `%.6g`.
-:::
-
-### Restrict a Search to Specific Keys
-
-Call `inKeys()` to search only the listed keys. An empty array sends `INKEYS 0` and matches nothing. Not calling `inKeys()` omits `INKEYS` and applies no restriction.
-
-```php
-use ValkeyGlide\Search\{FtSearchBuilder};
-
-$result = $client->ftSearch(
-    (new FtSearchBuilder())
-        ->index('idx')
-        ->query('@title:hello')
-        ->inKeys(['doc:1', 'doc:2'])
-);
-
-// Matches nothing.
-$client->ftSearch((new FtSearchBuilder())->index('idx')->query('*')->inKeys([]));
-```
-
-### Count Matches Without Fetching Documents
-
-`count()` returns only the number of matches. It sends `LIMIT 0 0`, so it cannot be combined with `limit()`.
-
-```php
-use ValkeyGlide\Search\{FtSearchBuilder};
-
-$result = $client->ftSearch(
-    (new FtSearchBuilder())->index('idx')->query('@title:hello')->count()
-);
-echo $result[0]; // 2
-```
-
-### Use New Aggregate Reducers
-
-`FtReducer` has factory methods for `TOLIST`, `FIRST_VALUE`, and `RANDOM_SAMPLE`. Pass them to `groupBy()`.
-
-```php
-use ValkeyGlide\Search\{FtAggregateBuilder, FtReducer};
-
-$rows = $client->ftAggregate(
-    (new FtAggregateBuilder())
-        ->index('idx')
-        ->query('*')
-        ->load(['category', 'price'])
-        ->groupBy(['@category'], [
-            FtReducer::toList('@price')->as('prices'),
-            FtReducer::firstValue('@price', '@price', 'DESC')->as('max_price'),
-            FtReducer::randomSample('@price', 2)->as('sample'),
-        ])
-);
-```
-
-- `toList()` removes duplicates and nil values, and keeps the order in which values are first seen.
-- `firstValue()` throws `ValkeyGlideException` if you set `$order` without `$by`. Without `$by`, the first record encountered wins. With `$by`, the smallest value wins (`'ASC'`, the default) or the largest (`'DESC'`).
-- `randomSample()` takes a size from 0 to 1000. The server rejects other values.
-
-### Score and Rank Results
-
-Call `withScores()` on `FtSearchBuilder` to get a relevance score for each document. valkey-search scores with `BM25STD`, the only supported scorer, so there is nothing to configure.
-
-```php
-use ValkeyGlide\Search\{FtSearchBuilder};
-
-$result = $client->ftSearch(
-    (new FtSearchBuilder())->index('idx')->query('hello')->withScores()
-);
-
-$docs = $result[1]; // [key, value, key, value, ...]
-for ($i = 0; $i < count($docs); $i += 2) {
-    [$score, $fields] = $docs[$i + 1]; // value is [score, field_map]
-    echo $docs[$i] . ' ' . (float) $score . "\n";
-}
-```
-
-Combined with `withSortKeys()`, each value is `[score, sort_key, field_map]`.
-
-For `FT.AGGREGATE`, call `addScores()` on `FtAggregateBuilder` to expose the score as `@__score`.
-
-```php
-use ValkeyGlide\Search\{FtAggregateBuilder};
-
-$rows = $client->ftAggregate(
-    (new FtAggregateBuilder())
-        ->index('idx')
-        ->query('hello')
-        ->addScores()
-        ->load(['title'])
-        ->sortBy(['@__score' => 'DESC'])
-);
-```
-
-### Page Through Results with Cursors
-
-Call `withCursor()` on `FtAggregateBuilder` to get results in pages. The reply is `[rows, cursor_id]`, and a `cursor_id` of `0` means there are no more pages.
-
-```php
-use ValkeyGlide\Search\{FtAggregateBuilder};
-
-[$rows, $cursorId] = $client->ftAggregate(
-    (new FtAggregateBuilder())
-        ->index('idx')
-        ->query('*')
-        ->load(['title'])
-        ->withCursor(count: 5)
-);
-
-while ($cursorId !== 0) {
-    [$rows, $cursorId] = $client->ftCursorRead('idx', $cursorId);
-}
-```
-
-`withCursor()` accepts `$count` (rows per page) and `$maxIdle` (idle time in milliseconds before the server discards the cursor). `ftCursorRead()` takes an optional third argument, `$count`, to change the page size for that read.
-
-To discard a cursor before it is exhausted:
-
-```php
-$client->ftCursorDel('idx', $cursorId); // true
-```
-
-:::note
-`ValkeyGlideCluster` sends paged queries and every `ftCursorRead()` and `ftCursorDel()` to the primary of the index's slot, regardless of the read strategy.
-
-On a standalone `ValkeyGlide` client with `READ_FROM_PREFER_REPLICA` or an AZ affinity strategy, the cursor can open on a replica, and `ftCursorRead()` and `ftCursorDel()` then fail with `Cursor: not found`. Use `READ_FROM_PRIMARY` for cursor queries on standalone clients. `ftHybrid()` always reads from the primary.
-:::
-
-- Reading an unknown or deleted cursor id throws.
-- Cursors opened by `ftHybrid()` are read and deleted the same way.
-
-### Combine Text and Vector Search with FT.HYBRID
-
-`$client->ftHybrid(FtHybridBuilder $builder)` runs a text query and a vector similarity search together and fuses the results.
-
-Pass the query vector in `params()` and reference it from `vsim()` with a `$name` string.
-
-```php
-use ValkeyGlide\Search\{FtHybridBuilder};
-
-// Two float32 values in little-endian order.
-$q = pack('g*', 1.0, 1.0);
-
-$rows = $client->ftHybrid(
-    (new FtHybridBuilder())
-        ->index('idx')
-        ->search('hello')
-        ->vsim('vec', '$q', k: 5)->params(['q' => $q])
-);
-// Each row contains __key and __score by default.
-```
-
-`search()` takes the query and `yieldScoreAs`. `vsim()` takes the field name (without a leading `@`), `vectorParam` (required, the `$name` reference to the `params()` entry that holds the vector bytes), `k`, `efRuntime`, `yieldScoreAs`, and `filter`. Build `filter` with `FtHybridBuilder::vsimFilter($expression, $policy)`, where `$policy` is `'ADHOC'` or `'BATCHES'`.
-
-#### Choose a Fusion Method
-
-Call one of the following on the builder:
-
-```php
-use ValkeyGlide\Search\{FtHybridBuilder};
-
-// $q is the vector from the first FT.HYBRID example.
-$builder = (new FtHybridBuilder())->index('idx')->search('hello')->vsim('vec', '$q')->params(['q' => $q]);
-
-$builder->combineRrf(constant: 60.0, window: 20, yieldScoreAs: 'fused');
-
-// Set both alpha and beta, or neither.
-$builder->combineLinear(alpha: 1.0, beta: 0.0);
-
-// Reference arm scores by their yieldScoreAs names, or use
-// @__search_score and @__vector_score.
-$builder->combineFunction('@ss + @vs');
-```
-
-#### Filter, Fuse, and Page
-
-This example filters the vector arm, fuses with RRF, filters the fused rows, and pages the output.
-
-```php
-use ValkeyGlide\Search\{FtHybridBuilder};
-
-// $q is the vector from the first FT.HYBRID example.
-[$rows, $cursorId] = $client->ftHybrid(
-    (new FtHybridBuilder())
-        ->index('idx')
-        ->search('hello', yieldScoreAs: 'ss')
-        ->vsim('vec', '$q', k: 5, yieldScoreAs: 'vs',
-            filter: FtHybridBuilder::vsimFilter('@title:hello', 'BATCHES'))
-        ->params(['q' => $q])
-        ->combineRrf(constant: 60.0)
-        ->filter('@ss > 0')
-        ->withCursor(count: 10)
-);
-
-while ($cursorId !== 0) {
-    [$rows, $cursorId] = $client->ftCursorRead('idx', $cursorId);
-}
-```
-
-Other builder methods: `timeout()`, `params()`, `load()` or `loadAll()`, and the pipeline methods `groupBy()`, `sortBy()`, `apply()`, and `limit()`. `params()` values are used by the `vsim()` vector reference and by `filter()` and `apply()` expressions. They are not substituted in the `search()` query text.
-
-:::note
-- `k` defaults to 10.
-- Results are limited to 10 rows unless you call `limit()`, for example `->limit(0, 20)`. This also applies when you page with a cursor.
-- The search arm cannot be a vector (KNN) query.
-- `load()` must not include either arm's `yieldScoreAs` alias.
-:::
-
-### Load Fields with Aliases
-
-Each `load()` entry is a field name or a `LoadField`. This works in `FtAggregateBuilder` and `FtHybridBuilder`.
-
-```php
-use ValkeyGlide\Search\{FtAggregateBuilder, LoadField};
-
-$rows = $client->ftAggregate(
-    (new FtAggregateBuilder())
-        ->index('idx')
-        ->query('*')
-        ->load(['title', new LoadField('price', 'cost')])
-);
-// Each row has a "cost" field instead of "price".
-```
-
-:::caution
-Aliases need `search.emulate-release` set to 1.3.0 or later. Otherwise the server returns `Index: field AS does not exist`. The client does not check this.
-:::
-
-### Avoid Client-Side Errors
-
-The builders throw `ValkeyGlideException` before the command is sent in these cases:
-
-- `FtSearchBuilder` sets both `count()` and `limit()`.
-- `FtReducer::firstValue()` sets `$order` without `$by`.
-- `FtCreateBuilder::filter()` receives an empty string.
-- An `FtHybridBuilder` is used without `index()`, `search()`, or `vsim()`.
-- `vsim()` sets `efRuntime` with a filter whose policy is `'ADHOC'`.
-- `combineRrf()` gets a negative `constant`.
-- `combineLinear()` sets only one of `alpha` or `beta`.
-- `FtHybridBuilder::load()` gets an entry that is neither a string nor a `LoadField`.
-
-These cases raise `E_USER_DEPRECATED` but still send the command:
-
-- `FtSearchBuilder::withSortKeys()` without `sortBy()`. The sort keys are always empty.
-- An `FtAggregateBuilder::load()` entry that is neither a string nor a `LoadField`.
-
-:::caution
-FT.* methods called inside `multi()` or `pipeline()` run immediately and are not part of the `exec()` result.
-:::
-
-### Create Indexes with Additional Options
-
-`FtCreateBuilder` and the field classes accept these additional options:
-
-- `'FLOAT16'` or `'BFLOAT16'` as the `$vectorType` argument of `FtVectorField::hnsw()` or `FtVectorField::flat()`. The default is `'FLOAT32'`. You must encode the vector bytes yourself. `BFLOAT16` is the high two bytes of each little-endian `pack('g', $value)`. The server may refuse `BFLOAT16` on CPUs without SIMD BF16 support.
-- `filter()`, an expression that decides which documents the index includes.
-- `scoreField()`, a document field whose numeric value is used as the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
-
-```php
-use ValkeyGlide\Search\{FtCreateBuilder, FtTextField, FtVectorField};
-
-$prefix = '{hash}:';
-
-$client->ftCreate(
-    (new FtCreateBuilder())
-        ->index('idx')
-        ->on('HASH')
-        ->prefix([$prefix])
-        ->filter('@age > 18')
-        ->scoreField('boost')
-        ->addField(FtVectorField::flat('vec', 2, 'L2', 'FLOAT16'))
-        ->addField(new FtTextField('title'))
-);
-```
-
-:::note
-These PHP builder methods are deprecated and emit `E_USER_DEPRECATED` on every call. They are planned for removal in the next major release.
-
-- `FtSearchBuilder::dialect()` and `FtAggregateBuilder::dialect()`. Only dialect 2 is supported.
-- `sortable()` on `FtTextField`, `FtTagField`, and `FtNumericField`. valkey-search ignores `SORTABLE`, and any field can be sorted.
-- `FtTextField::weight()`. valkey-search accepts only 1.0.
-:::
-
-## Valkey Search 1.3 Features (C#)
-
-These features require valkey-search 1.3. The snippets below assume a connected `client` (`GlideClusterClient` or `GlideClient`) and an existing index named `idx`. Fields used below: a TEXT field `title`, a NUMERIC field `price`, a TAG field `category`, and a VECTOR field `vec` with two dimensions. All APIs are static methods and nested types of the `Ft` class in the `Valkey.Glide.ServerModules` namespace.
-
-:::caution
-`Ft.LoadField.Alias`, an `Ft.AggregateLimit` clause placed directly next to an `Ft.AggregateSortBy` clause to keep more than the 10 rows `SORTBY` keeps by default, and `Ft.InfoLocalResult.ScoreField` and `DefaultScore` need the server setting `search.emulate-release` at 1.3.0 or later. The default is 1.0.0 on a stock valkey-search 1.3 module, and the client does not set it.
-:::
-
-:::note
-On the tested valkey-search version, `FT.CREATE` is not broadcast to every primary of a cluster. In a cluster with several primaries, give the index name and the key prefix a shared hashtag, such as `{hash}:`, so the index and its documents live on the same slot.
-:::
-
-### Restrict a Search to Specific Keys
-
-Set `InKeys` on `Ft.SearchOptions` to search only the listed keys. An empty collection sends `INKEYS 0` and matches nothing. Leaving `InKeys` as `null` (the default) omits `INKEYS` and applies no restriction.
-
-```csharp
-using Valkey.Glide.ServerModules;
-
-var result = await Ft.SearchAsync(client, "idx", "@title:hello",
-    new Ft.SearchOptions { InKeys = ["doc:1", "doc:2"] });
-
-// Matches nothing.
-var none = await Ft.SearchAsync(client, "idx", "*",
-    new Ft.SearchOptions { InKeys = [] });
-```
-
-### Use New Aggregate Reducers
-
-`Ft.AggregateReducer` has factory methods for `ToList`, `FirstValue`, and `RandomSample`. Use them in an `Ft.AggregateGroupBy` clause and name the output with `As`.
-
-```csharp
-using System.Text.Json;
-using Valkey.Glide;
-using Valkey.Glide.ServerModules;
-
-var rows = await Ft.AggregateAsync(client, "idx", "*",
-    new Ft.AggregateOptions
-    {
-        LoadFields = ["category", "price"],
-        Clauses =
-        [
-            new Ft.AggregateGroupBy
-            {
-                Fields = ["@category"],
-                Reducers =
-                [
-                    Ft.AggregateReducer.ToList("@price").As("prices"),
-                    Ft.AggregateReducer.FirstValue("@price",
-                        new Ft.AggregateSortExpression { Expression = "@price", Order = SortOrder.Descending })
-                        .As("max_price"),
-                    Ft.AggregateReducer.RandomSample("@price", 2).As("sample"),
-                ],
-            },
-        ],
-    });
-
-// ToList and RandomSample values are JSON array strings, such as ["10","30"].
-var prices = JsonSerializer.Deserialize<string[]>(rows[0]["prices"].ToString()!);
-```
-
-- `ToList(expression)` removes duplicates and nil values.
-- `FirstValue(expression)` takes the value from the first record encountered. `FirstValue(expression, by)` takes it from the record that sorts first by `by`, and ties keep the first record encountered.
-- `RandomSample(expression, size)` takes a size from 0 to 1000. The server rejects other values.
-- The `COUNT_DISTINCTISH` and `QUANTILE` reducers are not yet supported.
-
-### Score and Rank Results
-
-Set `WithScores` on `Ft.SearchOptions` to get a relevance score for each document. The score is in `SearchDocument.Score`, a `double?` that is `null` when `WithScores` is not set.
-
-```csharp
-using Valkey.Glide.ServerModules;
-
-var result = await Ft.SearchAsync(client, "idx", "hello",
-    new Ft.SearchOptions { WithScores = true });
-
-foreach (var doc in result.Documents)
-{
-    Console.WriteLine($"{doc.Key} {doc.Score}");
-}
-```
-
-For `FT.AGGREGATE`, set `AddScores` on `Ft.AggregateOptions` to expose the score as a `__score` column. Sort on it as `@__score`.
-
-```csharp
-using Valkey.Glide;
-using Valkey.Glide.ServerModules;
-
-var rows = await Ft.AggregateAsync(client, "idx", "hello",
-    new Ft.AggregateOptions
-    {
-        AddScores = true,
-        LoadFields = ["title"],
-        Clauses =
-        [
-            new Ft.AggregateSortBy
-            {
-                Expressions = [new Ft.AggregateSortExpression { Expression = "@__score", Order = SortOrder.Descending }],
-            },
-        ],
-    });
-
-Console.WriteLine(rows[0]["__score"]);
-```
-
-### Page Through Results with Cursors
-
-Pass an `Ft.CursorOptions` to `Ft.AggregateAsync` to get results in pages. The call returns an `Ft.AggregateCursorResult` with the page's `Rows` and a `Cursor`. `Cursor.IsFinished` is `true` when there are no more pages.
-
-```csharp
-using Valkey.Glide.ServerModules;
-
-var page = await Ft.AggregateAsync(client, "idx", "*",
-    new Ft.AggregateOptions { LoadFields = ["title"] },
-    new Ft.CursorOptions { Count = 5 });
-
-while (true)
-{
-    foreach (var row in page.Rows)
-    {
-        Console.WriteLine(row["title"]);
+By default, the vector field uses two-dimensional `FLOAT32` values. The application must encode each vector as bytes before it stores the vector in an indexed hash.
+
+Behavior:
+
+- By default, index creation starts a backfill of existing keys. Set `skipInitialScan(true)` to skip this backfill.
+- The builder rejects conflicting options. Examples include `withOffsets` with `noOffsets`, `noStopWords` with `stopWords`, and an empty `filter`.
+- Define field aliases in `FieldInfo`. The schema field type controls the indexing behavior.
+
+See the [Valkey `FT.CREATE` reference](https://valkey.io/commands/ft.create/).
+
+### FT.SEARCH
+
+Use `FT.SEARCH` to query indexed documents. Its options control the returned fields, scores, sort order, and result page.
+
+This example assumes the `products` index contains hashes with `category`, `price`, and `name` fields.
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import static glide.api.models.GlideString.gs;
+
+    import glide.api.commands.servermodules.FT;
+    import glide.api.models.GlideString;
+    import glide.api.models.commands.FT.FTSearchOptions;
+    import glide.api.models.commands.FT.FTSearchOptions.SortOrder;
+    import java.util.Map;
+
+    FTSearchOptions options = FTSearchOptions.builder()
+            .params(Map.of(
+                    gs("minimum"), gs("10"),
+                    gs("maximum"), gs("50")))
+            .addReturnField("name")
+            .addReturnField("price")
+            .sortBy("price", SortOrder.ASC)
+            .limit(0, 10)
+            .withScores()
+            .build();
+
+    Object[] result = FT.search(
+            client,
+            "products",
+            "@category:{books} @price:[$minimum $maximum]",
+            options)
+            .get();
+
+    long totalMatches = (Long) result[0];
+    Map<GlideString, Object> documents =
+            (Map<GlideString, Object>) result[1];
+
+    System.out.println(totalMatches);
+    System.out.println(documents);
+    ```
+  </ClientTab>
+</ClientTabs>
+
+When you set `withScores()`, each value in `documents` is an `Object[]`. The array contains `[score, fieldMap]`. GLIDE returns the score as a `GlideString`.
+
+Behavior:
+
+- `count()` returns only the number of matches. Do not use it with `limit(offset, count)`.
+- An empty `inKeys` array matches no documents. Leaving `inKeys` unset applies no key restriction.
+- `BM25STD` is currently the only supported value for `scorer`.
+
+See the [Valkey `FT.SEARCH` reference](https://valkey.io/commands/ft.search/).
+
+### FT.AGGREGATE
+
+Use `FT.AGGREGATE` to transform documents that match a search query. Its pipeline can group, reduce, filter, sort, or reshape the results.
+
+Group all products by category and count the products in each group:
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.commands.servermodules.FT;
+    import glide.api.models.GlideString;
+    import glide.api.models.commands.FT.FTAggregateOptions;
+    import glide.api.models.commands.FT.FTAggregateOptions.GroupBy;
+    import glide.api.models.commands.FT.FTAggregateOptions.GroupBy.Reducer;
+    import java.util.Map;
+
+    FTAggregateOptions options =
+            FTAggregateOptions.builder()
+                    .loadFields(new String[] {"category"})
+                    .addClause(
+                            new GroupBy(
+                                    new String[] {"@category"},
+                                    new Reducer[] {
+                                        new Reducer("COUNT", new String[0], "product_count")
+                                    }))
+                    .build();
+
+    Map<GlideString, Object>[] rows =
+            FT.aggregate(client, "products", "*", options).get();
+    ```
+  </ClientTab>
+</ClientTabs>
+
+Behavior:
+
+- GLIDE runs pipeline clauses in the order that you pass them to `addClause`.
+- To rename loaded fields, pass `FTAggregateOptions.LoadField` values to `loadFields`.
+- For paged results, set `withCursor` and call `FT.aggregateWithCursor`. Do not pass cursor options to `FT.aggregate`.
+
+See the [Valkey `FT.AGGREGATE` reference](https://valkey.io/commands/ft.aggregate/).
+
+### FT.HYBRID
+
+Use `FT.HYBRID` to run a text, tag, or numeric query with a vector similarity query. It combines both rankings into one result set.
+
+This example searches for products whose name contains `book`. It combines these results with the nearest vectors. It then uses Reciprocal Rank Fusion to combine the rankings:
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.commands.servermodules.FT;
+    import glide.api.models.commands.FT.FTHybridCombine;
+    import glide.api.models.commands.FT.FTHybridOptions;
+    import glide.api.models.commands.FT.FTHybridSearchArm;
+    import glide.api.models.commands.FT.FTHybridVsimArm;
+    import java.nio.ByteBuffer;
+    import java.nio.ByteOrder;
+
+    byte[] queryVector =
+            ByteBuffer.allocate(8)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .putFloat(0.25f)
+                    .putFloat(0.75f)
+                    .array();
+
+    FTHybridOptions options =
+            FTHybridOptions.builder()
+                    .combine(FTHybridCombine.Rrf.builder().constant(60).build())
+                    .loadFields(new String[] {"name", "category", "price"})
+                    .build();
+
+    Object[] rows =
+            FT.hybrid(
+                            client,
+                            "products",
+                            new FTHybridSearchArm("@name:book"),
+                            FTHybridVsimArm.builder("embedding", queryVector).k(5).build(),
+                            options)
+                    .get();
+    ```
+  </ClientTab>
+</ClientTabs>
+
+Behavior:
+
+- Pass the vector field name without a leading `@`.
+- When you pass a `byte[]`, GLIDE creates the required vector parameter. Use the string builder overload and `FTHybridOptions.params` to manage a `$name` parameter directly.
+- The default value of `k` is 10. Without an `FTAggregateOptions.Limit` clause, the final result is also limited to 10 rows.
+- For paged results, set `withCursor` and call `FT.hybridWithCursor`. Do not pass cursor options to `FT.hybrid`.
+- A client configured with `readOnly(true)` rejects `FT.hybrid` and `FT.hybridWithCursor` before it sends the command.
+
+See the [Valkey `FT.HYBRID` reference](https://valkey.io/commands/ft.hybrid/).
+
+### FT.CURSOR
+
+Use `FT.CURSOR` to read another page from a cursor that `FT.AGGREGATE` or `FT.HYBRID` opened. You can also use it to delete a cursor before the cursor is exhausted.
+
+This example uses a `cursorId` from `FT.aggregateWithCursor` or `FT.hybridWithCursor`. It reads the next page from the `products` index. If more results remain, it deletes the cursor:
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.commands.servermodules.FT;
+    import glide.api.models.GlideString;
+    import java.util.Map;
+
+    Object[] page = FT.cursorRead(client, "products", cursorId).get();
+    Map<GlideString, Object>[] rows =
+            (Map<GlideString, Object>[]) page[0];
+    long nextCursorId = (Long) page[1];
+
+    if (nextCursorId != 0) {
+        FT.cursorDel(client, "products", nextCursorId).get();
     }
+    ```
+  </ClientTab>
+</ClientTabs>
 
-    if (page.Cursor.IsFinished)
-    {
-        break;
-    }
+Behavior:
 
-    page = await Ft.CursorReadAsync(client, page.Cursor);
-}
-```
+- A cursor reply is a two-element array that contains `[rows, cursorId]`. A cursor ID of `0` means that the cursor is exhausted.
+- Use the four-argument `cursorRead` overload to override the page size for one read.
+- In cluster mode, GLIDE routes all cursor operations to the primary that owns the index slot. The client read strategy does not change this routing.
+- On a standalone client, use `ReadFrom.PRIMARY` when you open a cursor. You cannot read or delete a cursor from the primary if you opened it on a replica.
+- GLIDE returns an error when you read or delete an unknown, expired, or deleted cursor.
 
-`Ft.CursorOptions` accepts `Count` (rows per page) and `MaxIdle` (a `TimeSpan` for how long the cursor can sit idle before the server discards it). `Ft.CursorReadAsync(client, cursor, count)` takes an optional `count` to change the page size for that read and later reads. The overload without `Ft.AggregateOptions` is `Ft.AggregateAsync(client, index, query, cursorOptions)`.
+See the [Valkey `FT.CURSOR` reference](https://valkey.io/commands/ft.cursor/).
 
-To discard a cursor before it is exhausted:
+### FT.INFO
 
-```csharp
-await Ft.CursorDeleteAsync(client, page.Cursor);
-```
+Use `FT.INFO` to inspect an index. The response includes its definition, indexing status, document count, fields, and resource metrics.
 
-:::note
-Cursors are local to one node. In cluster mode, the paged overloads of `Ft.AggregateAsync` and `Ft.HybridAsync`, `Ft.CursorReadAsync`, and `Ft.CursorDeleteAsync` go to the primary of the index's slot, regardless of the client's read-from setting.
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.commands.servermodules.FT;
+    import java.util.Map;
 
-On a standalone `GlideClient`, the paged overloads do not set a read-from override in the C# client. Routing standalone `WITHCURSOR` queries to the primary is tracked in [valkey-io/valkey-glide#7973](https://github.com/valkey-io/valkey-glide/issues/7973). With `ReadFromStrategy.PreferReplica` or an AZ affinity strategy, `Ft.AggregateAsync` can open the cursor on a replica, and `Ft.CursorReadAsync` and `Ft.CursorDeleteAsync` then fail with `Cursor: not found`. Use `ReadFromStrategy.Primary` (the default) on standalone clients that page results.
-:::
+    Map<String, Object> info = FT.info(client, "products").get();
 
-- Reading a deleted cursor throws `Errors.RequestException`.
-- Cursors opened by `Ft.HybridAsync` are read and deleted the same way.
+    System.out.println(info.get("index_status"));
+    System.out.println(info.get("num_docs"));
+    System.out.println(info.get("fields"));
+    ```
+  </ClientTab>
+</ClientTabs>
 
-### Combine Text and Vector Search with FT.HYBRID
+The top-level result uses `String` keys and `Object` values. The response can contain strings, numbers, arrays, and nested maps.
 
-`Ft.HybridAsync(client, index, options)` runs a text query and a vector similarity search together and fuses the results. `Search` takes the text query. A string converts to `Ft.HybridSearchOptions` implicitly. `Vsim` takes the vector search.
+Behavior:
 
-Unlike the other clients, the C# `Vsim.Vector` is always a `$name` reference, and `Vsim.Field` includes the leading `@`. Put the query vector bytes in `Params` under the same name without the `$`.
+- `FT.info(client, index)` requests information from the local node.
+- In cluster mode, use `FTInfoOptions` with `InfoScope.PRIMARY` or `InfoScope.CLUSTER` to aggregate information from multiple nodes.
+- Do not use `InfoScope.PRIMARY` or `InfoScope.CLUSTER` with a standalone client.
 
-```csharp
-using Valkey.Glide;
-using Valkey.Glide.ServerModules;
+See the [Valkey `FT.INFO` reference](https://valkey.io/commands/ft.info/).
 
-// Two float32 values.
-byte[] q = [.. BitConverter.GetBytes(1f), .. BitConverter.GetBytes(1f)];
+### FT._LIST
 
-var rows = await Ft.HybridAsync(client, "idx", new Ft.HybridOptions
-{
-    Search = "hello",
-    Vsim = new Ft.HybridVsimOptions { Field = "@vec", Vector = "$vec", K = 5 },
-    Params = new Dictionary<ValkeyValue, ValkeyValue> { ["vec"] = q },
-});
-// Each row contains __key and __score by default.
-```
+Use `FT._LIST` to list the available Valkey Search indexes.
 
-`Ft.HybridSearchOptions` takes `Query` and `YieldScoreAs`. `Ft.HybridVsimOptions` takes `Field`, `Vector`, `K`, `EfRuntime`, `Filter`, and `YieldScoreAs`.
+Check whether the `products` index is present:
 
-#### Choose a Fusion Method
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.commands.servermodules.FT;
+    import glide.api.models.GlideString;
+    import java.util.Arrays;
 
-Set `Combine` in `Ft.HybridOptions` to one of the following:
+    GlideString[] indexes = FT.list(client).get();
 
-```csharp
-using Valkey.Glide.ServerModules;
+    boolean productsExists = Arrays.stream(indexes)
+            .anyMatch(index -> index.toString().equals("products"));
 
-var rrf = new Ft.HybridRrf { Constant = 60, Window = 20, YieldScoreAs = "fused" };
+    System.out.println(productsExists);
+    ```
+  </ClientTab>
+</ClientTabs>
 
-// Pass both weights, or use new Ft.HybridLinear() for the server defaults.
-var linear = new Ft.HybridLinear(alpha: 1.0, beta: 0.0);
+The GLIDE method is named `FT.list`. It sends the `FT._LIST` command to Valkey. GLIDE returns each index name as a `GlideString`.
 
-// Reference arm scores by their YieldScoreAs names.
-var fn = new Ft.HybridFunction { Expression = "@ss + @vs" };
-```
+See the [Valkey `FT._LIST` reference](https://valkey.io/commands/ft._list/).
 
-#### Filter, Fuse, and Page
+### FT.DROPINDEX
 
-This example filters the vector arm, fuses with RRF, filters the fused rows, and pages the output. Pass an `Ft.CursorOptions` to the `Ft.HybridAsync` overload to get an `Ft.AggregateCursorResult`, and read the remaining pages with `Ft.CursorReadAsync`.
+Use `FT.DROPINDEX` to delete an index.
 
-```csharp
-using Valkey.Glide;
-using Valkey.Glide.ServerModules;
+Delete the `products` index:
 
-// q is the byte[] from the first FT.HYBRID example.
-var page = await Ft.HybridAsync(client, "idx",
-    new Ft.HybridOptions
-    {
-        Search = new Ft.HybridSearchOptions { Query = "hello", YieldScoreAs = "ss" },
-        Vsim = new Ft.HybridVsimOptions
-        {
-            Field = "@vec",
-            Vector = "$vec",
-            K = 5,
-            YieldScoreAs = "vs",
-            Filter = new Ft.HybridVsimFilter("@title:hello") { Policy = Ft.HybridFilterPolicy.Batches },
-        },
-        Combine = new Ft.HybridRrf { Constant = 60 },
-        Clauses = [new Ft.AggregateFilter("@ss > 0")],
-        Params = new Dictionary<ValkeyValue, ValkeyValue> { ["vec"] = q },
-    },
-    new Ft.CursorOptions { Count = 10 });
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.commands.servermodules.FT;
 
-// page.Rows holds the first page.
-while (!page.Cursor.IsFinished)
-{
-    page = await Ft.CursorReadAsync(client, page.Cursor);
-}
-```
+    String result = FT.dropindex(client, "products").get();
 
-Other `Ft.HybridOptions` properties: `Timeout`, `Params`, `LoadFields`, and `Clauses`. `Clauses` accepts `Ft.AggregateFilter`, `Ft.AggregateLimit`, `Ft.AggregateGroupBy`, `Ft.AggregateSortBy`, and `Ft.AggregateApply`. `Ft.HybridVsimFilter.Policy` is `Ft.HybridFilterPolicy.Adhoc` or `Ft.HybridFilterPolicy.Batches`.
+    System.out.println(result); // OK
+    ```
+  </ClientTab>
+</ClientTabs>
 
-:::note
-- `K` defaults to 10.
-- Results are limited to 10 rows unless you add an `Ft.AggregateLimit` clause, for example `new Ft.AggregateLimit { Offset = 0, Count = 20 }`. This also applies when you page with a cursor.
-- The search query cannot be a vector (KNN) query. Put vector queries in `Vsim`.
-- A `YieldScoreAs` name must differ from the fused score's name and from any column `LoadFields` emits.
-:::
+`FT.dropindex` deletes the index and its indexed content. It does not delete the underlying `product:` hashes.
 
-### Load Fields with Aliases
+See the [Valkey `FT.DROPINDEX` reference](https://valkey.io/commands/ft.dropindex/).
 
-`Ft.LoadField` loads a field and renames it with `AS`. In `Ft.AggregateOptions`, pass `Ft.LoadField` entries in `LoadFieldEntries`. In `Ft.HybridOptions`, pass them in `LoadFields`. Use `Ft.LoadAll` to load every field and `Ft.LoadNone` to load none.
+## Learn more
 
-```csharp
-using Valkey.Glide.ServerModules;
-
-var rows = await Ft.AggregateAsync(client, "idx", "*",
-    new Ft.AggregateOptions
-    {
-        LoadFieldEntries = [new Ft.LoadField("title"), new Ft.LoadField("price", "cost")],
-    });
-// Each row has a "cost" key instead of "price".
-```
-
-An empty list omits the `LOAD` clause.
-
-:::caution
-Aliases need `search.emulate-release` set to 1.3.0 or later. Otherwise the server returns `Index: field AS does not exist`. The client does not check this.
-:::
-
-### Avoid Client-Side Errors
-
-The C# client throws before the command is sent in these cases:
-
-- `Ft.AggregateOptions` sets both `LoadFields` and `LoadFieldEntries`. `Ft.AggregateAsync` throws `ArgumentException` (`LoadFields and LoadFieldEntries cannot both be set.`).
-- `Ft.CursorOptions.MaxIdle` is zero or negative. Creating the object throws `ArgumentOutOfRangeException`.
-- `Ft.HybridOptions.Timeout` is negative. Creating the object throws `ArgumentOutOfRangeException`.
-
-```csharp
-using Valkey.Glide.ServerModules;
-
-// Throws ArgumentException: LoadFields and LoadFieldEntries cannot both be set.
-await Ft.AggregateAsync(client, "idx", "*",
-    new Ft.AggregateOptions
-    {
-        LoadFields = ["title"],
-        LoadFieldEntries = [new Ft.LoadField("price", "cost")],
-    });
-
-// Throws ArgumentOutOfRangeException.
-var cursorOptions = new Ft.CursorOptions { MaxIdle = TimeSpan.Zero };
-```
-
-### Create Indexes with Additional Options
-
-`Ft.CreateAsync` accepts these additional options:
-
-- `Type = Ft.VectorType.Float16` or `Ft.VectorType.BFloat16` on `Ft.CreateVectorFieldFlat` or `Ft.CreateVectorFieldHnsw`. The default is `Float32`. You must encode the vector bytes yourself. `BFloat16` is the top two bytes of a little-endian float32. The server may refuse `BFloat16` on CPUs without SIMD BF16 support.
-- `Filter` in `Ft.CreateOptions`, an expression that decides which documents the index includes.
-- `ScoreField` in `Ft.CreateOptions`, a document field whose numeric value scales the document's score. `FT.INFO` reports it only when `search.emulate-release` is 1.3.0 or later.
-- `Language` in `Ft.CreateOptions`, such as `Ft.Language.English`, which sets the default stemming language.
-
-```csharp
-using Valkey.Glide.ServerModules;
-
-var prefix = "{hash}:";
-
-var fields = new Ft.CreateField[]
-{
-    new Ft.CreateVectorFieldFlat
-    {
-        Identifier = "vec",
-        Dimensions = 2,
-        DistanceMetric = Ft.DistanceMetric.Euclidean,
-        Type = Ft.VectorType.Float16,
-    },
-    new Ft.CreateTextField("title"),
-};
-await Ft.CreateAsync(client, "idx", fields, new Ft.CreateOptions
-{
-    Prefixes = [prefix],
-    Filter = "@age > 18",
-    ScoreField = "boost",
-    Language = Ft.Language.English,
-});
-```
-
-`Ft.InfoLocalAsync` reports these settings in `Ft.InfoLocalResult` as `Filter`, `FilterRejectedKeys`, `ScoreField`, `DefaultScore`, and `Language`. A vector field's element type is in `Ft.InfoVectorField.Type`.
-
-```csharp
-using Valkey.Glide.ServerModules;
-
-var info = await Ft.InfoLocalAsync(client, "idx");
-Console.WriteLine(info.Filter);
-Console.WriteLine(info.ScoreField);
-var vec = info.Attributes.OfType<Ft.InfoVectorField>().First();
-Console.WriteLine(vec.Type); // Float16
-```
-
-## What's Next
-
-For more details on the Search module, see the [Valkey Search topic](https://valkey.io/topics/search/).
+These examples show how to use each GLIDE API. See the [Valkey Search overview](https://valkey.io/topics/search/) for information about index architecture, query syntax, scoring, configuration, and monitoring. See the [Search command reference](https://valkey.io/commands/#search) for the complete command syntax.
