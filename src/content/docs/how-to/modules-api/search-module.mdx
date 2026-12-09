@@ -1416,13 +1416,13 @@ $rows = $client->ftAggregate(
 
 ### Score and Rank Results
 
-Call `withScores()` on `FtSearchBuilder` to get a relevance score for each document. `BM25STD` is the only accepted `scorer()`.
+Call `withScores()` on `FtSearchBuilder` to get a relevance score for each document. valkey-search scores with `BM25STD`, the only supported scorer, so there is nothing to configure.
 
 ```php
 use ValkeyGlide\Search\{FtSearchBuilder};
 
 $result = $client->ftSearch(
-    (new FtSearchBuilder())->index('idx')->query('hello')->withScores()->scorer('BM25STD')
+    (new FtSearchBuilder())->index('idx')->query('hello')->withScores()
 );
 
 $docs = $result[1]; // [key, value, key, value, ...]
@@ -1444,7 +1444,6 @@ $rows = $client->ftAggregate(
         ->index('idx')
         ->query('hello')
         ->addScores()
-        ->scorer('BM25STD')
         ->load(['title'])
         ->sortBy(['@__score' => 'DESC'])
 );
@@ -1491,7 +1490,7 @@ On a standalone `ValkeyGlide` client with `READ_FROM_PREFER_REPLICA` or an AZ af
 
 `$client->ftHybrid(FtHybridBuilder $builder)` runs a text query and a vector similarity search together and fuses the results.
 
-Pass the query vector as raw bytes in the `vector` argument of `vsim()`.
+Pass the query vector in `params()` and reference it from `vsim()` with a `$name` string.
 
 ```php
 use ValkeyGlide\Search\{FtHybridBuilder};
@@ -1503,27 +1502,12 @@ $rows = $client->ftHybrid(
     (new FtHybridBuilder())
         ->index('idx')
         ->search('hello')
-        ->vsim('vec', vector: $q, k: 5)
+        ->vsim('vec', '$q', k: 5)->params(['q' => $q])
 );
 // Each row contains __key and __score by default.
 ```
 
-To reference a query parameter instead, pass a `$name` string as `paramRef` and supply the value in `params()`. `vsim()` throws `ValkeyGlideException` unless exactly one of `vector` or `paramRef` is given, or if `paramRef` does not start with `$`.
-
-```php
-use ValkeyGlide\Search\{FtHybridBuilder};
-
-// $q is the vector from the previous example.
-$rows = $client->ftHybrid(
-    (new FtHybridBuilder())
-        ->index('idx')
-        ->search('hello')
-        ->vsim('vec', paramRef: '$myvec', k: 5)
-        ->params(['myvec' => $q])
-);
-```
-
-`search()` takes the query plus `scorer` and `yieldScoreAs`. `vsim()` takes the field name (without a leading `@`), `vector` or `paramRef`, `k`, `efRuntime`, `yieldScoreAs`, and `filter`. Build `filter` with `FtHybridBuilder::vsimFilter($expression, $policy)`, where `$policy` is `'ADHOC'` or `'BATCHES'`.
+`search()` takes the query and `yieldScoreAs`. `vsim()` takes the field name (without a leading `@`), `vectorParam` (required, the `$name` reference to the `params()` entry that holds the vector bytes), `k`, `efRuntime`, `yieldScoreAs`, and `filter`. Build `filter` with `FtHybridBuilder::vsimFilter($expression, $policy)`, where `$policy` is `'ADHOC'` or `'BATCHES'`.
 
 #### Choose a Fusion Method
 
@@ -1532,7 +1516,8 @@ Call one of the following on the builder:
 ```php
 use ValkeyGlide\Search\{FtHybridBuilder};
 
-$builder = (new FtHybridBuilder())->index('idx')->search('hello')->vsim('vec', vector: $q);
+// $q is the vector from the first FT.HYBRID example.
+$builder = (new FtHybridBuilder())->index('idx')->search('hello')->vsim('vec', '$q')->params(['q' => $q]);
 
 $builder->combineRrf(constant: 60.0, window: 20, yieldScoreAs: 'fused');
 
@@ -1556,8 +1541,9 @@ use ValkeyGlide\Search\{FtHybridBuilder};
     (new FtHybridBuilder())
         ->index('idx')
         ->search('hello', yieldScoreAs: 'ss')
-        ->vsim('vec', vector: $q, k: 5, yieldScoreAs: 'vs',
+        ->vsim('vec', '$q', k: 5, yieldScoreAs: 'vs',
             filter: FtHybridBuilder::vsimFilter('@title:hello', 'BATCHES'))
+        ->params(['q' => $q])
         ->combineRrf(constant: 60.0)
         ->filter('@ss > 0')
         ->withCursor(count: 10)
@@ -1568,13 +1554,12 @@ while ($cursorId !== 0) {
 }
 ```
 
-Other builder methods: `localOnly()`, `timeout()`, `params()`, `dialect()`, `load()` or `loadAll()`, and the pipeline methods `groupBy()`, `sortBy()`, `apply()`, and `limit()`. `params()` values are used by `$name` vector references and by `filter()` and `apply()` expressions. They are not substituted in the `search()` query text.
+Other builder methods: `timeout()`, `params()`, `load()` or `loadAll()`, and the pipeline methods `groupBy()`, `sortBy()`, `apply()`, and `limit()`. `params()` values are used by the `vsim()` vector reference and by `filter()` and `apply()` expressions. They are not substituted in the `search()` query text.
 
 :::note
 - `k` defaults to 10.
 - Results are limited to 10 rows unless you call `limit()`, for example `->limit(0, 20)`. This also applies when you page with a cursor.
 - The search arm cannot be a vector (KNN) query.
-- The server rejects any `dialect` other than 2.
 - `load()` must not include either arm's `yieldScoreAs` alias.
 :::
 
@@ -1605,7 +1590,7 @@ The builders throw `ValkeyGlideException` before the command is sent in these ca
 - `FtSearchBuilder` sets both `count()` and `limit()`.
 - `FtReducer::firstValue()` sets `$order` without `$by`.
 - `FtCreateBuilder::filter()` receives an empty string.
-- `FtHybridBuilder::vsim()` gets neither or both of `vector` and `paramRef`, or a `paramRef` that does not start with `$`.
+- An `FtHybridBuilder` is used without `index()`, `search()`, or `vsim()`.
 - `vsim()` sets `efRuntime` with a filter whose policy is `'ADHOC'`.
 - `combineRrf()` gets a negative `constant`.
 - `combineLinear()` sets only one of `alpha` or `beta`.
@@ -1641,9 +1626,17 @@ $client->ftCreate(
         ->filter('@age > 18')
         ->scoreField('boost')
         ->addField(FtVectorField::flat('vec', 2, 'L2', 'FLOAT16'))
-        ->addField((new FtTextField('title'))->sortable())
+        ->addField(new FtTextField('title'))
 );
 ```
+
+:::note
+These PHP builder methods are deprecated and emit `E_USER_DEPRECATED` on every call. They are planned for removal in the next major release.
+
+- `FtSearchBuilder::dialect()` and `FtAggregateBuilder::dialect()`. Only dialect 2 is supported.
+- `sortable()` on `FtTextField`, `FtTagField`, and `FtNumericField`. valkey-search ignores `SORTABLE`, and any field can be sorted.
+- `FtTextField::weight()`. valkey-search accepts only 1.0.
+:::
 
 ## Valkey Search 1.3 Features (C#)
 
