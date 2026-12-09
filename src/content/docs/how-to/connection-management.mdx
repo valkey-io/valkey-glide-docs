@@ -47,6 +47,22 @@ to use separate clients in these situations.
 
 Be aware that in cluster mode, GLIDE maintains a connection to each node in the cluster; it is not scalable to open a large number of clients.
 
+### Connection count in large clusters
+
+A cluster client opens two connections to every node of the cluster, primaries and replicas alike, whatever `ReadFrom` strategy it uses: one carries commands, the other carries only topology queries. With `lazyConnect`, the same connections are opened at the first command instead of at creation. Each client instance has its own connections, so the total grows with the number of clients:
+
+| Cluster | 1 client | 4 clients | Client pool, `MaxSize` 10 |
+| --- | --- | --- | --- |
+| 3 primaries + 3 replicas | 12 | 48 | up to 120 |
+| 30 primaries + 30 replicas | 120 | 480 | up to 1,200 |
+| 100 primaries + 100 replicas | 400 | 1,600 | up to 4,000 |
+
+The table gives totals across the whole cluster for one application process. Each node carries two connections per client instance in every process, so a node's load, the number its `maxclients` limit has to allow, is 2 x clients per process x processes: for example 2 x 4 x 50 = 400 connections on every node for 50 processes with 4 clients each. On large clusters:
+
+- Use one client per process, shared by all threads or goroutines, unless one of the cases above applies.
+- When a case above needs extra clients, create only those, for example one dedicated client for blocking commands.
+- Size a [client pool](/how-to/client-pool/) by the number of commands that must run at the same time, not by the number of callers: every pooled client is a full cluster client with its own connections to every node.
+
 ### Reading and Writing Large Values
 
 GLIDE's multiplex connection means that requests are processed sequentially.
