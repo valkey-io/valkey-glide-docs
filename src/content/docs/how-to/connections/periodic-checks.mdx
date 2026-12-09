@@ -112,16 +112,6 @@ The example below sets a custom interval of 30 seconds. Each snippet also shows,
         // To disable instead: periodic_checks: ValkeyGlideCluster::PERIODIC_CHECK_DISABLED
     );
     ```
-
-    :::note
-    `duration_in_sec` must be an integer from 1 to 4294967295 (uint32). Zero, negative, larger, or non-integer values, and an array with a missing or extra key, throw `ValkeyGlideException`.
-
-    Leaving `periodic_checks` unset uses the 60 second default, as does `ValkeyGlideCluster::PERIODIC_CHECK_ENABLED_DEFAULT_CONFIGS`.
-
-    **Breaking change:** any other plain integer (for example `periodic_checks: 300`) now throws `ValkeyGlideException`. It used to silently enable checks at the default interval. Use `['duration_in_sec' => 300]` instead.
-
-    Persistent clients are reused only when created with the same interval.
-    :::
   </ClientTab>
 
   <ClientTab slot="csharp">
