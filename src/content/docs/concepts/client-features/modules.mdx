@@ -1,35 +1,38 @@
 ---
 title: Modules API
-description: Learn how GLIDE support Valkey modules through dedicated interfaces.
+description: Learn how GLIDE exposes Valkey modules through typed APIs backed by its shared core.
 ---
 
-Valkey Modules extend Valkey's core commands and functionality. Starting in GLIDE 1.2, commonly used modules, like JSON and Vector Search, are supported through a dedicated wrapper interface.
+Valkey modules extend Valkey's core commands and functionality. GLIDE provides dedicated typed APIs for commonly used modules, including JSON and Search.
 
 :::note[Custom Modules]
 Unsupported or custom modules can still be accessed by directly making commands through the [Custom Commands API](/concepts/client-features/custom-commands/).
 :::
 
-## General Concept
+## Architecture
 
-The Modules API provides convenient wrapper methods for commonly used Valkey modules.
-These wrappers are built on top of the Custom Command API, automatically constructing and executing the appropriate module commands.
-This allows for type-safe methods, parameter validation, and IDE autocomplete support. Under the hood, each wrapper method translates your call into the
-corresponding module command and executes it via the [Custom Commands API](/concepts/client-features/custom-commands/).
+The Modules API adds language-specific types, builders, argument validation, and IDE support around module commands. Each wrapper constructs the corresponding module command and passes it to GLIDE's shared core, which handles connections, routing, and protocol communication with the Valkey server.
 
-Currently, GLIDE supports dedicated API for JSON and Search modules.
+```mermaid
+flowchart LR
+    A["Typed Modules API"] --> B["Validation and command construction"]
+    B --> C["GLIDE core"]
+    C --> D["Valkey server module"]
+```
+
+The module itself runs on the Valkey server. GLIDE does not reproduce the module's indexing, query, or data-processing behavior; it provides a consistent client interface for invoking that behavior.
 
 ## Requirements
 
-Before using a module, including the supported modules, it will need to be loaded into Valkey.
-See [Modules Introduction](https://valkey.io/topics/modules-intro/) on how to load modules into your Valkey service.
+Load the required module into Valkey before using its GLIDE API. See the [Valkey Modules introduction](https://valkey.io/topics/modules-intro/) for installation and loading instructions.
 
 :::tip
-Use `INFO MODULES` or `MODULE LIST` command to see the status of all loaded modules.
+Use `INFO MODULES` or `MODULE LIST` to inspect the modules loaded by a Valkey server.
 :::
 
-### GLIDE Version Requirements
+### GLIDE version requirements
 
-Below are the supported Valkey Modules and their minimum required GLIDE client versions:
+The following table lists the minimum GLIDE client version that provides a dedicated API for each module:
 
 | Module     | Python | Node | Java | Go   | C#   | PHP  | Ruby |
 | ---------- | ------ | ---- | ---- | ---- | ---- | ---- | ---- |
@@ -38,7 +41,7 @@ Below are the supported Valkey Modules and their minimum required GLIDE client v
 
 ## What's Next
 
-For examples on how to use the support modules, check out the following pages:
+Use the module-specific guides for examples:
 
-* [Working with JSON Data](/how-to/modules-api/json-module/)
-* [Working with Valkey Search](/how-to/modules-api/search-module/)
+- [Work with JSON data](/how-to/modules-api/json-module/)
+- [Use the Search module](/how-to/modules-api/search-module/)
