@@ -399,8 +399,8 @@ Choose the option that matches how the connection should be identified:
 ### Search coordinator routing (cluster only)
 
 Enable the search coordinator option on a cluster client to spread search queries across shards.
-When it is enabled, `FT.SEARCH`, `FT.AGGREGATE`, and `FT.PROFILE` are routed to a random slot instead of the index slot.
-Commands that use `LOCALONLY`, and `FT.SEARCH` or `FT.AGGREGATE` commands that use `WITHCURSOR`, keep index-slot routing.
+When it is enabled, `FT.SEARCH` and `FT.AGGREGATE` commands are routed to a random slot instead of the index slot.
+`FT.SEARCH` or `FT.AGGREGATE` commands that use `WITHCURSOR`, keep index-slot routing.
 Only the slot changes. The read strategy still picks the node within the shard.
 
 The option is off by default, which keeps index-slot routing.
