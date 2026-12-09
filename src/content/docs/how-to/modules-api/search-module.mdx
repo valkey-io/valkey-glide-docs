@@ -58,15 +58,190 @@ Create the shared `products` index:
     System.out.println(result); // OK
     ```
   </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { Field, GlideFt } from "@valkey/valkey-glide";
+
+    const schema: Field[] = [
+        { type: "TEXT", name: "name" },
+        { type: "TAG", name: "category" },
+        { type: "NUMERIC", name: "price", sortable: true },
+        {
+            type: "VECTOR",
+            name: "embedding",
+            attributes: {
+                algorithm: "HNSW",
+                distanceMetric: "COSINE",
+                dimensions: 2,
+            },
+        },
+    ];
+
+    const result = await GlideFt.create(client, "products", schema, {
+        dataType: "HASH",
+        prefixes: ["product:"],
+    });
+
+    console.log(result); // OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        DataType,
+        DistanceMetricType,
+        FtCreateOptions,
+        NumericField,
+        TagField,
+        TextField,
+        VectorAlgorithm,
+        VectorField,
+        VectorFieldAttributesHnsw,
+        VectorType,
+        ft,
+    )
+
+    schema = [
+        TextField("name"),
+        TagField("category"),
+        NumericField("price", sortable=True),
+        VectorField(
+            "embedding",
+            VectorAlgorithm.HNSW,
+            VectorFieldAttributesHnsw(
+                dimensions=2,
+                distance_metric=DistanceMetricType.COSINE,
+                type=VectorType.FLOAT32,
+            ),
+        ),
+    ]
+
+    result = await ft.create(
+        client,
+        "products",
+        schema,
+        FtCreateOptions(data_type=DataType.HASH, prefixes=["product:"]),
+    )
+
+    print(result)  # OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        "context"
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/constants"
+        "github.com/valkey-io/valkey-glide/go/v2/options"
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
+    ctx := context.Background()
+    schema := []options.Field{
+        options.NewTextField("name"),
+        options.NewTagField("category"),
+        options.NewNumericField("price").SetSortable(true),
+        options.NewVectorFieldHNSW("embedding", constants.DistanceMetricCosine, 2),
+    }
+
+    result, err := glideft.FtCreate(ctx, client, "products", schema, &options.FtCreateOptions{
+        DataType: constants.IndexDataTypeHash,
+        Prefixes: []string{"product:"},
+    })
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Println(result) // OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    use ValkeyGlide\Search\{
+        FtCreateBuilder,
+        FtNumericField,
+        FtTagField,
+        FtTextField,
+        FtVectorField
+    };
+
+    $result = $client->ftCreate(
+        (new FtCreateBuilder())
+            ->index('products')
+            ->on('HASH')
+            ->prefix(['product:'])
+            ->addField(new FtTextField('name'))
+            ->addField(new FtTagField('category'))
+            ->addField((new FtNumericField('price'))->sortable())
+            ->addField(FtVectorField::hnsw('embedding', 2, 'COSINE'))
+    );
+
+    echo $result; // OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide.ServerModules;
+
+    var schema = new Ft.CreateField[]
+    {
+        new Ft.CreateTextField("name"),
+        new Ft.CreateTagField("category"),
+        new Ft.CreateNumericField("price"),
+        new Ft.CreateVectorFieldHnsw
+        {
+            Identifier = "embedding",
+            Dimensions = 2,
+            DistanceMetric = Ft.DistanceMetric.Cosine,
+        },
+    };
+
+    await Ft.CreateAsync(client, "products", schema, new Ft.CreateOptions
+    {
+        DataType = Ft.DataType.Hash,
+        Prefixes = ["product:"],
+    });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    schema = [
+      Valkey::Search::TextField.new("name"),
+      Valkey::Search::TagField.new("category"),
+      Valkey::Search::NumericField.new("price", sortable: true),
+      Valkey::Search::VectorField.hnsw(
+        "embedding",
+        dim: 2,
+        metric: :cosine
+      )
+    ]
+
+    result = client.ft_create(
+      "products",
+      schema,
+      on: :hash,
+      prefixes: ["product:"]
+    )
+
+    puts result # OK
+    ```
+  </ClientTab>
 </ClientTabs>
 
 By default, the vector field uses two-dimensional `FLOAT32` values. The application must encode each vector as bytes before it stores the vector in an indexed hash.
 
 Behavior:
 
-- By default, index creation starts a backfill of existing keys. Set `skipInitialScan(true)` to skip this backfill.
-- The builder rejects conflicting options. Examples include `withOffsets` with `noOffsets`, `noStopWords` with `stopWords`, and an empty `filter`.
-- Define field aliases in `FieldInfo`. The schema field type controls the indexing behavior.
+* By default, index creation starts a backfill of existing keys. Use the skip-initial-scan option to skip this backfill.
+* The client rejects conflicting options, such as enabling and disabling offsets at the same time.
+* Field aliases change the names used in queries and results. The field type controls the indexing behavior.
 
 See the [Valkey `FT.CREATE` reference](https://valkey.io/commands/ft.create/).
 
@@ -95,7 +270,6 @@ This example assumes the `products` index contains hashes with `category`, `pric
             .addReturnField("price")
             .sortBy("price", SortOrder.ASC)
             .limit(0, 10)
-            .withScores()
             .build();
 
     Object[] result = FT.search(
@@ -113,15 +287,159 @@ This example assumes the `products` index contains hashes with `category`, `pric
     System.out.println(documents);
     ```
   </ClientTab>
-</ClientTabs>
 
-When you set `withScores()`, each value in `documents` is an `Object[]`. The array contains `[score, fieldMap]`. GLIDE returns the score as a `GlideString`.
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideFt } from "@valkey/valkey-glide";
+
+    const [totalMatches, documents] = await GlideFt.search(
+        client,
+        "products",
+        "@category:{books} @price:[$minimum $maximum]",
+        {
+            params: [
+                { key: "minimum", value: "10" },
+                { key: "maximum", value: "50" },
+            ],
+            returnFields: [
+                { fieldIdentifier: "name" },
+                { fieldIdentifier: "price" },
+            ],
+            sortby: "price",
+            sortbyOrder: "ASC",
+            limit: { offset: 0, count: 10 },
+        },
+    );
+
+    console.log(totalMatches);
+    console.log(documents);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import FtSearchLimit, FtSearchOptions, OrderBy, ReturnField, ft
+
+    result = await ft.search(
+        client,
+        "products",
+        "@category:{books} @price:[$minimum $maximum]",
+        FtSearchOptions(
+            params={"minimum": "10", "maximum": "50"},
+            return_fields=[ReturnField("name"), ReturnField("price")],
+            sortby="price",
+            sortby_order=OrderBy.ASC,
+            limit=FtSearchLimit(0, 10),
+        ),
+    )
+
+    total_matches, documents = result
+    print(total_matches)
+    print(documents)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    result, err := glideft.FtSearch(
+        ctx,
+        client,
+        "products",
+        "@category:{books} @price:[$minimum $maximum]",
+        &options.FtSearchOptions{
+            Params: []options.FtSearchParam{
+                {Key: "minimum", Value: "10"},
+                {Key: "maximum", Value: "50"},
+            },
+            ReturnFields: []options.FtSearchReturnField{
+                {FieldIdentifier: "name"},
+                {FieldIdentifier: "price"},
+            },
+            SortBy:      "price",
+            SortByOrder: constants.FtSearchSortOrderAsc,
+            Limit:       &options.FtSearchLimit{Offset: 0, Count: 10},
+        },
+    )
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Println(result.TotalResults)
+    fmt.Println(result.Documents)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    use ValkeyGlide\Search\FtSearchBuilder;
+
+    [$totalMatches, $documents] = $client->ftSearch(
+        (new FtSearchBuilder())
+            ->index('products')
+            ->query('@category:{books} @price:[$minimum $maximum]')
+            ->params(['minimum' => '10', 'maximum' => '50'])
+            ->returnFields(['name', 'price'])
+            ->sortBy('price', 'ASC')
+            ->limit(0, 10)
+    );
+
+    var_dump($totalMatches);
+    print_r($documents);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using Valkey.Glide.ServerModules;
+
+    var result = await Ft.SearchAsync(
+        client,
+        "products",
+        "@category:{books} @price:[$minimum $maximum]",
+        new Ft.SearchOptions
+        {
+            Params = new Dictionary<ValkeyValue, ValkeyValue>
+            {
+                ["minimum"] = "10",
+                ["maximum"] = "50",
+            },
+            Return = new Ft.SearchReturnField[] { "name", "price" },
+            SortBy = new Ft.SearchSortBy
+            {
+                Field = "price",
+                Order = SortOrder.Ascending,
+            },
+            Limit = new Ft.SearchLimit { Offset = 0, Count = 10 },
+        });
+
+    Console.WriteLine(result.TotalResults);
+    Console.WriteLine(string.Join(", ", result.Documents.Select(document => document.Key)));
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    result = client.ft_search(
+      "products",
+      "@category:{books} @price:[$minimum $maximum]",
+      params: { "minimum" => "10", "maximum" => "50" },
+      return_fields: ["name", "price"],
+      sort_by: "price",
+      sort_order: :asc,
+      limit: { offset: 0, count: 10 }
+    )
+
+    puts result.total_results
+    puts result.documents
+    ```
+  </ClientTab>
+</ClientTabs>
 
 Behavior:
 
-- `count()` returns only the number of matches. Do not use it with `limit(offset, count)`.
-- An empty `inKeys` array matches no documents. Leaving `inKeys` unset applies no key restriction.
-- `BM25STD` is currently the only supported value for `scorer`.
+* A count-only query returns the number of matches without document rows. Do not combine count-only mode with a result limit.
+* An empty key-restriction list matches no documents. Leaving the option unset applies no key restriction.
 
 See the [Valkey `FT.SEARCH` reference](https://valkey.io/commands/ft.search/).
 
@@ -156,13 +474,156 @@ Group all products by category and count the products in each group:
             FT.aggregate(client, "products", "*", options).get();
     ```
   </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideFt } from "@valkey/valkey-glide";
+
+    const rows = await GlideFt.aggregate(client, "products", "*", {
+        loadFields: ["category"],
+        clauses: [
+            {
+                type: "GROUPBY",
+                properties: ["@category"],
+                reducers: [
+                    {
+                        function: "COUNT",
+                        args: [],
+                        name: "product_count",
+                    },
+                ],
+            },
+        ],
+    });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        FtAggregateGroupBy,
+        FtAggregateOptions,
+        FtAggregateReducer,
+        ft,
+    )
+
+    rows = await ft.aggregate(
+        client,
+        "products",
+        "*",
+        FtAggregateOptions(
+            loadFields=["category"],
+            clauses=[
+                FtAggregateGroupBy(
+                    ["@category"],
+                    [FtAggregateReducer("COUNT", [], "product_count")],
+                )
+            ],
+        ),
+    )
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    rows, err := glideft.FtAggregate(
+        ctx,
+        client,
+        "products",
+        "*",
+        &options.FtAggregateOptions{
+            LoadFields: []string{"category"},
+            Clauses: []options.FtAggregateClause{
+                &options.FtAggregateGroupBy{
+                    Properties: []string{"@category"},
+                    Reducers: []options.FtAggregateReducer{
+                        {
+                            Function: "COUNT",
+                            Args:     []string{},
+                            Name:     "product_count",
+                        },
+                    },
+                },
+            },
+        },
+    )
+    if err != nil {
+        panic(err)
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    use ValkeyGlide\Search\{FtAggregateBuilder, FtReducer};
+
+    $rows = $client->ftAggregate(
+        (new FtAggregateBuilder())
+            ->index('products')
+            ->query('*')
+            ->load(['category'])
+            ->groupBy(
+                ['@category'],
+                [FtReducer::count()->as('product_count')]
+            )
+    );
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide.ServerModules;
+
+    var rows = await Ft.AggregateAsync(
+        client,
+        "products",
+        "*",
+        new Ft.AggregateOptions
+        {
+            LoadFields = ["category"],
+            Clauses =
+            [
+                new Ft.AggregateGroupBy
+                {
+                    Fields = ["@category"],
+                    Reducers =
+                    [
+                        new Ft.AggregateReducer
+                        {
+                            Function = Ft.ReducerFunction.Count,
+                            Name = "product_count",
+                        },
+                    ],
+                },
+            ],
+        });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    rows = client.ft_aggregate(
+      "products",
+      "*",
+      load: ["category"],
+      clauses: [
+        Valkey::Search::GroupBy.new(
+          ["@category"],
+          reducers: [
+            Valkey::Search::Reducer.count(as: "product_count")
+          ]
+        )
+      ]
+    )
+    ```
+  </ClientTab>
 </ClientTabs>
 
 Behavior:
 
-- GLIDE runs pipeline clauses in the order that you pass them to `addClause`.
-- To rename loaded fields, pass `FTAggregateOptions.LoadField` values to `loadFields`.
-- For paged results, set `withCursor` and call `FT.aggregateWithCursor`. Do not pass cursor options to `FT.aggregate`.
+* GLIDE runs pipeline clauses in the order that you provide them.
+* You can load a field under an alias when the client supports load-field aliases.
+* To page through large result sets, open a cursor with the aggregate operation and read the remaining pages with the cursor API.
 
 See the [Valkey `FT.AGGREGATE` reference](https://valkey.io/commands/ft.aggregate/).
 
@@ -206,15 +667,167 @@ This example searches for products whose name contains `book`. It combines these
                     .get();
     ```
   </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideFt } from "@valkey/valkey-glide";
+
+    const queryVector = Buffer.alloc(8);
+    queryVector.writeFloatLE(0.25, 0);
+    queryVector.writeFloatLE(0.75, 4);
+
+    const rows = await GlideFt.hybrid(
+        client,
+        "products",
+        { query: "@name:book" },
+        { field: "embedding", vector: queryVector, k: 5 },
+        {
+            combine: { method: "RRF", constant: 60 },
+            loadFields: ["name", "category", "price"],
+        },
+    );
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    import struct
+
+    from glide import (
+        FtHybridCombine,
+        FtHybridOptions,
+        FtHybridSearchArm,
+        FtHybridVsimArm,
+        ft,
+    )
+
+    query_vector = struct.pack("<2f", 0.25, 0.75)
+
+    rows = await ft.hybrid(
+        client,
+        "products",
+        FtHybridSearchArm("@name:book"),
+        FtHybridVsimArm("embedding", query_vector, k=5),
+        options=FtHybridOptions(
+            combine=FtHybridCombine.RRF(constant=60),
+            load_fields=["name", "category", "price"],
+        ),
+    )
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        "encoding/binary"
+        "fmt"
+        "math"
+
+        "github.com/valkey-io/valkey-glide/go/v2/options"
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
+    queryVector := make([]byte, 8)
+    binary.LittleEndian.PutUint32(queryVector[0:4], math.Float32bits(0.25))
+    binary.LittleEndian.PutUint32(queryVector[4:8], math.Float32bits(0.75))
+
+    k := 5
+    constant := 60.0
+    rows, err := glideft.FtHybrid(
+        ctx,
+        client,
+        "products",
+        options.FtHybridSearchArm{Query: "@name:book"},
+        options.FtHybridVsimArm{
+            Field:  "embedding",
+            Vector: queryVector,
+            K:      &k,
+        },
+        &options.FtHybridOptions{
+            Combine:    &options.FtHybridRrf{Constant: &constant},
+            LoadFields: []string{"name", "category", "price"},
+        },
+    )
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Println(rows)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    use ValkeyGlide\Search\FtHybridBuilder;
+
+    $queryVector = pack('g*', 0.25, 0.75);
+
+    $rows = $client->ftHybrid(
+        (new FtHybridBuilder())
+            ->index('products')
+            ->search('@name:book')
+            ->vsim('embedding', '$queryVector', k: 5)
+            ->params(['queryVector' => $queryVector])
+            ->combineRrf(constant: 60.0)
+            ->load(['name', 'category', 'price'])
+    );
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using Valkey.Glide.ServerModules;
+
+    byte[] queryVector =
+    [
+        .. BitConverter.GetBytes(0.25f),
+        .. BitConverter.GetBytes(0.75f),
+    ];
+
+    var rows = await Ft.HybridAsync(client, "products", new Ft.HybridOptions
+    {
+        Search = "@name:book",
+        Vsim = new Ft.HybridVsimOptions
+        {
+            Field = "@embedding",
+            Vector = "$queryVector",
+            K = 5,
+        },
+        Params = new Dictionary<ValkeyValue, ValkeyValue>
+        {
+            ["queryVector"] = queryVector,
+        },
+        Combine = new Ft.HybridRrf { Constant = 60 },
+        LoadFields = ["name", "category", "price"],
+    });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    query_vector = [0.25, 0.75].pack("e*")
+
+    rows = client.ft_hybrid(
+      "products",
+      Valkey::Search::HybridSearchArm.new("@name:book"),
+      Valkey::Search::HybridVsimArm.new(
+        "embedding",
+        query_vector,
+        k: 5
+      ),
+      combine: Valkey::Search::HybridCombine.rrf(constant: 60),
+      load: ["name", "category", "price"]
+    )
+    ```
+  </ClientTab>
 </ClientTabs>
 
 Behavior:
 
-- Pass the vector field name without a leading `@`.
-- When you pass a `byte[]`, GLIDE creates the required vector parameter. Use the string builder overload and `FTHybridOptions.params` to manage a `$name` parameter directly.
-- The default value of `k` is 10. Without an `FTAggregateOptions.Limit` clause, the final result is also limited to 10 rows.
-- For paged results, set `withCursor` and call `FT.hybridWithCursor`. Do not pass cursor options to `FT.hybrid`.
-- A client configured with `readOnly(true)` rejects `FT.hybrid` and `FT.hybridWithCursor` before it sends the command.
+* Encode the query vector as two little-endian `FLOAT32` values. Some clients accept the bytes directly. Other clients require a named query parameter.
+* The default value of `k` is 10. Without a limit clause, the final result is also limited to 10 rows.
+* To page through results, open a cursor with the hybrid operation and read the remaining pages with the cursor API.
 
 See the [Valkey `FT.HYBRID` reference](https://valkey.io/commands/ft.hybrid/).
 
@@ -222,7 +835,7 @@ See the [Valkey `FT.HYBRID` reference](https://valkey.io/commands/ft.hybrid/).
 
 Use `FT.CURSOR` to read another page from a cursor that `FT.AGGREGATE` or `FT.HYBRID` opened. You can also use it to delete a cursor before the cursor is exhausted.
 
-This example uses a `cursorId` from `FT.aggregateWithCursor` or `FT.hybridWithCursor`. It reads the next page from the `products` index. If more results remain, it deletes the cursor:
+This example uses cursor state from a paged aggregate or hybrid operation. It reads the next page from the `products` index. If more results remain, it deletes the cursor:
 
 <ClientTabs>
   <ClientTab slot="java">
@@ -241,15 +854,118 @@ This example uses a `cursorId` from `FT.aggregateWithCursor` or `FT.hybridWithCu
     }
     ```
   </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideFt } from "@valkey/valkey-glide";
+
+    const [rows, nextCursorId] = await GlideFt.cursorRead(
+        client,
+        "products",
+        cursorId,
+    );
+
+    if (nextCursorId !== 0) {
+        await GlideFt.cursorDel(client, "products", nextCursorId);
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import ft
+
+    rows, next_cursor_id = await ft.cursor_read(
+        client,
+        "products",
+        cursor_id,
+    )
+
+    if next_cursor_id != 0:
+        await ft.cursor_del(client, "products", next_cursor_id)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        "fmt"
+
+        "github.com/valkey-io/valkey-glide/go/v2/servermodules/glideft"
+    )
+
+    rows, nextCursorID, err := glideft.FtCursorRead(
+        ctx,
+        client,
+        "products",
+        cursorID,
+        nil,
+    )
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Println(rows)
+    if nextCursorID != 0 {
+        if _, err := glideft.FtCursorDel(
+            ctx,
+            client,
+            "products",
+            nextCursorID,
+        ); err != nil {
+            panic(err)
+        }
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    [$rows, $nextCursorId] = $client->ftCursorRead(
+        'products',
+        $cursorId
+    );
+
+    if ($nextCursorId !== 0) {
+        $client->ftCursorDel('products', $nextCursorId);
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide.ServerModules;
+
+    var nextPage = await Ft.CursorReadAsync(client, page.Cursor);
+
+    if (!nextPage.Cursor.IsFinished)
+    {
+        await Ft.CursorDeleteAsync(client, nextPage.Cursor);
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    rows, next_cursor_id = client.ft_cursor_read(
+      "products",
+      cursor_id
+    )
+
+    if next_cursor_id != 0
+      client.ft_cursor_del("products", next_cursor_id)
+    end
+    ```
+  </ClientTab>
 </ClientTabs>
 
 Behavior:
 
-- A cursor reply is a two-element array that contains `[rows, cursorId]`. A cursor ID of `0` means that the cursor is exhausted.
-- Use the four-argument `cursorRead` overload to override the page size for one read.
-- In cluster mode, GLIDE routes all cursor operations to the primary that owns the index slot. The client read strategy does not change this routing.
-- On a standalone client, use `ReadFrom.PRIMARY` when you open a cursor. You cannot read or delete a cursor from the primary if you opened it on a replica.
-- GLIDE returns an error when you read or delete an unknown, expired, or deleted cursor.
+* Cursor replies contain the result rows and the state needed to read the next page. A numeric cursor ID of `0`, or an equivalent finished state, means that the cursor is exhausted.
+* You can override the page size for an individual cursor read.
+* In cluster mode, GLIDE routes all cursor operations to the primary that owns the index slot. The client read strategy does not change this routing.
+* On a standalone client, use the primary read strategy when you open a cursor. You cannot read or delete a cursor from the primary if you opened it on a replica.
+* GLIDE returns an error when you read or delete an unknown, expired, or deleted cursor.
 
 See the [Valkey `FT.CURSOR` reference](https://valkey.io/commands/ft.cursor/).
 
@@ -270,19 +986,88 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
     System.out.println(info.get("fields"));
     ```
   </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideFt } from "@valkey/valkey-glide";
+
+    const info = await GlideFt.info(client, "products");
+
+    console.log(info.index_status);
+    console.log(info.num_docs);
+    console.log(info.fields);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import ft
+
+    info = await ft.info(client, "products")
+
+    print(info[b"index_status"])
+    print(info[b"num_docs"])
+    print(info[b"fields"])
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    info, err := glideft.FtInfo(ctx, client, "products")
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Println(info["index_status"])
+    fmt.Println(info["num_docs"])
+    fmt.Println(info["fields"])
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $info = $client->ftInfo('products');
+
+    var_dump($info['index_status']);
+    var_dump($info['num_docs']);
+    print_r($info['fields']);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide.ServerModules;
+
+    var info = await Ft.InfoLocalAsync(client, "products");
+
+    Console.WriteLine(info.State);
+    Console.WriteLine(info.NumDocs);
+    Console.WriteLine(string.Join(", ", info.Attributes.Select(field => field.Identifier)));
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    info = client.ft_info("products")
+
+    puts info["index_status"]
+    puts info["num_docs"]
+    puts info["fields"]
+    ```
+  </ClientTab>
 </ClientTabs>
 
-The top-level result uses `String` keys and `Object` values. The response can contain strings, numbers, arrays, and nested maps.
+The response contains the index definition, fields, state, document counts, and resource metrics. Each client maps these values to its native collection or result types.
 
 Behavior:
 
-- `FT.info(client, index)` requests information from the local node.
-- In cluster mode, use `FTInfoOptions` with `InfoScope.PRIMARY` or `InfoScope.CLUSTER` to aggregate information from multiple nodes.
-- Do not use `InfoScope.PRIMARY` or `InfoScope.CLUSTER` with a standalone client.
+* By default, the API requests information from the node that receives the command.
+* In cluster mode, clients that support an information scope can request data from primary nodes or the full cluster.
+* Cluster-wide scopes are not valid for a standalone client.
 
 See the [Valkey `FT.INFO` reference](https://valkey.io/commands/ft.info/).
 
-### FT._LIST
+### FT.\_LIST
 
 Use `FT._LIST` to list the available Valkey Search indexes.
 
@@ -303,9 +1088,80 @@ Check whether the `products` index is present:
     System.out.println(productsExists);
     ```
   </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideFt } from "@valkey/valkey-glide";
+
+    const indexes = await GlideFt.list(client);
+    const productsExists = indexes.some(
+        (index) => index.toString() === "products",
+    );
+
+    console.log(productsExists);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import ft
+
+    indexes = await ft.list(client)
+    products_exists = b"products" in indexes
+
+    print(products_exists)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    indexes, err := glideft.FtList(ctx, client)
+    if err != nil {
+        panic(err)
+    }
+
+    productsExists := false
+    for _, index := range indexes {
+        if index == "products" {
+            productsExists = true
+            break
+        }
+    }
+    fmt.Println(productsExists)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $indexes = $client->ftList();
+    $productsExists = in_array('products', $indexes, true);
+
+    var_dump($productsExists);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide.ServerModules;
+
+    var indexes = await Ft.ListAsync(client);
+    var productsExists = indexes.Contains("products");
+
+    Console.WriteLine(productsExists);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    indexes = client.ft_list
+    products_exists = indexes.include?("products")
+
+    puts products_exists
+    ```
+  </ClientTab>
 </ClientTabs>
 
-The GLIDE method is named `FT.list`. It sends the `FT._LIST` command to Valkey. GLIDE returns each index name as a `GlideString`.
+The GLIDE method name follows each language's naming conventions. It sends the `FT._LIST` command and returns the index names.
 
 See the [Valkey `FT._LIST` reference](https://valkey.io/commands/ft._list/).
 
@@ -325,9 +1181,64 @@ Delete the `products` index:
     System.out.println(result); // OK
     ```
   </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideFt } from "@valkey/valkey-glide";
+
+    const result = await GlideFt.dropindex(client, "products");
+
+    console.log(result); // OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import ft
+
+    result = await ft.dropindex(client, "products")
+
+    print(result)  # OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    result, err := glideft.FtDropIndex(ctx, client, "products")
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Println(result) // OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $result = $client->ftDropIndex('products');
+
+    echo $result; // OK
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide.ServerModules;
+
+    await Ft.DropIndexAsync(client, "products");
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    result = client.ft_drop_index("products")
+
+    puts result # OK
+    ```
+  </ClientTab>
 </ClientTabs>
 
-`FT.dropindex` deletes the index and its indexed content. It does not delete the underlying `product:` hashes.
+The API deletes the index and its indexed content. It does not delete the underlying `product:` hashes.
 
 See the [Valkey `FT.DROPINDEX` reference](https://valkey.io/commands/ft.dropindex/).
 
