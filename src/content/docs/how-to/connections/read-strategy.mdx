@@ -31,7 +31,7 @@ All AZ strategies require the application's AZ. The value must match the node AZ
 :::
 
 :::note[Search routing]
-The cluster-only `search_coordinator` option changes only the slot that `FT.SEARCH`, `FT.AGGREGATE`, and `FT.PROFILE` are sent to; the read strategy still selects the node within that shard. See [Search coordinator routing](/reference/connection-options/#search-coordinator-routing-cluster-only).
+The cluster-only `search_coordinator` option changes the slot that `FT.SEARCH` and `FT.AGGREGATE` commands are sent to. The read strategy still selects the node within that shard. See [Search coordinator routing](/reference/connection-options/#search-coordinator-routing-cluster-only).
 :::
 
 ### All Nodes
