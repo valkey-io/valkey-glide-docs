@@ -29,27 +29,44 @@ Inflight requests limit can be configured through the general client configurati
 
   <ClientTab slot="go">
     ```go
-    // Limit to 1000 inflight requests per connection
-    clusterConfig := config.NewClusterClientConfiguration().
-        WithInflightRequestsLimit(1000)
+    import (
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+    )
+
+    func connectCluster() (*glide.ClusterClient, error) {
+        clientConfig := config.NewClusterClientConfiguration().
+            WithAddress(&config.NodeAddress{Host: "localhost", Port: 7000}).
+            WithInflightRequestsLimit(1000)
+
+        return glide.NewClusterClient(clientConfig)
+    }
     ```
   </ClientTab>
 
   <ClientTab slot="java">
     ```java
-    // Limit to 1000 inflight requests per connection
-    GlideClusterClientConfiguration clusterConfig = GlideClusterClientConfiguration.builder()
+    import glide.api.GlideClusterClient;
+    import glide.api.models.configuration.GlideClusterClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+
+    GlideClusterClientConfiguration config = GlideClusterClientConfiguration.builder()
+        .address(NodeAddress.builder().host("localhost").port(7000).build())
         .inflightRequestsLimit(1000)
         .build();
+
+    GlideClusterClient client = GlideClusterClient.createClient(config).get();
     ```
   </ClientTab>
 
   <ClientTab slot="node">
     ```typescript
-    // Limit to 1000 inflight requests per connection
-    const clusterConfig: GlideClusterClientConfiguration = {
+    import { GlideClusterClient } from "@valkey/valkey-glide";
+
+    const client = await GlideClusterClient.createClient({
+        addresses: [{ host: "localhost", port: 7000 }],
         inflightRequestsLimit: 1000,
-    };
+    });
     ```
   </ClientTab>
 
@@ -61,16 +78,25 @@ Inflight requests limit can be configured through the general client configurati
 
   <ClientTab slot="python">
     ```python
-    # Limit to 1000 inflight requests per connection
-    cluster_config = GlideClusterClientConfiguration(
+    from glide import (
+        GlideClusterClient,
+        GlideClusterClientConfiguration,
+        NodeAddress,
+    )
+
+    client_config = GlideClusterClientConfiguration(
+        addresses=[NodeAddress(host="localhost", port=7000)],
         inflight_requests_limit=1000,
     )
+
+    client = await GlideClusterClient.create(client_config)
     ```
   </ClientTab>
 
   <ClientTab slot="ruby">
     ```ruby
-    # Limit to 1000 inflight requests per connection
+    require "valkey"
+
     client = Valkey.new(
       nodes: [{ host: "localhost", port: 7000 }],
       cluster_mode: true,
