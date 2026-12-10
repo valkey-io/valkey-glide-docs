@@ -112,6 +112,10 @@ The example below sets a custom interval of 30 seconds. Each snippet also shows,
         // To disable instead: periodic_checks: ValkeyGlideCluster::PERIODIC_CHECK_DISABLED
     );
     ```
+
+    :::note[PHP 2.7 validation fix]
+    Starting with GLIDE for PHP 2.7, passing a plain integer other than `ValkeyGlideCluster::PERIODIC_CHECK_ENABLED_DEFAULT_CONFIGS` or `ValkeyGlideCluster::PERIODIC_CHECK_DISABLED` to `periodic_checks` throws `ValkeyGlideException`. Earlier versions silently ignored unsupported integers and used the default 60 second interval; a plain integer was never a supported way to set a custom interval. Use `['duration_in_sec' => 300]` instead.
+    :::
   </ClientTab>
 
   <ClientTab slot="csharp">
