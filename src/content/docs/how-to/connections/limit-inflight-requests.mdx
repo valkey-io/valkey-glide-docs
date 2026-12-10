@@ -5,7 +5,7 @@ description: Control the maximum number of inflight requests per client to limit
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
-Valkey GLIDE limits each client to 1000 inflight requests by default. A cluster client shares this limit across its node connections. When the client reaches the limit, it returns an error for additional requests.
+Valkey GLIDE limits how many concurrent requests each client can have in flight. A cluster client shares this limit across its node connections.
 
 ## Configuration
 
@@ -107,4 +107,16 @@ Set the inflight requests limit when creating the client. See [Supported Feature
 
 ## Why Limit Inflight Requests
 
-The limit prevents queued requests from building up in memory. Little’s Law estimates the average number of inflight requests by multiplying the request rate by the average response time. For example, 50,000 requests per second at an average response time of 1 millisecond yields 50 inflight requests. The default of 1000 leaves room above this estimate for bursts.
+Excessive inflight requests can lead to queuing within the GLIDE infrastructure, increasing memory usage and potentially causing OOM issues. By capping inflight requests per client, this feature reduces the risk of excessive queuing and helps maintain reliable system performance. The default inflight request limit is 1000 per client. Where supported, you can configure this value to suit your application.
+
+The limit is designed based on Little’s Law, ensuring that the system can operate efficiently at peak throughput while allowing a buffer for bursts.
+
+* **Maximum request rate:** 50,000 requests/second.
+* **Average response time:** 1 millisecond.
+
+Using Little’s Law:
+
+* **Inflight requests** = (Request rate) × (Response time)
+* **Inflight requests** = 50,000 requests/second × (1 ms/1000 ms) = 50 requests
+
+A default value of 1000 allows for sufficient headroom above this calculated baseline, ensuring performance during short bursts of activity. When the inflight request limit is exceeded, excess requests are immediately rejected, and errors are returned to the client.
