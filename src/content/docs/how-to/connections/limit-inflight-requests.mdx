@@ -1,15 +1,15 @@
 ---
 title: Limit Inflight Requests
-description: Control the maximum number of inflight requests per client to limit memory usage
+description: Control the maximum number of concurrent requests per connection to prevent OOM errors
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
-Valkey GLIDE limits how many concurrent requests each client can have in flight. A cluster client shares this limit across its node connections.
+To ensure system stability and prevent out-of-memory (OOM) errors, Valkey GLIDE limits the maximum number of concurrent (inflight) requests sent through each connection of a GLIDE client.
 
 ## Configuration
 
-Set the inflight requests limit when creating the client. See [Supported Features](/reference/supported-features/) for client and version support.
+Inflight requests limit can be configured through the general client configurations.
 
 <ClientTabs>
   <ClientTab slot="csharp">
@@ -17,87 +17,62 @@ Set the inflight requests limit when creating the client. See [Supported Feature
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
 
-    var config = new ClusterClientConfigurationBuilder()
-        .WithAddress("address.example.com", 6379)
+    // Limit to 1000 inflight requests per client
+    var clusterConfig = new ClusterClientConfigurationBuilder()
+        .WithAddress("localhost", 7000)
         .WithInflightRequestsLimit(1000)
         .Build();
 
-    await using var client = await GlideClusterClient.CreateClient(config);
+    await using var client = await GlideClusterClient.CreateClient(clusterConfig);
     ```
   </ClientTab>
 
   <ClientTab slot="go">
     ```go
-    import (
-        glide "github.com/valkey-io/valkey-glide/go/v2"
-        "github.com/valkey-io/valkey-glide/go/v2/config"
-    )
-
-    func connectCluster() (*glide.ClusterClient, error) {
-        clientConfig := config.NewClusterClientConfiguration().
-            WithAddress(&config.NodeAddress{Host: "address.example.com", Port: 6379}).
-            WithInflightRequestsLimit(1000)
-
-        return glide.NewClusterClient(clientConfig)
-    }
+    // Limit to 1000 inflight requests per connection
+    clusterConfig := config.NewClusterClientConfiguration().
+        WithInflightRequestsLimit(1000)
     ```
   </ClientTab>
 
   <ClientTab slot="java">
     ```java
-    import glide.api.GlideClusterClient;
-    import glide.api.models.configuration.GlideClusterClientConfiguration;
-    import glide.api.models.configuration.NodeAddress;
-
-    GlideClusterClientConfiguration config = GlideClusterClientConfiguration.builder()
-        .address(NodeAddress.builder().host("address.example.com").port(6379).build())
+    // Limit to 1000 inflight requests per connection
+    GlideClusterClientConfiguration clusterConfig = GlideClusterClientConfiguration.builder()
         .inflightRequestsLimit(1000)
         .build();
-
-    GlideClusterClient client = GlideClusterClient.createClient(config).get();
     ```
   </ClientTab>
 
   <ClientTab slot="node">
     ```typescript
-    import { GlideClusterClient } from "@valkey/valkey-glide";
-
-    const client = await GlideClusterClient.createClient({
-        addresses: [{ host: "address.example.com", port: 6379 }],
+    // Limit to 1000 inflight requests per connection
+    const clusterConfig: GlideClusterClientConfiguration = {
         inflightRequestsLimit: 1000,
-    });
+    };
     ```
   </ClientTab>
 
   <ClientTab slot="php">
     :::note
-    PHP GLIDE uses a synchronous API and does not expose this setting.
+    PHP GLIDE uses a synchronous blocking API, which means only one request can be in-flight at a time. Therefore, the inflight request limit configuration is not applicable and is not exposed in the PHP API.
     :::
   </ClientTab>
 
   <ClientTab slot="python">
     ```python
-    from glide import (
-        GlideClusterClient,
-        GlideClusterClientConfiguration,
-        NodeAddress,
-    )
-
-    client_config = GlideClusterClientConfiguration(
-        addresses=[NodeAddress(host="address.example.com", port=6379)],
+    # Limit to 1000 inflight requests per connection
+    cluster_config = GlideClusterClientConfiguration(
         inflight_requests_limit=1000,
     )
-
-    client = await GlideClusterClient.create(client_config)
     ```
   </ClientTab>
 
   <ClientTab slot="ruby">
     ```ruby
-    require "valkey"
-
+    # Limit to 1000 inflight requests per connection
     client = Valkey.new(
-      nodes: [{ host: "address.example.com", port: 6379 }],
+      nodes: [{ host: "localhost", port: 7000 }],
       cluster_mode: true,
       inflight_requests_limit: 1000
     )
@@ -107,7 +82,9 @@ Set the inflight requests limit when creating the client. See [Supported Feature
 
 ## Why Limit Inflight Requests
 
-Excessive inflight requests can lead to queuing within the GLIDE infrastructure, increasing memory usage and potentially causing OOM issues. By capping inflight requests per client, this feature reduces the risk of excessive queuing and helps maintain reliable system performance. The default inflight request limit is 1000 per client. Where supported, you can configure this value to suit your application.
+Excessive inflight requests can lead to queuing within the GLIDE infrastructure, increasing memory usage and potentially causing OOM issues.
+By capping inflight requests per connection, this feature reduces the risk of excessive queuing and helps maintain reliable system performance.
+The default inflight request limit is 1000 per connection, though this value can be configured in all GLIDE wrappers to suit application needs.
 
 The limit is designed based on Little’s Law, ensuring that the system can operate efficiently at peak throughput while allowing a buffer for bursts.
 
@@ -119,4 +96,5 @@ Using Little’s Law:
 * **Inflight requests** = (Request rate) × (Response time)
 * **Inflight requests** = 50,000 requests/second × (1 ms/1000 ms) = 50 requests
 
-A default value of 1000 allows for sufficient headroom above this calculated baseline, ensuring performance during short bursts of activity. When the inflight request limit is exceeded, excess requests are immediately rejected, and errors are returned to the client.
+A default value of 1000 allows for sufficient headroom above this calculated baseline, ensuring performance during short bursts of activity.
+When the inflight request limit is exceeded, excess requests are immediately rejected, and errors are returned to the client.
