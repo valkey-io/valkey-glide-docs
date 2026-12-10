@@ -235,6 +235,7 @@ export default defineConfig({
                         "migration/java/jedis/jedis-compatibility-layer",
                         "migration/java/jedis/jedis-compatibility-layer/instructions",
                         "migration/java/jedis/jedis-compatibility-layer/supported-features",
+                        "migration/java/jedis/jedis-compatibility-layer/supported-commands",
                         "migration/java/jedis/jedis-compatibility-layer/configurations-mapping",
                       ],
                     },

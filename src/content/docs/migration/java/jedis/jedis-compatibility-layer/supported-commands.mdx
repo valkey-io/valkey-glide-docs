@@ -1,0 +1,473 @@
+---
+title: Supported Commands
+description: Commands available on each Jedis compatibility layer client type, with an example call for every method on the standalone Jedis client.
+sidebar:
+  order: 4
+---
+
+This page lists the Valkey commands that the Jedis compatibility layer exposes as Java methods. The tables apply to `valkey-glide-jedis-compatibility` 2.6.0, and every example compiles against that release.
+
+For features beyond commands, such as pooling, SSL/TLS, and pipelining, see [Supported Features](/migration/java/jedis/jedis-compatibility-layer/supported-features/).
+
+## Coverage by client type
+
+The compatibility layer does not give every Jedis client type the same methods. Only the standalone `Jedis` client covers every table on this page.
+
+| Client type    | Available commands                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Jedis`        | Every table on this page, plus [transactions](#transactions), [publishing](#publishing-and-pubsub-queries), and [`sendCommand`](#generic-command-execution).          |
+| `JedisPool`    | Same as `Jedis`. `getResource()` returns a standalone `Jedis`.                                                                                                       |
+| `UnifiedJedis` | [String](#string) commands except `LCS`, [bitmap](#bitmap) and [HyperLogLog](#hyperloglog) commands, [key](#key-management) commands except `KEYS`, `SCAN`, `WAIT`, `WAITAOF`, and `OBJECT`, and `PING`, `SELECT`, and `CLIENT INFO`. |
+| `JedisPooled`  | Same as `UnifiedJedis`.                                                                                                                                              |
+| `JedisCluster` | Same as `UnifiedJedis`, except `SELECT`.                                                                                                                             |
+
+`UnifiedJedis`, `JedisPooled`, and `JedisCluster` have no hash, list, set, sorted set, stream, geospatial, scripting, server, ACL, transaction, or Pub/Sub methods, and no `sendCommand`. For example, `jedis.hget("user:1", "name")` compiles, but `cluster.hget("user:1", "name")` does not.
+
+These three client types declare `keys` and `scan`, but in 2.6.0 both methods fail at runtime: `keys` throws `JedisException` and `scan` throws `ClassCastException`. On `JedisCluster`, `select` throws `JedisException` because Valkey Cluster has only database 0.
+
+`JedisCluster` routes each key-based command to the node that owns the key's slot. `MGET` and `DEL` accept keys from different slots. `RENAME`, `COPY`, `BITOP`, and `PFMERGE` fail with a `CROSSSLOT` error unless all keys hash to the same slot, for example `{user:1}:name` and `{user:1}:email`.
+
+## Server version requirements
+
+GLIDE supports Valkey 7.2 and later, so most commands work on any supported server. The following commands need a newer server:
+
+* Valkey 8.0 or later: `HSCAN` with `NOVALUES` and `SCRIPT SHOW`.
+* Valkey 9.0 or later: `HEXPIRE`, `HPEXPIRE`, `HEXPIREAT`, `HPEXPIREAT`, `HEXPIRETIME`, `HPEXPIRETIME`, `HTTL`, `HPTTL`, `HPERSIST`, `HGETEX`, and `HSETEX`.
+
+Valkey 9.0 does not implement `HGETDEL`. On a 9.0 server, `jedis.hgetdel` fails with an unknown-command error.
+
+## Jedis commands
+
+The tables in this section list the methods available on a standalone `Jedis` instance named `jedis`.
+
+### String
+
+| Command              | Example                                                          |
+| -------------------- | ---------------------------------------------------------------- |
+| `GET`                | `jedis.get("mykey")`                                             |
+| `SET`                | `jedis.set("mykey", "value")`                                    |
+| `SET` (with options) | `jedis.set("mykey", "value", SetParams.setParams().ex(10).nx())` |
+| `SET` (with `GET`)   | `jedis.setGet("mykey", "new-value")`                             |
+| `SETNX`              | `jedis.setnx("lock", "owner-1")`                                 |
+| `SETEX`              | `jedis.setex("session", 60, "token")`                            |
+| `PSETEX`             | `jedis.psetex("session", 60000, "token")`                        |
+| `MGET`               | `jedis.mget("key1", "key2", "key3")`                             |
+| `MSET`               | `jedis.mset("key1", "v1", "key2", "v2")`                         |
+| `MSETNX`             | `jedis.msetnx("key3", "v3", "key4", "v4")`                       |
+| `GETEX`              | `jedis.getEx("mykey", GetExParams.getExParams().ex(10))`         |
+| `GETDEL`             | `jedis.getDel("mykey")`                                          |
+| `SETRANGE`           | `jedis.setrange("greeting", 6, "Valkey")`                        |
+| `GETRANGE`           | `jedis.getrange("greeting", 0, 4)`                               |
+| `APPEND`             | `jedis.append("greeting", "!")`                                  |
+| `STRLEN`             | `jedis.strlen("greeting")`                                       |
+| `INCR`               | `jedis.incr("counter")`                                          |
+| `INCRBY`             | `jedis.incrBy("counter", 5)`                                     |
+| `INCRBYFLOAT`        | `jedis.incrByFloat("price", 2.5)`                                |
+| `DECR`               | `jedis.decr("counter")`                                          |
+| `DECRBY`             | `jedis.decrBy("counter", 3)`                                     |
+| `LCS`                | `jedis.lcs("key1", "key2", LCSParams.LCSParams())`               |
+| `LCS` (`LEN`)        | `jedis.lcs("key1", "key2", LCSParams.LCSParams().len())`         |
+| `LCS` (`IDX`)        | `jedis.lcs("key1", "key2", LCSParams.LCSParams().idx())`         |
+
+`lcs` has no two-argument overload. Pass `LCSParams.LCSParams()` to get the matched string.
+
+### Hash
+
+| Command                | Example                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `HSET`                 | `jedis.hset("user:1", "name", "Ana")`                                           |
+| `HSET` (multiple)      | `jedis.hset("user:1", Map.of("name", "Ana", "city", "Lisbon"))`                 |
+| `HGET`                 | `jedis.hget("user:1", "name")`                                                  |
+| `HMGET`                | `jedis.hmget("user:1", "name", "city")`                                         |
+| `HMSET`                | `jedis.hmset("user:1", Map.of("name", "Ana", "city", "Lisbon"))`                |
+| `HGETALL`              | `jedis.hgetAll("user:1")`                                                       |
+| `HDEL`                 | `jedis.hdel("user:1", "city")`                                                  |
+| `HEXISTS`              | `jedis.hexists("user:1", "name")`                                               |
+| `HKEYS`                | `jedis.hkeys("user:1")`                                                         |
+| `HVALS`                | `jedis.hvals("user:1")`                                                         |
+| `HLEN`                 | `jedis.hlen("user:1")`                                                          |
+| `HSTRLEN`              | `jedis.hstrlen("user:1", "name")`                                               |
+| `HINCRBY`              | `jedis.hincrBy("user:1", "visits", 1)`                                          |
+| `HINCRBYFLOAT`         | `jedis.hincrByFloat("user:1", "balance", 10.5)`                                 |
+| `HSETNX`               | `jedis.hsetnx("user:1", "email", "ana@example.com")`                            |
+| `HRANDFIELD`           | `jedis.hrandfield("user:1", 2)`                                                 |
+| `HRANDFIELD WITHVALUES` | `jedis.hrandfieldWithValues("user:1", 2)`                                     |
+| `HSCAN`                | `jedis.hscan("user:1", "0")`                                                    |
+| `HSCAN NOVALUES`       | `jedis.hscanNoValues("user:1", "0")`                                            |
+| `HEXPIRE`              | `jedis.hexpire("user:1", 3600, "session")`                                      |
+| `HPEXPIRE`             | `jedis.hpexpire("user:1", 3600000, "session")`                                  |
+| `HEXPIREAT`            | `jedis.hexpireAt("user:1", 1893456000, "session")`                              |
+| `HPEXPIREAT`           | `jedis.hpexpireAt("user:1", 1893456000000L, "session")`                         |
+| `HEXPIRETIME`          | `jedis.hexpireTime("user:1", "session")`                                        |
+| `HPEXPIRETIME`         | `jedis.hpexpireTime("user:1", "session")`                                       |
+| `HTTL`                 | `jedis.httl("user:1", "session")`                                               |
+| `HPTTL`                | `jedis.hpttl("user:1", "session")`                                              |
+| `HPERSIST`             | `jedis.hpersist("user:1", "session")`                                           |
+| `HSETEX`               | `jedis.hsetex("user:1", HSetExParams.hSetExParams().ex(60), "otp", "123456")` |
+| `HGETEX`               | `jedis.hgetex("user:1", HGetExParams.hGetExParams().persist(), "otp")`        |
+| `HGETDEL`              | `jedis.hgetdel("user:1", "otp")`                                                |
+
+### List
+
+| Command              | Example                                                                       |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `LPUSH`              | `jedis.lpush("mylist", "item1", "item2")`                                     |
+| `RPUSH`              | `jedis.rpush("mylist", "item3", "item4")`                                     |
+| `LPUSHX`             | `jedis.lpushx("mylist", "item0")`                                             |
+| `RPUSHX`             | `jedis.rpushx("mylist", "item5")`                                             |
+| `LPOP`               | `jedis.lpop("mylist")`                                                        |
+| `LPOP` (with count)  | `jedis.lpop("mylist", 2)`                                                     |
+| `RPOP`               | `jedis.rpop("mylist")`                                                        |
+| `RPOP` (with count)  | `jedis.rpop("mylist", 2)`                                                     |
+| `LLEN`               | `jedis.llen("mylist")`                                                        |
+| `LRANGE`             | `jedis.lrange("mylist", 0, -1)`                                               |
+| `LINDEX`             | `jedis.lindex("mylist", 0)`                                                   |
+| `LSET`               | `jedis.lset("mylist", 0, "new-value")`                                        |
+| `LREM`               | `jedis.lrem("mylist", 2, "value")`                                            |
+| `LTRIM`              | `jedis.ltrim("mylist", 0, 99)`                                                |
+| `LINSERT`            | `jedis.linsert("mylist", ListPosition.BEFORE, "pivot", "new")`                |
+| `LPOS`               | `jedis.lpos("mylist", "value")`                                               |
+| `LMOVE`              | `jedis.lmove("src", "dst", ListDirection.LEFT, ListDirection.RIGHT)`          |
+| `BLMOVE`             | `jedis.blmove("src", "dst", ListDirection.LEFT, ListDirection.RIGHT, 5.0)`    |
+| `LMPOP`              | `jedis.lmpop(ListDirection.LEFT, "list1", "list2")`                           |
+| `BLMPOP`             | `jedis.blmpop(5.0, ListDirection.LEFT, "list1", "list2")`                     |
+| `BLPOP`              | `jedis.blpop(5.0, "list1", "list2")`                                          |
+| `BRPOP`              | `jedis.brpop(5.0, "list1", "list2")`                                          |
+| `RPOPLPUSH`          | `jedis.rpoplpush("src", "dst")`                                               |
+| `BRPOPLPUSH`         | `jedis.brpoplpush("src", "dst", 5)`                                           |
+
+### Set
+
+| Command             | Example                                    |
+| ------------------- | ------------------------------------------ |
+| `SADD`              | `jedis.sadd("myset", "member1", "member2")` |
+| `SREM`              | `jedis.srem("myset", "member1")`           |
+| `SMEMBERS`          | `jedis.smembers("myset")`                  |
+| `SCARD`             | `jedis.scard("myset")`                     |
+| `SISMEMBER`         | `jedis.sismember("myset", "member1")`      |
+| `SMISMEMBER`        | `jedis.smismember("myset", "m1", "m2")`    |
+| `SPOP`              | `jedis.spop("myset")`                      |
+| `SPOP` (with count) | `jedis.spop("myset", 3)`                   |
+| `SRANDMEMBER`       | `jedis.srandmember("myset", 2)`            |
+| `SMOVE`             | `jedis.smove("src", "dst", "member")`      |
+| `SINTER`            | `jedis.sinter("set1", "set2")`             |
+| `SINTERCARD`        | `jedis.sintercard("set1", "set2")`         |
+| `SINTERSTORE`       | `jedis.sinterstore("dest", "set1", "set2")` |
+| `SUNION`            | `jedis.sunion("set1", "set2")`             |
+| `SUNIONSTORE`       | `jedis.sunionstore("dest", "set1", "set2")` |
+| `SDIFF`             | `jedis.sdiff("set1", "set2")`              |
+| `SDIFFSTORE`        | `jedis.sdiffstore("dest", "set1", "set2")` |
+| `SSCAN`             | `jedis.sscan("myset", "0")`                |
+
+### Sorted set
+
+| Command                       | Example                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| `ZADD`                        | `jedis.zadd("zset", 1.0, "member1")`                                               |
+| `ZADD` (with options)         | `jedis.zadd("zset", 2.0, "member1", ZAddParams.zAddParams().xx().ch())`            |
+| `ZADD` (multiple)             | `jedis.zadd("zset", Map.of("member2", 2.0, "member3", 3.0))`                       |
+| `ZADD INCR`                   | `jedis.zaddIncr("zset", 5.0, "member1")`                                           |
+| `ZREM`                        | `jedis.zrem("zset", "member1", "member2")`                                         |
+| `ZCARD`                       | `jedis.zcard("zset")`                                                              |
+| `ZSCORE`                      | `jedis.zscore("zset", "member1")`                                                  |
+| `ZMSCORE`                     | `jedis.zmscore("zset", "member1", "member2")`                                      |
+| `ZRANK`                       | `jedis.zrank("zset", "member1")`                                                   |
+| `ZRANK WITHSCORE`             | `jedis.zrankWithScore("zset", "member1")`                                          |
+| `ZREVRANK`                    | `jedis.zrevrank("zset", "member1")`                                                |
+| `ZREVRANK WITHSCORE`          | `jedis.zrevrankWithScore("zset", "member1")`                                       |
+| `ZRANGE`                      | `jedis.zrange("zset", 0, -1)`                                                      |
+| `ZRANGE WITHSCORES`           | `jedis.zrangeWithScores("zset", 0, -1)`                                            |
+| `ZRANGE BYSCORE`              | `jedis.zrange("zset", ZRangeParams.zrangeByScoreParams(0, 100))`                   |
+| `ZRANGE BYSCORE REV`          | `jedis.zrange("zset", ZRangeParams.zrangeByScoreParams(100, 0).rev())`             |
+| `ZRANGE BYLEX`                | `jedis.zrange("zset", ZRangeParams.zrangeByLexParams("[a", "[z"))`                 |
+| `ZRANGE` (with `LIMIT`)       | `jedis.zrange("zset", ZRangeParams.zrangeByScoreParams(0, 100).limit(0, 10))`      |
+| `ZREVRANGE`                   | `jedis.zrevrange("zset", 0, -1)`                                                   |
+| `ZRANGESTORE`                 | `jedis.zrangestore("dest", "zset", 0, -1)`                                         |
+| `ZCOUNT`                      | `jedis.zcount("zset", 0.0, 100.0)`                                                 |
+| `ZLEXCOUNT`                   | `jedis.zlexcount("zset", "[a", "[z")`                                              |
+| `ZINCRBY`                     | `jedis.zincrby("zset", 10.0, "member1")`                                           |
+| `ZPOPMIN`                     | `jedis.zpopmin("zset", 2)`                                                         |
+| `ZPOPMAX`                     | `jedis.zpopmax("zset", 2)`                                                         |
+| `BZPOPMIN`                    | `jedis.bzpopmin(5.0, "zset1", "zset2")`                                            |
+| `BZPOPMAX`                    | `jedis.bzpopmax(5.0, "zset1", "zset2")`                                            |
+| `ZREMRANGEBYRANK`             | `jedis.zremrangebyrank("zset", 0, 9)`                                              |
+| `ZREMRANGEBYSCORE`            | `jedis.zremrangebyscore("zset", 0.0, 50.0)`                                        |
+| `ZREMRANGEBYLEX`              | `jedis.zremrangebylex("zset", "[a", "[m")`                                         |
+| `ZDIFF`                       | `jedis.zdiff("zset1", "zset2")`                                                    |
+| `ZDIFF WITHSCORES`            | `jedis.zdiffWithScores("zset1", "zset2")`                                          |
+| `ZDIFFSTORE`                  | `jedis.zdiffstore("dest", "zset1", "zset2")`                                       |
+| `ZINTER`                      | `jedis.zinter("zset1", "zset2")`                                                   |
+| `ZINTER WITHSCORES`           | `jedis.zinterWithScores("zset1", "zset2")`                                         |
+| `ZINTERCARD`                  | `jedis.zintercard("zset1", "zset2")`                                               |
+| `ZINTERSTORE`                 | `jedis.zinterstore("dest", "zset1", "zset2")`                                      |
+| `ZINTERSTORE` (with weights)  | `jedis.zinterstore("dest", new ZParams().weights(1.0, 2.0), "zset1", "zset2")`     |
+| `ZUNION`                      | `jedis.zunion("zset1", "zset2")`                                                   |
+| `ZUNION WITHSCORES`           | `jedis.zunionWithScores("zset1", "zset2")`                                         |
+| `ZUNIONSTORE`                 | `jedis.zunionstore("dest", "zset1", "zset2")`                                      |
+| `ZUNIONSTORE` (with weights)  | `jedis.zunionstore("dest", new ZParams().weights(1.0, 2.0), "zset1", "zset2")`     |
+| `ZSCAN`                       | `jedis.zscan("zset", "0")`                                                         |
+| `ZMPOP`                       | `jedis.zmpop(SortedSetOption.MIN, "zset1", "zset2")`                               |
+| `BZMPOP`                      | `jedis.bzmpop(5.0, SortedSetOption.MIN, "zset1", "zset2")`                         |
+| `ZRANDMEMBER`                 | `jedis.zrandmember("zset", 3)`                                                     |
+| `ZRANDMEMBER WITHSCORES`      | `jedis.zrandmemberWithScores("zset", 3)`                                           |
+
+The Jedis methods `zrangeByScore`, `zrevrangeByScore`, `zrangeByLex`, and `zrevrangeByLex` are not available. Use `zrange` with `ZRangeParams`, as shown in the `ZRANGE BYSCORE` and `ZRANGE BYLEX` rows. `ZINTER` and `ZUNION` accept keys only. Use `zinterstore` or `zunionstore` with `ZParams` to apply weights or an aggregate function.
+
+### Stream
+
+| Command                 | Example                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `XADD` (with ID)        | `jedis.xadd("stream", new StreamEntryID("1700000000000-0"), Map.of("field", "value"))`     |
+| `XADD`                  | `jedis.xadd("stream", Map.of("field", "value"))`                                           |
+| `XADD` (with options)   | `jedis.xadd("stream", XAddParams.xAddParams().maxLen(1000), Map.of("field", "value"))`    |
+| `XLEN`                  | `jedis.xlen("stream")`                                                                     |
+| `XRANGE`                | `jedis.xrange("stream", "-", "+")`                                                         |
+| `XRANGE` (with count)   | `jedis.xrange("stream", "-", "+", 10)`                                                     |
+| `XREVRANGE`             | `jedis.xrevrange("stream", "+", "-")`                                                      |
+| `XREAD`                 | `jedis.xread(Map.of("stream", "0-0"))`                                                     |
+| `XREAD` (count, block)  | `jedis.xread(10L, 1000L, Map.of("stream", "0-0"))`                                         |
+| `XDEL`                  | `jedis.xdel("stream", "1700000000000-0")`                                                  |
+| `XTRIM`                 | `jedis.xtrim("stream", XTrimParams.xTrimParams().maxLen(1000))`                            |
+| `XGROUP CREATE`         | `jedis.xgroupCreate("stream", "group", "0", true)`                                         |
+| `XGROUP CREATECONSUMER` | `jedis.xgroupCreateConsumer("stream", "group", "consumer")`                                |
+| `XGROUP SETID`          | `jedis.xgroupSetId("stream", "group", "0")`                                                |
+| `XREADGROUP`            | `jedis.xreadgroup("group", "consumer", Map.of("stream", ">"))`                             |
+| `XACK`                  | `jedis.xack("stream", "group", "1700000000000-0")`                                         |
+| `XPENDING`              | `jedis.xpending("stream", "group")`                                                        |
+| `XPENDING` (extended)   | `jedis.xpending("stream", "group", "-", "+", 10)`                                          |
+| `XCLAIM`                | `jedis.xclaim("stream", "group", "consumer", 3600000, "1700000000000-0")`                  |
+| `XAUTOCLAIM`            | `jedis.xautoclaim("stream", "group", "consumer", 3600000, "0-0")`                          |
+| `XINFO STREAM`          | `jedis.xinfoStream("stream")`                                                              |
+| `XINFO GROUPS`          | `jedis.xinfoGroups("stream")`                                                              |
+| `XINFO CONSUMERS`       | `jedis.xinfoConsumers("stream", "group")`                                                  |
+| `XGROUP DELCONSUMER`    | `jedis.xgroupDelConsumer("stream", "group", "consumer")`                                   |
+| `XGROUP DESTROY`        | `jedis.xgroupDestroy("stream", "group")`                                                   |
+
+`XSETID` is not available, including through `sendCommand`.
+
+### Geospatial
+
+| Command                    | Example                                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GEOADD`                   | `jedis.geoadd("locations", 13.361389, 38.115556, "Palermo")`                                        |
+| `GEOPOS`                   | `jedis.geopos("locations", "Palermo", "Catania")`                                                   |
+| `GEODIST`                  | `jedis.geodist("locations", "Palermo", "Catania", GeoUnit.KM)`                                      |
+| `GEOHASH`                  | `jedis.geohash("locations", "Palermo")`                                                             |
+| `GEOSEARCH`                | `jedis.geosearch("locations", "Palermo", 200, GeoUnit.KM)`                                          |
+| `GEOSEARCH` (with options) | `jedis.geosearch("locations", GeoSearchParam.fromMember("Palermo").byRadius(200, GeoUnit.KM).asc())` |
+| `GEOSEARCHSTORE`           | `jedis.geosearchStore("nearby", "locations", GeoSearchParam.fromMember("Palermo").byRadius(200, GeoUnit.KM))` |
+| `GEOSEARCHSTORE STOREDIST` | `jedis.geosearchStoreStoreDist("nearby", "locations", GeoSearchParam.fromMember("Palermo").byRadius(200, GeoUnit.KM))` |
+
+### Bitmap
+
+| Command              | Example                                                            |
+| -------------------- | ------------------------------------------------------------------ |
+| `SETBIT`             | `jedis.setbit("bitmap", 7, true)`                                  |
+| `GETBIT`             | `jedis.getbit("bitmap", 7)`                                        |
+| `BITCOUNT`           | `jedis.bitcount("bitmap")`                                         |
+| `BITCOUNT` (range)   | `jedis.bitcount("bitmap", 0, 10)`                                  |
+| `BITCOUNT` (`BIT`)   | `jedis.bitcount("bitmap", 0, 63, BitCountOption.BIT)`              |
+| `BITPOS`             | `jedis.bitpos("bitmap", true)`                                     |
+| `BITOP`              | `jedis.bitop(BitOP.AND, "dest", "bitmap1", "bitmap2")`             |
+| `BITFIELD`           | `jedis.bitfield("bitmap", "GET", "u4", "0", "SET", "u4", "4", "15")` |
+| `BITFIELD_RO`        | `jedis.bitfieldReadonly("bitmap", "GET", "u4", "0")`               |
+
+`BITOP` supports `AND`, `OR`, `XOR`, and `NOT`. The `BitOP` values `DIFF`, `DIFF1`, `ANDOR`, and `ONE` throw `UnsupportedOperationException`.
+
+### HyperLogLog
+
+| Command              | Example                                    |
+| -------------------- | ------------------------------------------ |
+| `PFADD`              | `jedis.pfadd("hll", "a", "b", "c")`        |
+| `PFCOUNT`            | `jedis.pfcount("hll")`                     |
+| `PFCOUNT` (multiple) | `jedis.pfcount("hll1", "hll2")`            |
+| `PFMERGE`            | `jedis.pfmerge("dest", "hll1", "hll2")`    |
+
+### Key management
+
+| Command                | Example                                                                     |
+| ---------------------- | --------------------------------------------------------------------------- |
+| `DEL`                  | `jedis.del("key1", "key2")`                                                 |
+| `UNLINK`               | `jedis.unlink("key1", "key2")`                                              |
+| `EXISTS`               | `jedis.exists("key1", "key2")`                                              |
+| `EXPIRE`               | `jedis.expire("key", 3600)`                                                 |
+| `EXPIRE` (with option) | `jedis.expire("key", 3600, ExpiryOption.NX)`                                |
+| `EXPIREAT`             | `jedis.expireAt("key", 1893456000)`                                         |
+| `PEXPIRE`              | `jedis.pexpire("key", 3600000)`                                             |
+| `PEXPIREAT`            | `jedis.pexpireAt("key", 1893456000000L)`                                    |
+| `EXPIRETIME`           | `jedis.expireTime("key")`                                                   |
+| `PEXPIRETIME`          | `jedis.pexpireTime("key")`                                                  |
+| `TTL`                  | `jedis.ttl("key")`                                                          |
+| `PTTL`                 | `jedis.pttl("key")`                                                         |
+| `PERSIST`              | `jedis.persist("key")`                                                      |
+| `TYPE`                 | `jedis.type("key")`                                                         |
+| `KEYS`                 | `jedis.keys("user:*")`                                                      |
+| `RENAME`               | `jedis.rename("old-key", "new-key")`                                        |
+| `RENAMENX`             | `jedis.renamenx("old-key", "new-key")`                                      |
+| `RANDOMKEY`            | `jedis.randomKey()`                                                         |
+| `TOUCH`                | `jedis.touch("key1", "key2")`                                               |
+| `COPY`                 | `jedis.copy("src", "dst", true)`                                            |
+| `DUMP`                 | `jedis.dump("key")`                                                         |
+| `RESTORE`              | `jedis.restore("key-copy", 0, jedis.dump("key"))`                           |
+| `MOVE`                 | `jedis.move("key", 1)`                                                      |
+| `MIGRATE`              | `jedis.migrate("10.0.0.2", 6379, "key", 0, 5000)`                           |
+| `SCAN`                 | `jedis.scan("0")`                                                           |
+| `SCAN` (with options)  | `jedis.scan("0", new ScanParams().match("user:*").count(100))`              |
+| `SORT`                 | `jedis.sort("numbers")`                                                     |
+| `SORT` (with `STORE`)  | `jedis.sort("numbers", new SortingParams().desc().limit(0, 10), "sorted")`   |
+| `SORT_RO`              | `jedis.sortReadonly("mylist", new SortingParams().alpha())`                 |
+| `WAIT`                 | `jedis.waitReplicas(1, 1000)`                                               |
+| `WAITAOF`              | `jedis.waitAOF(1, 0, 1000)`                                                 |
+| `OBJECT ENCODING`      | `jedis.objectEncoding("key")`                                               |
+| `OBJECT FREQ`          | `jedis.objectFreq("key")`                                                   |
+| `OBJECT IDLETIME`      | `jedis.objectIdletime("key")`                                               |
+| `OBJECT REFCOUNT`      | `jedis.objectRefcount("key")`                                               |
+
+Prefer `waitReplicas` for `WAIT`. `jedis.wait(1, 1000)` with `int` arguments calls `Object.wait(long, int)` instead of sending `WAIT`. To use `wait`, pass `long` arguments, as in `jedis.wait(1L, 1000L)`.
+
+On `Jedis`, `SORT` with `SortingParams` is available only with a destination key. `OBJECT FREQ` needs an LFU `maxmemory-policy`, and `WAITAOF` with a local count of 1 needs `appendonly yes`.
+
+### Scripting and functions
+
+| Command                | Example                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `EVAL`                 | `jedis.eval("return ARGV[1]", 0, "hello")`                                                    |
+| `EVAL` (with keys)     | `jedis.eval("return redis.call('GET', KEYS[1])", 1, "mykey")`                                 |
+| `EVAL` (with lists)    | `jedis.eval("return redis.call('GET', KEYS[1])", List.of("mykey"), List.of())`                |
+| `EVALSHA`              | `jedis.evalsha(jedis.scriptLoad("return ARGV[1]"), 0, "hello")`                               |
+| `EVAL_RO`              | `jedis.evalReadonly("return redis.call('GET', KEYS[1])", List.of("mykey"), List.of())`        |
+| `EVALSHA_RO`           | `jedis.evalshaReadonly(jedis.scriptLoad("return redis.call('GET', KEYS[1])"), List.of("mykey"), List.of())` |
+| `SCRIPT LOAD`          | `jedis.scriptLoad("return ARGV[1]")`                                                          |
+| `SCRIPT EXISTS`        | `jedis.scriptExists(jedis.scriptLoad("return ARGV[1]"))`                                      |
+| `SCRIPT SHOW`          | `jedis.scriptShow(jedis.scriptLoad("return ARGV[1]"))`                                        |
+| `SCRIPT FLUSH`         | `jedis.scriptFlush()`                                                                         |
+| `SCRIPT KILL`          | `jedis.scriptKill()`                                                                          |
+| `FUNCTION LOAD`        | `jedis.functionLoad("#!lua name=mylib\nredis.register_function{function_name='myfunc', callback=function(keys, args) return args[1] end, flags={'no-writes'}}")` |
+| `FUNCTION LOAD REPLACE` | `jedis.functionLoadReplace("#!lua name=mylib\nredis.register_function{function_name='myfunc', callback=function(keys, args) return args[1] end, flags={'no-writes'}}")` |
+| `FCALL`                | `jedis.fcall("myfunc", List.of("key1"), List.of("arg1"))`                                     |
+| `FCALL_RO`             | `jedis.fcallReadonly("myfunc", List.of("key1"), List.of("arg1"))`                             |
+| `FUNCTION LIST`        | `jedis.functionList()`                                                                        |
+| `FUNCTION LIST WITHCODE` | `jedis.functionListWithCode()`                                                              |
+| `FUNCTION STATS`       | `jedis.functionStats()`                                                                       |
+| `FUNCTION DUMP`        | `jedis.functionDump()`                                                                        |
+| `FUNCTION RESTORE`     | `jedis.functionRestore(jedis.functionDump(), FunctionRestorePolicy.REPLACE)`                  |
+| `FUNCTION KILL`        | `jedis.functionKill()`                                                                        |
+| `FUNCTION DELETE`      | `jedis.functionDelete("mylib")`                                                               |
+| `FUNCTION FLUSH`       | `jedis.functionFlush()`                                                                       |
+
+`evalReadonly` and `evalshaReadonly` take key and argument lists. They have no `int` key-count overload. `FCALL_RO` needs a function registered with the `no-writes` flag, as in the `FUNCTION LOAD` example.
+
+### Server management
+
+| Command              | Example                                  |
+| -------------------- | ---------------------------------------- |
+| `INFO`               | `jedis.info()`                           |
+| `INFO` (section)     | `jedis.info("server")`                   |
+| `CONFIG GET`         | `jedis.configGet("maxmemory")`           |
+| `CONFIG SET`         | `jedis.configSet("maxmemory", "2gb")`    |
+| `CONFIG REWRITE`     | `jedis.configRewrite()`                  |
+| `CONFIG RESETSTAT`   | `jedis.configResetStat()`                |
+| `DBSIZE`             | `jedis.dbsize()`                         |
+| `FLUSHDB`            | `jedis.flushDB()`                        |
+| `FLUSHDB ASYNC`      | `jedis.flushDB(FlushMode.ASYNC)`         |
+| `FLUSHALL`           | `jedis.flushAll()`                       |
+| `FLUSHALL ASYNC`     | `jedis.flushAll(FlushMode.ASYNC)`        |
+| `TIME`               | `jedis.time()`                           |
+| `LASTSAVE`           | `jedis.lastsave()`                       |
+| `LOLWUT`             | `jedis.lolwut()`                         |
+
+### ACL
+
+| Command            | Example                                              |
+| ------------------ | ---------------------------------------------------- |
+| `ACL LIST`         | `jedis.aclList()`                                    |
+| `ACL USERS`        | `jedis.aclUsers()`                                   |
+| `ACL WHOAMI`       | `jedis.aclWhoAmI()`                                  |
+| `ACL SETUSER`      | `jedis.aclSetUser("app-user", "on", ">s3cret", "~app:*", "+@read")` |
+| `ACL GETUSER`      | `jedis.aclGetUser("app-user")`                       |
+| `ACL DRYRUN`       | `jedis.aclDryRun("app-user", "GET", "app:1")`        |
+| `ACL DELUSER`      | `jedis.aclDelUser("app-user")`                       |
+| `ACL CAT`          | `jedis.aclCat()`                                     |
+| `ACL GENPASS`      | `jedis.aclGenPass()`                                 |
+| `ACL GENPASS` (bits) | `jedis.aclGenPass(256)`                            |
+| `ACL LOG`          | `jedis.aclLog()`                                     |
+| `ACL LOG` (count)  | `jedis.aclLog(10)`                                   |
+| `ACL LOG RESET`    | `jedis.aclLogReset()`                                |
+| `ACL SAVE`         | `jedis.aclSave()`                                    |
+| `ACL LOAD`         | `jedis.aclLoad()`                                    |
+
+`ACL SAVE` and `ACL LOAD` need a server started with an `aclfile`.
+
+### Connection
+
+| Command              | Example                                |
+| -------------------- | -------------------------------------- |
+| `PING`               | `jedis.ping()`                         |
+| `PING` (message)     | `jedis.ping("hello")`                  |
+| `ECHO`               | `jedis.echo("hello")`                  |
+| `SELECT`             | `jedis.select(1)`                      |
+| `AUTH`               | `jedis.auth("password")`               |
+| `AUTH` (username)    | `jedis.auth("username", "password")`   |
+| `CLIENT GETNAME`     | `jedis.clientGetname()`                |
+| `CLIENT ID`          | `jedis.clientId()`                     |
+
+To set the client name, pass `clientName` in `DefaultJedisClientConfig`. The `clientSetname` method is not available.
+
+## Transactions
+
+`Jedis.multi()` returns a `Transaction`. Queue commands on it, then call `exec()` to run them and get their results in order, or `discard()` to drop them. `watch` and `unwatch` are available on `Jedis`. When a watched key changes before `exec()`, `exec()` returns `null`.
+
+```java
+jedis.watch("balance");
+Transaction transaction = jedis.multi();
+transaction.decrBy("balance", 10);
+transaction.incrBy("spent", 10);
+List<Object> results = transaction.exec();
+```
+
+`Transaction` exposes a smaller set of commands than `Jedis`:
+
+* String: `get`, `set`, `mget`, `mset`, `getdel`, `getset`, `append`, `strlen`, `incr`, `incrBy`, `incrByFloat`, `decr`, `decrBy`
+* Key: `del`, `unlink`, `exists`, `expire`, `expireAt`, `pexpire`, `pexpireAt`, `ttl`, `pttl`, `persist`, `rename`
+* Hash: `hset`, `hget`, `hmget`, `hgetAll`, `hdel`, `hexists`, `hkeys`, `hvals`, `hlen`, `hincrBy`, `hincrByFloat`
+* List: `lpush`, `rpush`, `lpop`, `rpop`, `llen`, `lrange`, `lindex`
+* Set: `sadd`, `srem`, `smembers`, `scard`, `sismember`
+* Sorted set: `zadd`, `zrem`, `zscore`, `zcard`, `zincrby`, `zrange`
+
+`Transaction` has no `sendCommand`. Commands outside this list must run outside the transaction.
+
+## Publishing and PUBSUB queries
+
+`Jedis` can publish messages and query Pub/Sub state:
+
+| Command           | Example                                   |
+| ----------------- | ----------------------------------------- |
+| `PUBLISH`         | `jedis.publish("news", "hello")`          |
+| `PUBSUB CHANNELS` | `jedis.pubsubChannels()`                  |
+| `PUBSUB NUMPAT`   | `jedis.pubsubNumPat()`                    |
+| `PUBSUB NUMSUB`   | `jedis.pubsubNumSub("news")`              |
+
+Subscribers receive published messages, but in 2.6.0 `publish` always returns `0` rather than the number of receiving clients. [valkey-glide#5354](https://github.com/valkey-io/valkey-glide/issues/5354) tracks the fix.
+
+`SUBSCRIBE`, `PSUBSCRIBE`, `SSUBSCRIBE`, and the matching unsubscribe commands are not available, and the layer has no `JedisPubSub` class. To receive messages, use a native GLIDE client. See [Pub/Sub model](/concepts/client-features/pubsub-model/).
+
+## Generic command execution
+
+`sendCommand` on `Jedis` accepts commands from the `Protocol.Command` enum. Other `ProtocolCommand` implementations throw `UnsupportedOperationException`.
+
+| Command                 | Example                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `sendCommand`           | `jedis.sendCommand(Protocol.Command.GET, "mykey")`                               |
+| `sendCommand` (binary)  | `jedis.sendCommand(Protocol.Command.SET, "mykey".getBytes(), "value".getBytes())` |
+| `sendCommand` (subcommand) | `jedis.sendCommand(Protocol.Command.CLIENT, "SETNAME", "my-app")`             |
+
+## Client construction
+
+| Client         | Example                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `Jedis`        | `new Jedis("localhost", 6379)`                                                                |
+| `Jedis` (config) | `new Jedis("localhost", 6379, DefaultJedisClientConfig.builder().clientName("my-app").build())` |
+| `JedisPool`    | `new JedisPool("localhost", 6379)`                                                            |
+| `UnifiedJedis` | `new UnifiedJedis(new HostAndPort("localhost", 6379))`                                        |
+| `JedisPooled`  | `new JedisPooled("localhost", 6379)`                                                          |
+| `JedisCluster` | `new JedisCluster(Set.of(new HostAndPort("localhost", 7000)))`                                |
