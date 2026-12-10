@@ -93,16 +93,26 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
     ```php
     $cursor = new ClusterScanCursor();
     $allKeys = [];
+    $failures = 0;
+    $maxFailures = 3;
 
     while (true) {
         $keys = $client->scan($cursor);
-        if ($keys) {
+        if ($keys === false) {
+            // The page failed. getNextCursor() returns the failed page's cursor.
+            $error = $client->getLastError();
+            if (++$failures >= $maxFailures) {
+                throw new RuntimeException("Cluster scan failed after $failures attempts: $error");
+            }
+            sleep(1); // Wait before retrying.
+        } else {
+            $failures = 0;
             $allKeys = array_merge($allKeys, $keys);
         }
-        
-        // Create new cursor with updated cursor ID
+
+        // Create new cursor with updated cursor ID (on failure, this retries the failed page)
         $cursor = new ClusterScanCursor($cursor->getNextCursor());
-        
+
         if ($cursor->isFinished()) {
             break;
         }
@@ -113,6 +123,12 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
 
 :::note
 Starting with GLIDE 2.7, each scan call in Python, Java, Node.js, and Go is bounded by the client's [request timeout](/how-to/connections/timeouts-and-reconnect-strategy). After a timeout, call scan again with the same cursor to resume. In Go, restart from `models.NewClusterScanCursor()` instead. If scans keep timing out, use a smaller `COUNT` or a longer request timeout.
+:::
+
+:::note[PHP: Handle Scan Errors]
+In PHP, `scan()` returns `false` when a page fails, for example on a request timeout. `getLastError()` returns the error message. `getNextCursor()` returns the cursor of the failed page, which is not finished, so you can retry with `new ClusterScanCursor($cursor->getNextCursor())`. If the first page fails, `getNextCursor()` returns an empty string; passing that value to the constructor retries the first page.
+
+The single-page PHP examples on this page omit the `false` check for brevity. Use the same pattern in production code.
 :::
 
 ## Scan Using Patterns
@@ -230,12 +246,14 @@ Starting with GLIDE 2.7, each scan call in Python, Java, Node.js, and Go is boun
 
     while (true) {
         $keys = $client->scan($cursor, '*key*');
-        if ($keys) {
-            $matchingKeys = array_merge($matchingKeys, $keys);
+        if ($keys === false) {
+            throw new RuntimeException('Cluster scan failed: ' . $client->getLastError());
         }
-        
+
+        $matchingKeys = array_merge($matchingKeys, $keys);
+
         $cursor = new ClusterScanCursor($cursor->getNextCursor());
-        
+
         if ($cursor->isFinished()) {
             break;
         }
@@ -473,12 +491,14 @@ Starting with GLIDE 2.7, each scan call in Python, Java, Node.js, and Go is boun
 
     while (true) {
         $keys = $client->scan($cursor, null, 0, 'string');
-        if ($keys) {
-            $allKeys = array_merge($allKeys, $keys);
+        if ($keys === false) {
+            throw new RuntimeException('Cluster scan failed: ' . $client->getLastError());
         }
-        
+
+        $allKeys = array_merge($allKeys, $keys);
+
         $cursor = new ClusterScanCursor($cursor->getNextCursor());
-        
+
         if ($cursor->isFinished()) {
             break;
         }
