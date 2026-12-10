@@ -15,8 +15,8 @@ Valkey GLIDE allows you to configure timeout settings and reconnect strategies. 
 | Connection Timeout    | The duration in milliseconds to wait for a TCP/TLS connection to complete. This applies both during initial client creation and any reconnection that may occur during request processing. A high connection timeout may lead to prolonged blocking of the entire command pipeline. This is configured via the advanced client configuration. | 2000 milliseconds   |
 | Reconnect Strategy    | The reconnection strategy defines how and when reconnection attempts are made in the event of connection failures.                                                                                                                                                                                                                                                                                                                                                  | Exponential backoff |
 
-:::note[PHP defaults]
-The PHP client uses a 5 second request timeout and a 2 second connection timeout when you don't set them.
+:::note[PHP]
+The PHP client's default request timeout is 5 seconds.
 :::
 
 ## Setting Request Timeout for Long-Running Commands
