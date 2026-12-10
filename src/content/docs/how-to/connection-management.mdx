@@ -40,6 +40,43 @@ A client is reused only when its configuration matches and no other object is us
 
 `valkey_glide.max_persistent_clients` limits retained clients per process or per thread in a ZTS build. The default is 32; setting it to 0 disables persistent clients.
 
+#### Persistent client statistics
+
+`ValkeyGlide::getStatistics()` and `ValkeyGlideCluster::getStatistics()` also return per-process (per-thread under ZTS) persistent-client counters. They are appended after the existing keys, which are unchanged. For the existing keys, see [Tracking resources](/how-to/monitoring/tracking-resources/).
+
+```php
+$stats = $client->getStatistics();
+
+echo "Kept: {$stats['persistent_clients_kept']}\n";
+echo "Reused: {$stats['persistent_clients_reused']}\n";
+echo "Busy: {$stats['persistent_clients_busy']}\n";
+echo "Evicted: {$stats['persistent_clients_evicted']}\n";
+```
+
+| Key                                   | Meaning                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `persistent_clients_kept`             | Clients kept now. A gauge, and the only key that can decrease.                           |
+| `persistent_clients_created`          | New clients kept.                                                                        |
+| `persistent_clients_reused`           | Kept clients reused by a later request.                                                  |
+| `persistent_clients_busy`             | A kept client was busy, so a non-kept client was used instead.                           |
+| `persistent_clients_not_kept`         | The limit was reached and every kept client was in use.                                  |
+| `persistent_clients_evicted`          | An idle client was closed to make room at `valkey_glide.max_persistent_clients`.         |
+| `persistent_clients_closed`           | A kept client was closed by `close()`.                                                   |
+| `persistent_clients_discarded_state`  | Closed after a connection-state change (`reset()`, subscribe, raw `SELECT`/`AUTH`, ...). |
+| `persistent_clients_discarded_restore`| Closed after a failed `UNWATCH` or database restore.                                     |
+| `persistent_clients_discarded_fork`   | Inherited through `fork()`, then replaced or removed at the limit.                       |
+
+Notes:
+
+- With `valkey_glide.max_persistent_clients = 0`, all `persistent_clients_*` keys stay 0.
+- Each discard reason has its own counter because each points to a different cause: a code path that dirties the connection, a failing restore, explicit `close()` calls, a limit that is too low, or forking.
+
+Limitations:
+
+- In a forked child, the counters start from the parent's values, and `persistent_clients_kept` includes inherited clients that the child cannot use.
+- The `persistent_clients_*` keys are per process (per thread under ZTS). The existing `total_*` keys are process-wide.
+- Clients that are never kept because an `address_resolver` is configured are not counted.
+
 ## When to Use Multiple Clients
 
 Due to the multiplex design, a single connection becomes a bottleneck when executing commands that can block the connection. Currently, it is recommended
