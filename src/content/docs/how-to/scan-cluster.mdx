@@ -127,8 +127,6 @@ Starting with GLIDE 2.7, each scan call in Python, Java, Node.js, and Go is boun
 :::note[PHP: Handle Scan Errors]
 In PHP, `scan()` returns `false` when a page fails, for example on a request timeout. `getLastError()` returns the error message. `getNextCursor()` returns the cursor of the failed page, which is not finished, so you can retry with `new ClusterScanCursor($cursor->getNextCursor())`.
 
-If you abandon a scan right after a failed page without building a new cursor, the scan state stays in the core until the process exits.
-
 The other PHP examples on this page omit the `false` check for brevity. Use the same pattern in production code.
 :::
 
