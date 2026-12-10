@@ -58,6 +58,10 @@ To start iterating, create a `ClusterScanCursor`:
   </ClientTab>
 </ClientTabs>
 
+:::note[PHP: failed pages]
+In PHP, `scan()` returns `false` when a page fails, for example on a request timeout, and `getLastError()` returns the error message. `getNextCursor()` returns the cursor of the failed page rather than `"0"`, so the scan can resume from that page. See [Scan a Cluster](/how-to/scan-cluster) for a retry loop.
+:::
+
 Each cursor returned by an iteration is an RC to a new state object. Using the same cursor object will handle the same scan iteration again. A new cursor object should be used for each iteration to continue the scan.
 
 ### Optional Parameters

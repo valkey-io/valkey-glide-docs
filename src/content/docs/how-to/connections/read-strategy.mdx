@@ -716,6 +716,10 @@ Standalone clients use the same local-first, all-node rotation. However, includi
   </ClientTab>
 </ClientTabs>
 
+:::caution[PHP: client_az is required]
+In PHP, creating a client with `READ_FROM_AZ_AFFINITY`, `READ_FROM_AZ_AFFINITY_REPLICAS_AND_PRIMARY` or `READ_FROM_AZ_AFFINITY_ALL_NODES` and no valid `client_az` throws at client creation. Before PHP 1.3.0, the client logged a warning and silently used `PREFER_REPLICA`. A `client_az` that is empty, whitespace-only, has leading or trailing whitespace, or contains a NUL byte is rejected.
+:::
+
 ### PHPRedis cluster failover option
 
 `ValkeyGlideCluster` uses primary reads by default for PHPRedis-style construction. `OPT_SLAVE_FAILOVER` maps PHPRedis failover modes to GLIDE read strategies:

@@ -291,7 +291,7 @@ Windows support is currently available for Valkey GLIDE Java, Node.js, and C#.
   </ClientTab>
 
   <ClientTab slot="php">
-    **Requirements:** PHP 8.1+
+    **Requirements:** PHP 8.1+. Tested with PHP 8.2 to 8.6 on Ubuntu 24.04, Alpine 3.19+ and macOS 14.7.
 
     Install using pie (recommended):
 
@@ -302,8 +302,8 @@ Windows support is currently available for Valkey GLIDE Java, Node.js, and C#.
     Or install from PECL:
 
     ```bash
-    curl -L https://github.com/valkey-io/valkey-glide-php/releases/download/v1.0.0/valkey_glide-1.0.0.tgz -o valkey_glide-1.0.0.tgz
-    pecl install valkey_glide-1.0.0.tgz
+    curl -L https://github.com/valkey-io/valkey-glide-php/releases/download/v<version>/valkey_glide-<version>.tgz -o valkey_glide-<version>.tgz
+    pecl install valkey_glide-<version>.tgz
     ```
 
     Enable the extension in your `php.ini`:
