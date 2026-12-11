@@ -17,6 +17,8 @@ Load the Valkey Search module before you use these APIs. See the [Valkey Modules
 
 The examples use a connected `client` and a `products` index. The index contains hashes with keys that start with `product:`. Its schema has a text field named `name`, a tag field named `category`, a numeric field named `price`, and a two-dimensional `FLOAT32` vector field named `embedding`.
 
+The Go command examples use a standalone client. With a cluster client, use the corresponding `ClusterFt` functions, such as `glideft.ClusterFtSearch` and `glideft.ClusterFtCursorRead`.
+
 ### FT.CREATE
 
 Use `FT.CREATE` to select the keys for an index and define its fields. You can configure fields for search, filtering, sorting, or vector comparison.
@@ -239,7 +241,7 @@ The `embedding` field stores two-dimensional `FLOAT32` vectors. The application 
 
 Behavior:
 
-* By default, index creation starts a backfill of existing keys. Use the skip-initial-scan option to skip this backfill.
+* By default, index creation starts a backfill of existing keys. Before querying those keys, poll `FT.INFO` until `state` is `ready`. Use the skip-initial-scan option to skip the backfill.
 * A field alias sets the name that queries use for the field. The field type controls the indexing behavior.
 
 See the [Valkey `FT.CREATE` reference](https://valkey.io/commands/ft.create/).
@@ -276,7 +278,7 @@ This example assumes the `products` index contains hashes with `category`, `pric
     long totalMatches = (Long) result[0];
     @SuppressWarnings("unchecked")
     Map<GlideString, Object> documents =
-            (Map<GlideString, Object>) result[1];
+            result.length > 1 ? (Map<GlideString, Object>) result[1] : Map.of();
 
     System.out.println(totalMatches);
     System.out.println(documents);
@@ -287,7 +289,7 @@ This example assumes the `products` index contains hashes with `category`, `pric
     ```typescript
     import { GlideFt } from "@valkey/valkey-glide";
 
-    const [totalMatches, documents] = await GlideFt.search(
+    const [totalMatches, documents = []] = await GlideFt.search(
         client,
         "products",
         "@category:{books} @price:[10 50]",
@@ -323,7 +325,8 @@ This example assumes the `products` index contains hashes with `category`, `pric
         ),
     )
 
-    total_matches, documents = result
+    total_matches = result[0]
+    documents = result[1] if len(result) > 1 else {}
     print(total_matches)
     print(documents)
     ```
@@ -367,7 +370,7 @@ This example assumes the `products` index contains hashes with `category`, `pric
     ```php
     use ValkeyGlide\Search\FtSearchBuilder;
 
-    [$totalMatches, $documents] = $client->ftSearch(
+    $result = $client->ftSearch(
         (new FtSearchBuilder())
             ->index('products')
             ->query('@category:{books} @price:[10 50]')
@@ -376,8 +379,8 @@ This example assumes the `products` index contains hashes with `category`, `pric
             ->limit(0, 10)
     );
 
-    var_dump($totalMatches);
-    print_r($documents);
+    var_dump($result[0]);
+    print_r($result[1] ?? []);
     ```
   </ClientTab>
 
@@ -429,6 +432,7 @@ This example assumes the `products` index contains hashes with `category`, `pric
 Behavior:
 
 * Query parameters supply values for vector clauses. Valkey Search does not substitute them in numeric ranges or tag filters, so the example writes the price range in the query.
+* In Ruby, call `ft_search` outside `pipelined` and `multi`, with `flatten_map` disabled.
 * An empty key-restriction list matches no documents. Leaving the option unset applies no key restriction.
 
 See the [Valkey `FT.SEARCH` reference](https://valkey.io/commands/ft.search/).
@@ -630,7 +634,8 @@ Group all products by category and count the products in each group:
 Behavior:
 
 * GLIDE runs pipeline clauses in the order that you provide them.
-* You can load a field under an alias.
+* Loading a field under an alias with `LOAD ... AS` requires Valkey Search 1.3 or later with `search.emulate-release` set to `1.3.0` or later.
+* In Ruby, call `ft_aggregate` outside `pipelined` and `multi`.
 * To page through large result sets, open a cursor with the aggregate operation and read the remaining pages with the cursor API.
 
 See the [Valkey `FT.AGGREGATE` reference](https://valkey.io/commands/ft.aggregate/).
@@ -644,6 +649,8 @@ This example searches for products whose name contains `book`. It combines these
 <ClientTabs>
   <ClientTab slot="java">
     ```java
+    import static glide.api.models.GlideString.gs;
+
     import glide.api.commands.servermodules.FT;
     import glide.api.models.commands.FT.FTHybridCombine;
     import glide.api.models.commands.FT.FTHybridOptions;
@@ -652,6 +659,7 @@ This example searches for products whose name contains `book`. It combines these
     import java.nio.ByteBuffer;
     import java.nio.ByteOrder;
     import java.util.Arrays;
+    import java.util.Map;
 
     byte[] queryVector =
             ByteBuffer.allocate(8)
@@ -662,6 +670,7 @@ This example searches for products whose name contains `book`. It combines these
 
     FTHybridOptions options =
             FTHybridOptions.builder()
+                    .params(Map.of("queryVector", gs(queryVector)))
                     .combine(FTHybridCombine.Rrf.builder().constant(60).build())
                     .loadFields(new String[] {"name", "category", "price"})
                     .build();
@@ -671,7 +680,7 @@ This example searches for products whose name contains `book`. It combines these
                             client,
                             "products",
                             new FTHybridSearchArm("@name:book"),
-                            FTHybridVsimArm.builder("embedding", queryVector).k(5).build(),
+                            FTHybridVsimArm.builder("embedding", "$queryVector").k(5).build(),
                             options)
                     .get();
 
@@ -691,8 +700,9 @@ This example searches for products whose name contains `book`. It combines these
         client,
         "products",
         { query: "@name:book" },
-        { field: "embedding", vector: queryVector, k: 5 },
+        { field: "embedding", vector: "$queryVector", k: 5 },
         {
+            params: [{ key: "queryVector", value: queryVector }],
             combine: { method: "RRF", constant: 60 },
             loadFields: ["name", "category", "price"],
         },
@@ -720,8 +730,9 @@ This example searches for products whose name contains `book`. It combines these
         client,
         "products",
         FtHybridSearchArm("@name:book"),
-        FtHybridVsimArm("embedding", query_vector, k=5),
+        FtHybridVsimArm("embedding", "$query_vector", k=5),
         options=FtHybridOptions(
+            params={"query_vector": query_vector},
             combine=FtHybridCombine.RRF(constant=60),
             load_fields=["name", "category", "price"],
         ),
@@ -754,11 +765,12 @@ This example searches for products whose name contains `book`. It combines these
         "products",
         options.FtHybridSearchArm{Query: "@name:book"},
         options.FtHybridVsimArm{
-            Field:  "embedding",
-            Vector: queryVector,
-            K:      &k,
+            Field:       "embedding",
+            VectorParam: "$queryVector",
+            K:           &k,
         },
         &options.FtHybridOptions{
+            Params:     []options.FtAggregateParam{{Key: "queryVector", Value: string(queryVector)}},
             Combine:    &options.FtHybridRrf{Constant: &constant},
             LoadFields: []string{"name", "category", "price"},
         },
@@ -835,9 +847,10 @@ This example searches for products whose name contains `book`. It combines these
       Valkey::Search::HybridSearchArm.new("@name:book"),
       Valkey::Search::HybridVsimArm.new(
         "embedding",
-        query_vector,
+        "$query_vector",
         k: 5
       ),
+      params: { "query_vector" => query_vector },
       combine: Valkey::Search::HybridCombine.rrf(constant: 60),
       load: ["name", "category", "price"]
     )
@@ -859,17 +872,15 @@ See the [Valkey `FT.HYBRID` reference](https://valkey.io/commands/ft.hybrid/).
 
 Use `FT.CURSOR` to read another page from a cursor that `FT.AGGREGATE` or `FT.HYBRID` opened. You can also use it to delete a cursor before the cursor is exhausted.
 
-This example opens a cursor with an aggregate operation that returns three rows per page. It reads and prints the next page. If more results remain, it deletes the cursor:
+This example requests three rows per page and prints the first page. If the cursor is still open, it reads and prints one more page, then deletes the cursor if more rows remain.
 
 <ClientTabs>
   <ClientTab slot="java">
     ```java
     import glide.api.commands.servermodules.FT;
-    import glide.api.models.GlideString;
     import glide.api.models.commands.FT.FTAggregateOptions;
     import glide.api.models.commands.FT.FTWithCursor;
     import java.util.Arrays;
-    import java.util.Map;
 
     FTAggregateOptions options =
             FTAggregateOptions.builder()
@@ -879,17 +890,16 @@ This example opens a cursor with an aggregate operation that returns three rows 
 
     Object[] firstPage =
             FT.aggregateWithCursor(client, "products", "*", options).get();
+    System.out.println(Arrays.toString((Object[]) firstPage[0]));
     long cursorId = (Long) firstPage[1];
 
-    Object[] page = FT.cursorRead(client, "products", cursorId).get();
-    @SuppressWarnings("unchecked")
-    Map<GlideString, Object>[] rows =
-            (Map<GlideString, Object>[]) page[0];
-    long nextCursorId = (Long) page[1];
-
-    System.out.println(Arrays.toString(rows));
-    if (nextCursorId != 0) {
-        FT.cursorDel(client, "products", nextCursorId).get();
+    if (cursorId != 0) {
+        Object[] page = FT.cursorRead(client, "products", cursorId).get();
+        System.out.println(Arrays.toString((Object[]) page[0]));
+        long nextCursorId = (Long) page[1];
+        if (nextCursorId != 0) {
+            FT.cursorDel(client, "products", nextCursorId).get();
+        }
     }
     ```
   </ClientTab>
@@ -898,20 +908,23 @@ This example opens a cursor with an aggregate operation that returns three rows 
     ```typescript
     import { GlideFt } from "@valkey/valkey-glide";
 
-    const [, cursorId] = await GlideFt.aggregate(client, "products", "*", {
+    const [firstRows, cursorId] = await GlideFt.aggregate(client, "products", "*", {
         loadFields: ["name"],
         withCursor: { count: 3 },
     });
 
-    const [rows, nextCursorId] = await GlideFt.cursorRead(
-        client,
-        "products",
-        cursorId,
-    );
+    console.log(firstRows);
+    if (cursorId !== 0) {
+        const [rows, nextCursorId] = await GlideFt.cursorRead(
+            client,
+            "products",
+            cursorId,
+        );
 
-    console.log(rows);
-    if (nextCursorId !== 0) {
-        await GlideFt.cursorDel(client, "products", nextCursorId);
+        console.log(rows);
+        if (nextCursorId !== 0) {
+            await GlideFt.cursorDel(client, "products", nextCursorId);
+        }
     }
     ```
   </ClientTab>
@@ -920,22 +933,24 @@ This example opens a cursor with an aggregate operation that returns three rows 
     ```python
     from glide import FtAggregateOptions, FtWithCursor, ft
 
-    _, cursor_id = await ft.aggregate(
+    first_rows, cursor_id = await ft.aggregate(
         client,
         "products",
         "*",
         FtAggregateOptions(loadFields=["name"], with_cursor=FtWithCursor(count=3)),
     )
 
-    rows, next_cursor_id = await ft.cursor_read(
-        client,
-        "products",
-        cursor_id,
-    )
+    print(first_rows)
+    if cursor_id != 0:
+        rows, next_cursor_id = await ft.cursor_read(
+            client,
+            "products",
+            cursor_id,
+        )
 
-    print(rows)
-    if next_cursor_id != 0:
-        await ft.cursor_del(client, "products", next_cursor_id)
+        print(rows)
+        if next_cursor_id != 0:
+            await ft.cursor_del(client, "products", next_cursor_id)
     ```
   </ClientTab>
 
@@ -949,7 +964,7 @@ This example opens a cursor with an aggregate operation that returns three rows 
     )
 
     count := 3
-    _, cursorID, err := glideft.FtAggregateWithCursor(
+    firstRows, cursorID, err := glideft.FtAggregateWithCursor(
         ctx,
         client,
         "products",
@@ -963,26 +978,29 @@ This example opens a cursor with an aggregate operation that returns three rows 
         panic(err)
     }
 
-    rows, nextCursorID, err := glideft.FtCursorRead(
-        ctx,
-        client,
-        "products",
-        cursorID,
-        nil,
-    )
-    if err != nil {
-        panic(err)
-    }
-
-    fmt.Println(rows)
-    if nextCursorID != 0 {
-        if _, err := glideft.FtCursorDel(
+    fmt.Println(firstRows)
+    if cursorID != 0 {
+        rows, nextCursorID, err := glideft.FtCursorRead(
             ctx,
             client,
             "products",
-            nextCursorID,
-        ); err != nil {
+            cursorID,
+            nil,
+        )
+        if err != nil {
             panic(err)
+        }
+
+        fmt.Println(rows)
+        if nextCursorID != 0 {
+            if _, err := glideft.FtCursorDel(
+                ctx,
+                client,
+                "products",
+                nextCursorID,
+            ); err != nil {
+                panic(err)
+            }
         }
     }
     ```
@@ -992,7 +1010,7 @@ This example opens a cursor with an aggregate operation that returns three rows 
     ```php
     use ValkeyGlide\Search\FtAggregateBuilder;
 
-    [, $cursorId] = $client->ftAggregate(
+    [$firstRows, $cursorId] = $client->ftAggregate(
         (new FtAggregateBuilder())
             ->index('products')
             ->query('*')
@@ -1000,14 +1018,17 @@ This example opens a cursor with an aggregate operation that returns three rows 
             ->withCursor(count: 3)
     );
 
-    [$rows, $nextCursorId] = $client->ftCursorRead(
-        'products',
-        $cursorId
-    );
+    print_r($firstRows);
+    if ($cursorId !== 0) {
+        [$rows, $nextCursorId] = $client->ftCursorRead(
+            'products',
+            $cursorId
+        );
 
-    print_r($rows);
-    if ($nextCursorId !== 0) {
-        $client->ftCursorDel('products', $nextCursorId);
+        print_r($rows);
+        if ($nextCursorId !== 0) {
+            $client->ftCursorDel('products', $nextCursorId);
+        }
     }
     ```
   </ClientTab>
@@ -1023,37 +1044,47 @@ This example opens a cursor with an aggregate operation that returns three rows 
         new Ft.AggregateOptions { LoadFields = ["name"] },
         new Ft.CursorOptions { Count = 3 });
 
-    var nextPage = await Ft.CursorReadAsync(client, page.Cursor);
-
-    foreach (var row in nextPage.Rows)
+    foreach (var row in page.Rows)
     {
         Console.WriteLine(string.Join(", ", row.Select(field => $"{field.Key}={field.Value}")));
     }
 
-    if (!nextPage.Cursor.IsFinished)
+    if (!page.Cursor.IsFinished)
     {
-        await Ft.CursorDeleteAsync(client, nextPage.Cursor);
+        var nextPage = await Ft.CursorReadAsync(client, page.Cursor);
+        foreach (var row in nextPage.Rows)
+        {
+            Console.WriteLine(string.Join(", ", row.Select(field => $"{field.Key}={field.Value}")));
+        }
+
+        if (!nextPage.Cursor.IsFinished)
+        {
+            await Ft.CursorDeleteAsync(client, nextPage.Cursor);
+        }
     }
     ```
   </ClientTab>
 
   <ClientTab slot="ruby">
     ```ruby
-    _, cursor_id = client.ft_aggregate(
+    first_rows, cursor_id = client.ft_aggregate(
       "products",
       "*",
       load: ["name"],
       with_cursor: Valkey::Search::WithCursor.new(count: 3)
     )
 
-    rows, next_cursor_id = client.ft_cursor_read(
-      "products",
-      cursor_id
-    )
+    puts first_rows
+    unless cursor_id.zero?
+      rows, next_cursor_id = client.ft_cursor_read(
+        "products",
+        cursor_id
+      )
 
-    puts rows
-    if next_cursor_id != 0
-      client.ft_cursor_del("products", next_cursor_id)
+      puts rows
+      if next_cursor_id != 0
+        client.ft_cursor_del("products", next_cursor_id)
+      end
     end
     ```
   </ClientTab>
@@ -1360,7 +1391,7 @@ See the [Valkey `FT.DROPINDEX` reference](https://valkey.io/commands/ft.dropinde
 
 ## Search coordinator routing (cluster only)
 
-By default, a cluster client sends each search command to the shard that owns the slot of the index name. Enable the search coordinator option to spread `FT.SEARCH` and `FT.AGGREGATE` queries across shards. When the option is enabled, GLIDE routes these commands to a random slot instead of the index slot. Commands that open a cursor with `WITHCURSOR` keep index-slot routing. Only the slot changes. The read strategy still selects the node within the shard.
+By default, a cluster client sends each search command to the shard that owns the slot of the index name. Enable the search coordinator option to spread `FT.SEARCH` and `FT.AGGREGATE` queries across shards. When the option is enabled, GLIDE routes these commands to a random slot instead of the index slot. For these queries, the read strategy selects the node within the shard. GLIDE sends commands that open a cursor with `WITHCURSOR` to the primary that owns the index slot. It also sends `FT.HYBRID` to that primary, even without a cursor and regardless of the coordinator setting.
 
 The option is off by default and applies only to cluster clients.
 
@@ -1466,4 +1497,6 @@ The valkey-search coordinator must be enabled on every shard, for example by loa
 
 ## Learn more
 
-These examples show how to use each GLIDE API. See the [Valkey Search overview](https://valkey.io/topics/search/) for information about index architecture, query syntax, scoring, configuration, and monitoring. See the [Search command reference](https://valkey.io/commands/#search) for the complete command syntax.
+For method signatures and options, see [Java FT](/languages/java/api/glide/api/commands/servermodules/FT.html), [Node.js GlideFt](/languages/nodejs/api/modules/server-modules_GlideFt.html), and [Python ft](/languages/python/api/reference/glide/async_commands/ft/).
+
+See the [Valkey Search overview](https://valkey.io/topics/search/) for information about index architecture, query syntax, scoring, configuration, and monitoring. See the [Search command reference](https://valkey.io/commands/#search) for the complete command syntax.
