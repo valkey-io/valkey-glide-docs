@@ -153,6 +153,7 @@ export default defineConfig({
             "how-to/publish-and-subscribe-messages",
             "how-to/send-batch-commands",
             "how-to/client-pool",
+            "how-to/performance-tuning",
             "how-to/isolated-scope",
             "how-to/synchronous-connection",
             "how-to/execute-custom-scripts",
