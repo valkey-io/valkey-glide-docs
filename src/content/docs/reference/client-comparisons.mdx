@@ -59,4 +59,15 @@ import { Aside } from '@astrojs/starlight/components';
 | **Connection pooling** | Standard | Advanced with AZ awareness |
 | **Status** | Mature | Public preview with active development |
 
+## Ruby: redis-rb vs Valkey GLIDE
+
+| Feature | redis-rb | Valkey GLIDE |
+|---------|----------|--------------|
+| **Migration effort** | N/A | Designed as a drop-in replacement for redis-rb |
+| **Performance** | Pure Ruby; needs a connection pool for concurrent use | Rust core; one shared client handles concurrent threads |
+| **Cluster operations** | Requires separate `redis-clustering` gem | Built in, enabled with the `cluster_mode` option |
+| **Connection reliability** | Configurable `reconnect_attempts` | Reconnection handled by the GLIDE core |
+| **Multi-language projects** | Ruby-specific behavior | Consistent behavior across languages |
+| **Status** | Mature | Generally available |
+
 ***
