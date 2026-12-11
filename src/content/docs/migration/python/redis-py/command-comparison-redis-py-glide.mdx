@@ -582,14 +582,12 @@ not_member = await client.sismember('set', 'a')  # False
 
 The `ZADD` command adds one or more members with scores to a sorted set, while `ZRANGE` retrieves members from a sorted set by index range.
 
-* In **redis-py**, `zadd()` accepts score-member pairs as separate arguments or as a mapping.
-* In **Glide**, `zadd()` requires a list of objects with score and member properties.
-* For `zrange()` with scores, **redis-py** uses a 'withscores' parameter, while **Glide** uses an options object.
+* Both clients take a member-to-score mapping for `zadd()`.
+* **Glide** uses `RangeByIndex` for ranges by rank. Use `zrange_withscores()` to get a member-to-score mapping.
 
 **redis-py**
 
 ```python
-# Using separate arguments
 await r.zadd('sortedSet', {'one': 1, 'two': 2, 'three': 3})  # 3 (members added)
 
 members = await r.zrange('sortedSet', 0, -1)  # [b"one", b"two", b"three"] or ["one", "two", "three"] if decode_responses=True
@@ -602,17 +600,15 @@ with_scores = await r.zrange('sortedSet', 0, -1, withscores=True)
 **Glide**
 
 ```python
-await client.zadd('sortedSet', [
-  {'score': 1, 'member': 'one'},
-  {'score': 2, 'member': 'two'},
-  {'score': 3, 'member': 'three'}
-])  # 3 (members added)
+from glide import RangeByIndex
 
-members = await client.zrange('sortedSet', 0, -1)  # [b"one", b"two", b"three"]
+await client.zadd('sortedSet', {'one': 1, 'two': 2, 'three': 3})  # 3 (members added)
+
+members = await client.zrange('sortedSet', RangeByIndex(0, -1))  # [b"one", b"two", b"three"]
 
 # With scores
-with_scores = await client.zrange('sortedSet', 0, -1, with_scores=True)
-# [(b"one", 1.0), (b"two", 2.0), (b"three", 3.0)]
+with_scores = await client.zrange_withscores('sortedSet', RangeByIndex(0, -1))
+# {b"one": 1.0, b"two": 2.0, b"three": 3.0}
 ```
 
 ### ZREM & ZSCORE
@@ -637,11 +633,7 @@ score = await r.zscore('sortedSet', 'three')  # 3.0
 **Glide**
 
 ```python
-await client.zadd('sortedSet', [
-  {'score': 1, 'member': 'one'},
-  {'score': 2, 'member': 'two'},
-  {'score': 3, 'member': 'three'}
-])
+await client.zadd('sortedSet', {'one': 1, 'two': 2, 'three': 3})
 await client.zrem('sortedSet', ['one', 'two'])  # 2 (members removed)
 
 score = await client.zscore('sortedSet', 'three')  # 3.0
@@ -666,11 +658,7 @@ rev_rank = await r.zrevrank('sortedSet', 'two')  # 1 (0-based index from end)
 **Glide**
 
 ```python
-await client.zadd('sortedSet', [
-  {'score': 1, 'member': 'one'},
-  {'score': 2, 'member': 'two'},
-  {'score': 3, 'member': 'three'}
-])
+await client.zadd('sortedSet', {'one': 1, 'two': 2, 'three': 3})
 rank = await client.zrank('sortedSet', 'two')  # 1 (0-based index)
 rev_rank = await client.zrevrank('sortedSet', 'two')  # 1 (0-based index from end)
 ```

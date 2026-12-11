@@ -85,9 +85,9 @@ Below is a comprehensive chart comparing common Redis commands between Valkey GL
 
 | Command | redis-py | Valkey GLIDE |
 |---------|---------|--------------|
-| ZADD | `r.zadd('zset', {'a': 1, 'b': 2})` | `client.zadd('zset', [{'score': 1, 'member': 'a'}, {'score': 2, 'member': 'b'}])` |
-| ZRANGE | `r.zrange('zset', 0, -1)` | `client.zrange('zset', 0, -1)` |
-| ZRANGE with scores | `r.zrange('zset', 0, -1, withscores=True)` | `client.zrange('zset', 0, -1, with_scores=True)` |
+| ZADD | `r.zadd('zset', {'a': 1, 'b': 2})` | `client.zadd('zset', {'a': 1, 'b': 2})` |
+| ZRANGE | `r.zrange('zset', 0, -1)` | `client.zrange('zset', RangeByIndex(0, -1))` |
+| ZRANGE with scores | `r.zrange('zset', 0, -1, withscores=True)` | `client.zrange_withscores('zset', RangeByIndex(0, -1))` |
 | ZREM | `r.zrem('zset', 'a', 'b')` or `r.zrem('zset', ['a', 'b'])` | `client.zrem('zset', ['a', 'b'])` |
 | ZSCORE | `r.zscore('zset', 'a')` | `client.zscore('zset', 'a')` |
 | ZRANK | `r.zrank('zset', 'a')` | `client.zrank('zset', 'a')` |
@@ -98,6 +98,14 @@ Below is a comprehensive chart comparing common Redis commands between Valkey GL
 v| Command | redis-py | Valkey GLIDE |
 |---------|---------|--------------|
 | MULTI/EXEC | `r.pipeline(transaction=True).set('k', 'v').get('k').execute()` | `client.exec(Transaction().set('k', 'v').get('k'))` |
+
+### Pub/Sub
+
+| Command | redis-py | Valkey GLIDE |
+|---------|---------|--------------|
+| PUBLISH | `r.publish('orders', 'order-42')` | `client.publish(message='order-42', channel='orders')` |
+
+GLIDE's positional order is `publish(message, channel)`. Use keywords to keep the channel and message explicit when migrating.
 
 ### Lua Scripts
 
