@@ -55,7 +55,16 @@ For advanced configurations, see [Client Initialization](/how-to/client-initiali
 
   <TabItem label="Glide">
     ```python
-    from glide import GlideClient, GlideClientConfiguration, NodeAddress, ServerCredentials
+    from glide import (
+        AdvancedGlideClientConfiguration,
+        BackoffStrategy,
+        GlideClient,
+        GlideClientConfiguration,
+        NodeAddress,
+        ReadFrom,
+        ServerCredentials,
+        TlsAdvancedConfiguration,
+    )
 
     # Simple connection
     addresses = [NodeAddress("localhost", 6379)]
@@ -69,14 +78,15 @@ For advanced configurations, see [Client Initialization](/how-to/client-initiali
         use_tls=True,
         credentials=ServerCredentials(username="user", password="password"),
         read_from=ReadFrom.AZ_AFFINITY,
+        client_az="us-east-1a",  # Replace with the client's availability zone
         request_timeout=2000,
-        connection_backoff=ConnectionBackoffStrategy(
-            number_of_retries=5,
+        reconnect_strategy=BackoffStrategy(
+            num_of_retries=5,
             factor=2,
             exponent_base=2,
             jitter_percent=10
         ),
-        advanced_configuration=AdvancedGlideClientConfiguration(
+        advanced_config=AdvancedGlideClientConfiguration(
             connection_timeout=5000,
             tls_config=TlsAdvancedConfiguration(
                 use_insecure_tls=False
@@ -118,7 +128,16 @@ For advanced configurations, see [Client Initialization](/how-to/client-initiali
 
   <TabItem label="Glide">
     ```python
-    from glide import GlideClusterClient, GlideClusterClientConfiguration, NodeAddress, ServerCredentials
+    from glide import (
+        AdvancedGlideClusterClientConfiguration,
+        BackoffStrategy,
+        GlideClusterClient,
+        GlideClusterClientConfiguration,
+        NodeAddress,
+        ReadFrom,
+        ServerCredentials,
+        TlsAdvancedConfiguration,
+    )
 
     # Simple connection
     addresses = [
@@ -139,14 +158,15 @@ For advanced configurations, see [Client Initialization](/how-to/client-initiali
         use_tls=True,
         credentials=credentials,
         read_from=ReadFrom.AZ_AFFINITY,
+        client_az="us-east-1a",  # Replace with the client's availability zone
         request_timeout=2000,
-        connection_backoff=ConnectionBackoffStrategy(
-            number_of_retries=5,
+        reconnect_strategy=BackoffStrategy(
+            num_of_retries=5,
             factor=2,
             exponent_base=2,
             jitter_percent=10
         ),
-        advanced_configuration=AdvancedGlideClusterClientConfiguration(
+        advanced_config=AdvancedGlideClusterClientConfiguration(
             connection_timeout=5000,
             tls_config=TlsAdvancedConfiguration(
                 use_insecure_tls=False
@@ -170,12 +190,12 @@ The table below compares **redis-py constructors** with **Glide configuration pa
 | `username: str`          | `credentials: ServerCredentials(username="username")` |
 | `password: str`          | `credentials: ServerCredentials(password="password")` |
 | `socket_timeout: float`  | `request_timeout: int` (in milliseconds) |
-| `socket_connect_timeout: float` | `advanced_configuration: AdvancedGlideClientConfiguration(connection_timeout=timeout)` |
+| `socket_connect_timeout: float` | `advanced_config=AdvancedGlideClientConfiguration(connection_timeout=timeout)` (in milliseconds) |
 | `decode_responses: bool` | Use `.decode()` on returned bytes |
-| `retry_on_timeout: bool` | `connection_backoff: ConnectionBackoffStrategy(number_of_retries=retries, factor=factor, exponent_base=base, jitter_percent=percent)` |
+| `retry_on_timeout: bool` | Configure connection retries separately with `reconnect_strategy=BackoffStrategy(...)`. |
 | `ssl: bool`              | `use_tls: bool` |
 | `client_name: str`       | `client_name: str` |
-| `read_from_replicas: bool` | `read_from: ReadFrom.REPLICA` / `read_from: ReadFrom.PREFER_REPLICA` / `read_from: ReadFrom.AZ_AFFINITY` / `read_from: ReadFrom.AZ_AFFINITY_REPLICAS_AND_PRIMARY` [Read about AZ affinity](https://valkey.io/blog/az-affinity-strategy/) |
+| `read_from_replicas: bool` | Use `read_from=ReadFrom.PREFER_REPLICA`. The AZ affinity strategies also require `client_az`. [Read about AZ affinity](https://valkey.io/blog/az-affinity-strategy/) |
 | `lazy_connect: bool`     | `lazy_connect: bool` |
 
 ### Advanced configuration
