@@ -37,10 +37,12 @@ language-runtime heap.
 
 ## What the Rust Core Costs
 
-The Rust core is **shared across every GLIDE client in the same process** — it is
-initialised lazily on the first client creation and re-used for every subsequent
-client. Opening a second `GlideClient` in the same JVM/interpreter does not multiply
-the Rust-runtime cost.
+In Java, the Rust core's runtime is **shared across every GLIDE client in the same
+process** — it is initialised lazily on the first client creation and re-used for
+every subsequent client, so opening a second `GlideClient` in the same JVM does not
+multiply the runtime cost. In Go and Python async, each client (including each client
+in a [client pool](/how-to/client-pool/)) starts its own runtime with its own worker
+threads, so the runtime cost grows with the number of clients.
 
 What the core contains at idle:
 
@@ -146,19 +148,15 @@ defaults that suit a wide range of workloads.
 
 ### Not exposed (intentionally)
 
-GLIDE does not surface configuration for the Rust runtime's thread pool, the
-connection pool size (there is one connection per node — managed by the core),
-or internal buffer sizes. These are tuned for the general case in the Rust core
-and are not user-facing knobs.
+GLIDE does not surface configuration for the connection pool size (there is one
+connection per node — managed by the core) or internal buffer sizes. These are
+tuned for the general case in the Rust core and are not user-facing knobs.
 
-<Aside type="caution">
-  An undocumented environment variable, `GLIDE_TOKIO_WORKER_THREADS`, overrides
-  the Rust runtime's Tokio worker-thread count (default 1). It is not part of the
-  stable configuration surface and is not recommended for normal use — the
-  default is appropriate for typical client workloads. If you believe you need
-  to change it, please [file an issue](https://github.com/valkey-io/valkey-glide/issues/new?template=inquiry.yml)
-  describing your scenario first.
-</Aside>
+The Rust runtime's worker thread count can be changed with the
+`GLIDE_TOKIO_WORKER_THREADS` environment variable (default 1) in the Java, Go and
+Python async clients. See
+[Tokio Worker Threads](/how-to/performance-tuning/#tokio-worker-threads) for when
+changing it helps and when it hurts.
 
 ## Observing Memory Usage
 
