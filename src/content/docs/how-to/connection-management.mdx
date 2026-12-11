@@ -123,7 +123,6 @@ For more details on configuring Pub/Sub with GLIDE, see [Pub/Sub Messaging](/how
 
 Do not use a Ruby `Valkey` instance inherited from a parent process. Commands on an inherited client raise `Valkey::InheritedError`; create a new client in each child, such as in a Puma or Unicorn worker boot hook.
 
-
 ### WATCH/UNWATCH Commands
 
 Commands like `WATCH`, which are used to monitor changes to keys in conjunction with transaction commands, affect the state of the connection.
