@@ -65,6 +65,7 @@ const clientWithOptions = await GlideClient.createClient({
   useTLS: true,
   requestTimeout: 5000, 
   readFrom: "AZAffinity",
+  clientAz: "us-east-1a", // Replace with the client's availability zone
   advancedConfiguration: {
     connectionTimeout: 500 // Example of advanced configuration
   }
