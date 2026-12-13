@@ -10,6 +10,8 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Supported Features
 
+The standalone pooling and transaction behavior below applies to GLIDE 2.6.
+
 ### Core Commands
 
 * ✅ Basic string operations (GET, SET, MGET, MSET)
@@ -25,7 +27,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 * ✅ Basic Jedis client
 * ✅ Simple connection configurations
-* ⚠️ JedisPool (limited support)
+* ✅ Standalone `JedisPool` with `getResource()` and try-with-resources
 * ⚠️ JedisPooled (limited support)
 
 ### Configuration
@@ -40,14 +42,14 @@ import { Aside } from '@astrojs/starlight/components';
 
 ### Connection Management
 
-* **JedisPool advanced configurations**: Complex pool settings not fully supported
+* **Standalone `JedisPool`**: Each pooled `Jedis` uses its own GLIDE `GlideClient`. The pool uses Apache Commons Pool 2 and honors `GenericObjectPoolConfig`. Closing a borrowed resource returns it to the pool, while broken resources are invalidated through `returnBrokenResource()`.
 * **JedisPooled**: Advanced pooled connection features unavailable
-* **Connection pooling**: Native Jedis pooling mechanisms not implemented
+* **Sentinel pooling**: `JedisSentinelPool` is unavailable in this compatibility layer.
 * **Failover configurations**: Jedis-specific failover logic not supported
 
 ### Advanced Features
 
-* **Transactions**: MULTI/EXEC transaction blocks not supported
+* **Transactions**: `Jedis.multi()` starts a `Transaction` and `Transaction.exec()` executes its queued commands. Supported transaction commands are limited to those exposed by the compatibility layer.
 * **Pipelining**: Jedis pipelining functionality unavailable
 * **Pub/Sub**: Redis publish/subscribe not implemented
 * **Lua scripting**: EVAL/EVALSHA commands not supported
@@ -61,7 +63,7 @@ import { Aside } from '@astrojs/starlight/components';
 * **Client certificates**: SSL client certificate authentication not supported in compatibility layer
 * **SSL protocols and cipher suites**: Advanced SSL protocol settings cannot be automatically converted
 * **Custom serializers**: Jedis serialization options not supported
-* **Connection validation**: Jedis connection health checks unavailable
+* **Connection validation**: When Commons Pool validation is enabled (for example, with `testOnBorrow`), the factory checks the connection with `PING`.
 * **Retry mechanisms**: Jedis-specific retry logic not implemented
 
 ### Cluster Support
