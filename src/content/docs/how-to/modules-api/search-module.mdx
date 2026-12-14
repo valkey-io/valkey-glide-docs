@@ -5,17 +5,23 @@ description: Learn how to use the high-performance Valkey Search module with GLI
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
-Valkey Search supports vector, full-text, numeric, and tag searches on Hash and JSON data. GLIDE provides typed APIs to create indexes, query and aggregate data, manage cursors, and inspect indexes.
+Valkey GLIDE clients support Valkey Search modules through typed APIs and builders for their commands.
 
-## How module APIs work
+To learn how GLIDE support Valkey modules, see our page on [Modules API](/concepts/client-features/modules/).
 
-The module APIs provide types, builders, argument validation, and IDE support. They send module commands through GLIDE's shared core. The core manages connections, routing, and protocol communication with Valkey. See [Modules API](/concepts/client-features/modules/) for more information about the architecture.
+## Requirements
+
+Valkey Search module will need to be loaded for usage. See the [Valkey Modules introduction](https://valkey.io/topics/modules-intro/) for installation instructions.
+
+To see which GLIDE client support Valkey Search, check the [client features](/reference/supported-features/#modules-api) page.
 
 ## Examples
 
-Load the Valkey Search module before you use these APIs. See the [Valkey Modules introduction](https://valkey.io/topics/modules-intro/) for installation and loading instructions.
-
 The examples use a connected `client` and a `products` index. The index contains hashes with keys that start with `product:`. Its schema has a text field named `name`, a tag field named `category`, a numeric field named `price`, and a two-dimensional `FLOAT32` vector field named `embedding`.
+
+:::note[Go Cluster API]
+The Go command examples use a standalone client. The cluster client API uses `ClusterFt` functions in the `glideft` package, such as `glideft.ClusterFtCreate`, `glideft.ClusterFtSearch`, and `glideft.ClusterFtCursorRead`.
+:::
 
 ### FT.CREATE
 
@@ -130,10 +136,6 @@ Create the shared `products` index:
   </ClientTab>
 
   <ClientTab slot="go">
-    :::note[Cluster API]
-    The Go command examples use a standalone client. The cluster client API uses `ClusterFt` functions in the `glideft` package, such as `glideft.ClusterFtCreate`, `glideft.ClusterFtSearch`, and `glideft.ClusterFtCursorRead`.
-    :::
-
     ```go
     import (
         "context"
