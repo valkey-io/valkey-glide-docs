@@ -19,10 +19,6 @@ To see which GLIDE client support Valkey Search, check the [client features](/re
 
 The examples use a connected `client` and a `products` index. The index contains hashes with keys that start with `product:`. Its schema has a text field named `name`, a tag field named `category`, a numeric field named `price`, and a two-dimensional `FLOAT32` vector field named `embedding`.
 
-:::note[Go Cluster API]
-The Go command examples use a standalone client. The cluster client API uses `ClusterFt` functions in the `glideft` package, such as `glideft.ClusterFtCreate`, `glideft.ClusterFtSearch`, and `glideft.ClusterFtCursorRead`.
-:::
-
 ### FT.CREATE
 
 Use `FT.CREATE` to select the keys for an index and define its fields. You can configure fields for search, filtering, sorting, or vector comparison.
@@ -136,6 +132,10 @@ Create the shared `products` index:
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, use `glideft.ClusterFtCreate`.
+    :::
+
     ```go
     import (
         "context"
@@ -334,6 +334,10 @@ This example assumes the `products` index contains hashes with `category`, `pric
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, use `glideft.ClusterFtSearch`.
+    :::
+
     ```go
     import (
         "fmt"
@@ -521,6 +525,10 @@ Group all products by category and count the products in each group:
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, use `glideft.ClusterFtAggregate`.
+    :::
+
     ```go
     import (
         "fmt"
@@ -735,6 +743,10 @@ This example searches for products whose name contains `book`. It combines these
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, use `glideft.ClusterFtHybrid`.
+    :::
+
     ```go
     import (
         "encoding/binary"
@@ -947,6 +959,10 @@ This example requests three rows per page and prints the first page. If the curs
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, open the cursor with `glideft.ClusterFtAggregateWithCursor`, read it with `glideft.ClusterFtCursorRead`, and delete it with `glideft.ClusterFtCursorDel`.
+    :::
+
     ```go
     import (
         "fmt"
@@ -1128,6 +1144,10 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, use `glideft.ClusterFtInfo`.
+    :::
+
     ```go
     import (
         "fmt"
@@ -1230,6 +1250,10 @@ Check whether the `products` index is present:
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, use `glideft.ClusterFtList`.
+    :::
+
     ```go
     import (
         "fmt"
@@ -1325,6 +1349,10 @@ Delete the `products` index:
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    For a cluster client, use `glideft.ClusterFtDropIndex`.
+    :::
+
     ```go
     import (
         "fmt"
