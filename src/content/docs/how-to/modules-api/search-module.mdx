@@ -17,8 +17,6 @@ Load the Valkey Search module before you use these APIs. See the [Valkey Modules
 
 The examples use a connected `client` and a `products` index. The index contains hashes with keys that start with `product:`. Its schema has a text field named `name`, a tag field named `category`, a numeric field named `price`, and a two-dimensional `FLOAT32` vector field named `embedding`.
 
-The Go command examples use a standalone client. With a cluster client, use the corresponding `ClusterFt` functions, such as `glideft.ClusterFtSearch` and `glideft.ClusterFtCursorRead`.
-
 ### FT.CREATE
 
 Use `FT.CREATE` to select the keys for an index and define its fields. You can configure fields for search, filtering, sorting, or vector comparison.
@@ -132,6 +130,10 @@ Create the shared `products` index:
   </ClientTab>
 
   <ClientTab slot="go">
+    :::note[Cluster API]
+    The Go command examples use a standalone client. The cluster client API uses `ClusterFt` functions in the `glideft` package, such as `glideft.ClusterFtCreate`, `glideft.ClusterFtSearch`, and `glideft.ClusterFtCursorRead`.
+    :::
+
     ```go
     import (
         "context"
