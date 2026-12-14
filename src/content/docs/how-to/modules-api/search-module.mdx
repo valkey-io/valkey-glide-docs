@@ -638,7 +638,7 @@ Group all products by category and count the products in each group:
 Behavior:
 
 * GLIDE runs pipeline clauses in the order that you provide them.
-* Loading a field under an alias with `LOAD ... AS` requires Valkey Search 1.3 or later with `search.emulate-release` set to `1.3.0` or later.
+* Loading a field under an alias with `LOAD ... AS` (Requires Valkey Search 1.3+)
 * In Ruby, call `ft_aggregate` outside `pipelined` and `multi`.
 * To page through large result sets, open a cursor with the aggregate operation and read the remaining pages with the cursor API.
 
@@ -648,9 +648,9 @@ See the [Valkey `FT.AGGREGATE` reference](https://valkey.io/commands/ft.aggregat
 
 Use `FT.HYBRID` to run a text, tag, or numeric query with a vector similarity query. It combines both rankings into one result set.
 
-Requires Valkey Search 1.3 or later.
+Requires Valkey Search 1.3+
 
-This example searches for products whose name contains `book`. It combines these results with the nearest vectors. It then uses Reciprocal Rank Fusion to combine the rankings:
+This example searches for products whose name contains `book`. It combines these results with the nearest vectors. It then uses Reciprocal Rank Fusion to combine the rankings.
 
 <ClientTabs>
   <ClientTab slot="java">
@@ -878,7 +878,7 @@ See the [Valkey `FT.HYBRID` reference](https://valkey.io/commands/ft.hybrid/).
 
 Use `FT.CURSOR` to read another page from a cursor that `FT.AGGREGATE` or `FT.HYBRID` opened. You can also use it to delete a cursor before the cursor is exhausted.
 
-Requires Valkey Search 1.3 or later.
+Requires Valkey Search 1.3+
 
 On a standalone client, use the primary read strategy for cursor queries. With a replica read strategy, `FT.AGGREGATE ... WITHCURSOR` can open the cursor on a replica. GLIDE sends `FT.CURSOR READ` and `FT.CURSOR DEL` to the primary, where they can fail with `Cursor: not found`.
 
