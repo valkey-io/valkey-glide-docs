@@ -1,5 +1,5 @@
 ---
-title: Work with Valkey Search
+title: Working With Valkey Search
 description: Learn how to use the high-performance Valkey Search module with GLIDE.
 ---
 
@@ -243,10 +243,7 @@ Create the shared `products` index:
 
 The `embedding` field stores two-dimensional `FLOAT32` vectors. The application must encode each vector as little-endian `FLOAT32` bytes before it stores the vector in an indexed hash.
 
-Behavior:
-
-* By default, index creation starts a backfill of existing keys. Before querying those keys, poll `FT.INFO` until `state` is `ready`. Use the skip-initial-scan option to skip the backfill.
-* A field alias sets the name that queries use for the field. The field type controls the indexing behavior.
+If you created the index over existing keys, poll `FT.INFO` until `state` is `ready` before running the query examples.
 
 See the [Valkey `FT.CREATE` reference](https://valkey.io/commands/ft.create/).
 
@@ -432,12 +429,6 @@ This example assumes the `products` index contains hashes with `category`, `pric
     ```
   </ClientTab>
 </ClientTabs>
-
-Behavior:
-
-* Query parameters supply values for vector clauses. Valkey Search does not substitute them in numeric ranges or tag filters, so the example writes the price range in the query.
-* In Ruby, call `ft_search` outside `pipelined` and `multi`, with `flatten_map` disabled.
-* An empty key-restriction list matches no documents. Leaving the option unset applies no key restriction.
 
 See the [Valkey `FT.SEARCH` reference](https://valkey.io/commands/ft.search/).
 
@@ -632,15 +623,10 @@ Group all products by category and count the products in each group:
 
     puts rows
     ```
+
+    Call `ft_aggregate` outside `pipelined` and `multi`.
   </ClientTab>
 </ClientTabs>
-
-Behavior:
-
-* GLIDE runs pipeline clauses in the order that you provide them.
-* Loading a field under an alias with `LOAD ... AS` (Requires Valkey Search 1.3+)
-* In Ruby, call `ft_aggregate` outside `pipelined` and `multi`.
-* To page through large result sets, open a cursor with the aggregate operation and read the remaining pages with the cursor API.
 
 See the [Valkey `FT.AGGREGATE` reference](https://valkey.io/commands/ft.aggregate/).
 
@@ -866,12 +852,6 @@ This example searches for products whose name contains `book`. It combines these
   </ClientTab>
 </ClientTabs>
 
-Behavior:
-
-* Encode the query vector as two little-endian `FLOAT32` values.
-* The default value of `k` is 10. Without a limit clause, the final result is also limited to 10 rows.
-* To page through results, open a cursor with the hybrid operation and read the remaining pages with the cursor API.
-
 See the [Valkey `FT.HYBRID` reference](https://valkey.io/commands/ft.hybrid/).
 
 ### FT.CURSOR
@@ -881,6 +861,8 @@ Use `FT.CURSOR` to read another page from a cursor that `FT.AGGREGATE` or `FT.HY
 Requires Valkey Search 1.3+
 
 On a standalone client, use the primary read strategy for cursor queries. With a replica read strategy, `FT.AGGREGATE ... WITHCURSOR` can open the cursor on a replica. GLIDE sends `FT.CURSOR READ` and `FT.CURSOR DEL` to the primary, where they can fail with `Cursor: not found`.
+
+On a cluster client, GLIDE routes cursor operations to the primary that owns the index slot, regardless of the client's read strategy.
 
 This example requests three rows per page and prints the first page. If the cursor is still open, it reads and prints one more page, then deletes the cursor if more rows remain.
 
@@ -1100,13 +1082,6 @@ This example requests three rows per page and prints the first page. If the curs
   </ClientTab>
 </ClientTabs>
 
-Behavior:
-
-* Each cursor reply contains result rows and the cursor state for the next read. After the last page, the cursor is exhausted and the server deletes it.
-* You can override the page size for an individual cursor read.
-* In cluster mode, GLIDE routes all cursor operations to the primary that owns the index slot. The client read strategy does not change this routing.
-* GLIDE returns an error when you read or delete an unknown, expired, or deleted cursor.
-
 See the [Valkey `FT.CURSOR` reference](https://valkey.io/commands/ft.cursor/).
 
 ### FT.INFO
@@ -1204,11 +1179,7 @@ Use `FT.INFO` to inspect an index. The response includes its definition, indexin
   </ClientTab>
 </ClientTabs>
 
-The response contains the index definition, fields, state, document counts, and resource metrics. Each client maps these values to its native collection or result types.
-
-Behavior:
-
-* By default, the API requests information from the node that receives the command.
+Each client maps the response to its native collection or result types.
 
 See the [Valkey `FT.INFO` reference](https://valkey.io/commands/ft.info/).
 
