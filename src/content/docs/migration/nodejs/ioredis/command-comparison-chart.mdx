@@ -57,7 +57,7 @@ Below is a comprehensive chart comparing common Redis commands between Valkey GL
 | HGET | `redis.hget('hash', 'field')` | `client.hget('hash', 'field')` |
 | HMSET | `redis.hmset('hash', {k1: 'v1'})` | `client.hset('hash', {k1: 'v1'})` |
 | HMGET | `redis.hmget('hash', 'k1', 'k2')` | `client.hmget('hash', ['k1', 'k2'])` |
-| HGETALL | `redis.hgetall('hash')` | `client.hgetall('hash')` |
+| HGETALL | `redis.hgetall('hash')` (object by default) | `client.hgetall('hash')` (array of `{ field, value }`) |
 | HDEL | `redis.hdel('hash', 'k1', 'k2')` | `client.hdel('hash', ['k1', 'k2'])` |
 | HEXISTS | `redis.hexists('hash', 'field')` | `client.hexists('hash', 'field')` |
 
@@ -84,11 +84,11 @@ Below is a comprehensive chart comparing common Redis commands between Valkey GL
 
 | Command | ioredis | Valkey GLIDE |
 |---------|---------|--------------|
-| ZADD | `redis.zadd('zset', 1, 'a', 2, 'b')` | `client.zadd('zset', [{score: 1, member: 'a'}, {score: 2, member: 'b'}])` |
-| ZRANGE | `redis.zrange('zset', 0, -1)` | `client.zrange('zset', 0, -1)` |
-| ZRANGE with scores | `redis.zrange('zset', 0, -1, 'WITHSCORES')` | `client.zrange('zset', 0, -1, {withScores: true})` |
+| ZADD | `redis.zadd('zset', 1, 'a', 2, 'b')` | `client.zadd('zset', [{ element: 'a', score: 1 }, { element: 'b', score: 2 }])` |
+| ZRANGE | `redis.zrange('zset', 0, -1)` | `client.zrange('zset', { start: 0, end: -1 })` |
+| ZRANGE with scores | `redis.zrange('zset', 0, -1, 'WITHSCORES')` | `client.zrangeWithScores('zset', { start: 0, end: -1 })` |
 | ZREM | `redis.zrem('zset', 'a', 'b')` | `client.zrem('zset', ['a', 'b'])` |
-| ZSCORE | `redis.zscore('zset', 'a')` | `client.zscore('zset', 'a')` |
+| ZSCORE | `redis.zscore('zset', 'a')` (string or `null` by default) | `client.zscore('zset', 'a')` (number or `null`) |
 | ZRANK | `redis.zrank('zset', 'a')` | `client.zrank('zset', 'a')` |
 | ZREVRANK | `redis.zrevrank('zset', 'a')` | `client.zrevrank('zset', 'a')` |
 
