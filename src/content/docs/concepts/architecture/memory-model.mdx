@@ -37,16 +37,24 @@ language-runtime heap.
 
 ## What the Rust Core Costs
 
-In Java, the Rust core's runtime is **shared across every GLIDE client in the same
-process** — it is initialised lazily on the first client creation and re-used for
-every subsequent client, so opening a second `GlideClient` in the same JVM does not
-multiply the runtime cost. In Go and Python async, each client (including each client
-in a [client pool](/how-to/client-pool/)) starts its own runtime with its own worker
-threads, so the runtime cost grows with the number of clients.
+How many Rust runtimes a process runs depends on the client:
+
+* **Java**: one runtime shared by every client in the JVM, created lazily with the
+  first client. A second `GlideClient` adds connections, not runtime threads.
+* **Node.js**: a process-wide pool of single-threaded runtimes (one per CPU, up
+  to 8) shared by all clients.
+* **Go and Python async**: one runtime per client, including each client in a
+  [client pool](/how-to/client-pool/), so the cost grows with the number of clients.
+* **C#**: one 10-thread runtime per client.
+* **Python sync, Ruby and PHP**: commands run on the calling thread, plus one
+  background runtime thread per client.
+
+See [Tokio Worker Threads](/how-to/performance-tuning/#tokio-worker-threads) for
+the thread counts and how to change them.
 
 What the core contains at idle:
 
-* A single **Tokio async runtime** with a small default worker pool (see below) and
+* A **Tokio async runtime** (see above) with a small default worker pool and
   2 MB thread stacks.
 * One TCP connection per Valkey node — cluster-mode-disabled setups use a single
   connection; cluster-mode-enabled scales with shard count.
@@ -154,7 +162,7 @@ tuned for the general case in the Rust core and are not user-facing knobs.
 
 The Rust runtime's worker thread count can be changed with the
 `GLIDE_TOKIO_WORKER_THREADS` environment variable (default 1) in the Java, Go and
-Python async clients. See
+Python async clients. Other clients, including C#, PHP and Ruby, ignore it. See
 [Tokio Worker Threads](/how-to/performance-tuning/#tokio-worker-threads) for when
 changing it helps and when it hurts.
 
@@ -165,9 +173,9 @@ rest.
 
 **From the client:** use
 [`getStatistics()`](/how-to/monitoring/tracking-resources/) to read the
-number of active connections and clients — useful for confirming that multiple
-`GlideClient` instances in the same process are sharing the Rust runtime as
-expected.
+number of active connections and clients — useful in Java for confirming that
+multiple `GlideClient` instances in the same process are sharing the Rust runtime
+as expected.
 
 **From the runtime:**
 
