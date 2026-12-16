@@ -1,0 +1,44 @@
+---
+title: 'Page B: Cross-page persistence'
+description: Demonstrates that the language selected on another page carries over here.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import ClientSection from '../../../components/ClientSection.astro';
+
+The language you picked on Page A is already selected here, and the Go-only
+section below is filtered the same way.
+
+## Close the client
+
+<Tabs syncKey="lang">
+  <TabItem label="Java">
+    ```java
+    client.close();
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    await client.close()
+    ```
+  </TabItem>
+  <TabItem label="Node">
+    ```ts
+    client.close();
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    client.Close()
+    ```
+  </TabItem>
+</Tabs>
+
+## Go-specific notes
+
+<ClientSection langs={['go']}>
+  **Go only.** `Close()` is synchronous and idempotent; defer it right after a
+  successful `NewClient` call.
+</ClientSection>
+
+This closing paragraph has no language restriction, so it is always visible.

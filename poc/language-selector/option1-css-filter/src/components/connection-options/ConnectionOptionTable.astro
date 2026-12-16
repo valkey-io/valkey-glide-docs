@@ -1,0 +1,52 @@
+---
+/**
+ * Summary table of one group's connection options: name, scope, default,
+ * and description. Option names link to the per-option section anchor.
+ * Rows carry `data-na-langs` listing the languages lacking the option so the
+ * generated per-language CSS can dim them when such a language is selected.
+ */
+import { splitInlineCode } from '../../lib/inline-code';
+import type { GroupOption } from '../../lib/connection-options';
+
+interface Props {
+	options: GroupOption[];
+}
+
+const { options } = Astro.props;
+
+const scopeLabels = { standalone: 'Standalone', cluster: 'Cluster', both: 'Both' } as const;
+---
+
+<table class="connection-option-table">
+	<thead>
+		<tr>
+			<th>Option</th>
+			<th>Applies to</th>
+			<th>Default</th>
+			<th>Description</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			options.map((option) => (
+				<tr data-na-langs={option.naLangs.length ? option.naLangs.join(' ') : undefined}>
+					<td>
+						<a href={`#option-${option.key}`}>{option.displayName}</a>
+						{option.advanced && (
+							<sup title="Set through the advanced configuration object in some clients">adv.</sup>
+						)}
+					</td>
+					<td>{scopeLabels[option.scope]}</td>
+					<td>
+						<code>{option.default}</code>
+					</td>
+					<td>
+						{splitInlineCode(option.description).map((segment) =>
+							segment.isCode ? <code>{segment.text}</code> : segment.text,
+						)}
+					</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>

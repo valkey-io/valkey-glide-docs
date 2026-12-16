@@ -1,0 +1,118 @@
+{
+  "language": "node",
+  "displayName": "Node.js",
+  "options": {
+    "addresses": {
+      "name": "addresses"
+    },
+    "database-id": {
+      "name": "databaseId"
+    },
+    "protocol-version": {
+      "name": "protocol"
+    },
+    "client-name": {
+      "name": "clientName"
+    },
+    "lib-name": {
+      "name": "libName"
+    },
+    "client-info-tag": {
+      "name": "clientInfoTag"
+    },
+    "lazy-connect": {
+      "name": "lazyConnect"
+    },
+    "node-discovery-mode": {
+      "name": "nodeDiscoveryMode"
+    },
+    "read-only": {
+      "name": "readOnly"
+    },
+    "request-timeout": {
+      "name": "requestTimeout",
+      "note": "Milliseconds."
+    },
+    "connection-timeout": {
+      "name": "connectionTimeout",
+      "note": "Advanced configuration. Milliseconds."
+    },
+    "reconnect-strategy": {
+      "name": "connectionBackoff",
+      "note": "`{numberOfRetries, factor, exponentBase, jitterPercent?}`."
+    },
+    "inflight-requests-limit": {
+      "name": "inflightRequestsLimit"
+    },
+    "circuit-breaker": {
+      "name": "clientCircuitBreaker"
+    },
+    "recovery-requests-queue-size": {
+      "name": "recoveryRequestsQueueSize"
+    },
+    "use-tls": {
+      "name": "useTLS"
+    },
+    "insecure-tls": {
+      "name": "tlsAdvancedConfiguration.insecure",
+      "note": "Advanced configuration."
+    },
+    "root-certificates": {
+      "name": "rootCertificates",
+      "note": "String or Buffer."
+    },
+    "mutual-tls": {
+      "name": "mutualTls",
+      "note": "`{kind: \"bytes\", clientCertificate, clientKey}` or `{kind: \"path\", clientCertPath, clientKeyPath, reloadIntervalSeconds?}`."
+    },
+    "credentials": {
+      "name": "credentials"
+    },
+    "read-strategy": {
+      "name": "readFrom",
+      "note": "String union such as `\"preferReplica\"`."
+    },
+    "client-az": {
+      "name": "clientAz"
+    },
+    "periodic-checks": {
+      "name": "periodicChecks",
+      "note": "Top-level. `\"enabledDefaultConfigs\"`, `\"disabled\"`, or `{duration_in_sec}`."
+    },
+    "refresh-topology-from-initial-nodes": {
+      "name": "refreshTopologyFromInitialNodes",
+      "note": "Advanced configuration."
+    },
+    "search-coordinator": {
+      "name": "searchCoordinator"
+    },
+    "pubsub-subscriptions": {
+      "name": "pubsubSubscriptions"
+    },
+    "pubsub-reconciliation-interval": {
+      "name": "pubsubReconciliationIntervalMs",
+      "note": "Advanced configuration."
+    },
+    "compression": {
+      "name": "compression",
+      "note": "`{enabled, backend?, compressionLevel?, minCompressionSize?, maxDecompressedSize?}`; `minCompressionSize` defaults to 64."
+    },
+    "client-side-cache": {
+      "name": "clientSideCache"
+    },
+    "address-resolver": {
+      "name": "addressResolver"
+    },
+    "advanced-configuration": {
+      "name": "advancedConfiguration"
+    },
+    "tcp-nodelay": {
+      "name": "tcpNoDelay",
+      "note": "Advanced configuration. Core default is true."
+    },
+    "rdma": "not_available",
+    "default-decoder": {
+      "name": "defaultDecoder"
+    }
+  }
+}

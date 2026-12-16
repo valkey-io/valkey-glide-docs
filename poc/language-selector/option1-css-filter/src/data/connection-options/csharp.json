@@ -1,0 +1,115 @@
+{
+  "language": "csharp",
+  "displayName": "C#",
+  "options": {
+    "addresses": {
+      "name": "Addresses",
+      "note": "Builder method `WithAddress`."
+    },
+    "database-id": {
+      "name": "DatabaseId",
+      "note": "In cluster mode requires Valkey 9.0+ with `cluster-databases`."
+    },
+    "protocol-version": {
+      "name": "ProtocolVersion"
+    },
+    "client-name": {
+      "name": "ClientName"
+    },
+    "lib-name": {
+      "name": "LibraryName",
+      "note": "Default is `GlideC#`."
+    },
+    "client-info-tag": {
+      "name": "ClientInfoTag"
+    },
+    "lazy-connect": {
+      "name": "LazyConnect"
+    },
+    "node-discovery-mode": {
+      "name": "NodeDiscoveryMode",
+      "note": "Builder method `WithNodeDiscoveryMode`."
+    },
+    "read-only": "not_available",
+    "request-timeout": {
+      "name": "RequestTimeout",
+      "note": "Takes `TimeSpan`."
+    },
+    "connection-timeout": {
+      "name": "ConnectionTimeout",
+      "note": "Takes `TimeSpan`. The source doc comment says 250 ms, likely a documentation error."
+    },
+    "reconnect-strategy": {
+      "name": "ConnectionRetryStrategy",
+      "note": "`RetryStrategy(numberOfRetries, factor, exponentBase, jitterPercent?)`."
+    },
+    "inflight-requests-limit": {
+      "name": "InflightRequestsLimit",
+      "note": "Must be greater than 0."
+    },
+    "circuit-breaker": {
+      "name": "WithCircuitBreaker"
+    },
+    "recovery-requests-queue-size": "not_available",
+    "use-tls": {
+      "name": "UseTls",
+      "note": "Builder method `WithTls(bool useTls = true)`."
+    },
+    "insecure-tls": {
+      "name": "UseInsecureTls",
+      "note": "Builder method `WithInsecureTls`."
+    },
+    "root-certificates": {
+      "name": "WithTrustedCertificate",
+      "note": "Accepts a path or bytes."
+    },
+    "mutual-tls": {
+      "name": "WithClientCertificate",
+      "note": "Overloads for bytes, a path pair, or a path pair with a reload interval."
+    },
+    "credentials": {
+      "name": "WithCredentials",
+      "note": "Also `WithAuthentication(password)` and `WithAuthentication(username, password)`."
+    },
+    "read-strategy": {
+      "name": "ReadFrom",
+      "note": "Struct holding `Strategy` and `Az`."
+    },
+    "client-az": {
+      "name": "ReadFrom(strategy, az)",
+      "note": "No separate field; the zone is the second argument of `ReadFrom`."
+    },
+    "periodic-checks": {
+      "name": "WithPeriodicChecks / WithoutPeriodicChecks",
+      "note": "Builder methods; `WithPeriodicChecks(TimeSpan)` sets the interval."
+    },
+    "refresh-topology-from-initial-nodes": {
+      "name": "RefreshTopologyFromInitialNodes",
+      "note": "Builder method `WithRefreshTopologyFromInitialNodes`."
+    },
+    "search-coordinator": "not_available",
+    "pubsub-subscriptions": {
+      "name": "WithPubSubSubscriptions",
+      "note": "Takes `StandalonePubSubSubscriptionConfig` or `ClusterPubSubSubscriptionConfig`."
+    },
+    "pubsub-reconciliation-interval": {
+      "name": "PubSubReconciliationInterval",
+      "note": "`TimeSpan?`."
+    },
+    "compression": {
+      "name": "WithCompression",
+      "note": "Takes `CompressionConfig`."
+    },
+    "client-side-cache": {
+      "name": "WithClientSideCache",
+      "note": "Takes `ClientSideCacheConfig`."
+    },
+    "address-resolver": {
+      "name": "WithAddressResolver"
+    },
+    "advanced-configuration": "not_available",
+    "tcp-nodelay": "not_available",
+    "rdma": "not_available",
+    "default-decoder": "not_available"
+  }
+}

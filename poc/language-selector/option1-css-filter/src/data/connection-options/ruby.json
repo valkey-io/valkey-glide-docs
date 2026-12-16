@@ -1,0 +1,93 @@
+{
+  "language": "ruby",
+  "displayName": "Ruby",
+  "options": {
+    "addresses": {
+      "name": "host / port / nodes / url",
+      "note": "`host`/`port` default to `127.0.0.1`/`6379`; `nodes` takes `[{host:, port:}]`."
+    },
+    "database-id": {
+      "name": "db"
+    },
+    "protocol-version": {
+      "name": "protocol",
+      "note": "Accepts `:resp2`, `:resp3`, `2`, or `3`."
+    },
+    "client-name": {
+      "name": "client_name"
+    },
+    "lib-name": {
+      "name": "lib_name"
+    },
+    "client-info-tag": {
+      "name": "client_info_tag"
+    },
+    "lazy-connect": {
+      "name": "lazy_connect"
+    },
+    "node-discovery-mode": "not_available",
+    "read-only": "not_available",
+    "request-timeout": {
+      "name": "timeout",
+      "default": "5.0 s",
+      "note": "Seconds. Ruby wrapper default differs from other clients."
+    },
+    "connection-timeout": {
+      "name": "connect_timeout",
+      "default": "unset",
+      "note": "Seconds. No default set."
+    },
+    "reconnect-strategy": {
+      "name": "reconnect_attempts / reconnect_delay / reconnect_delay_max",
+      "note": "Seconds, not a backoff object. `reconnect_delay` defaults to 0.5 s. The wrapper converts them to factor and exponent base and fixes jitter at 0."
+    },
+    "inflight-requests-limit": {
+      "name": "inflight_requests_limit"
+    },
+    "circuit-breaker": "not_available",
+    "recovery-requests-queue-size": "not_available",
+    "use-tls": {
+      "name": "ssl",
+      "note": "A truthy value selects `rediss://`."
+    },
+    "insecure-tls": "not_available",
+    "root-certificates": {
+      "name": "ssl_params[:ca_file] / [:ca_path] / [:root_certs]"
+    },
+    "mutual-tls": {
+      "name": "ssl_params[:cert] / [:key]",
+      "note": "Static only; no reload."
+    },
+    "credentials": {
+      "name": "username / password / iam_config",
+      "note": "`iam_config` is a `Valkey::IamAuthConfig`; it needs `username` and excludes `password`."
+    },
+    "read-strategy": {
+      "name": "read_from",
+      "note": "String; `Valkey::ReadFrom` has no `ALL_NODES` value."
+    },
+    "client-az": {
+      "name": "client_az",
+      "note": "Required with AZ strategies."
+    },
+    "periodic-checks": {
+      "name": "periodic_checks",
+      "note": "Hash: `{disabled: true}` or `{manual_interval: {duration_in_sec:}}`."
+    },
+    "refresh-topology-from-initial-nodes": "not_available",
+    "search-coordinator": {
+      "name": "search_coordinator"
+    },
+    "pubsub-subscriptions": {
+      "name": "pubsub"
+    },
+    "pubsub-reconciliation-interval": "not_available",
+    "compression": "not_available",
+    "client-side-cache": "not_available",
+    "address-resolver": "not_available",
+    "advanced-configuration": "not_available",
+    "tcp-nodelay": "not_available",
+    "rdma": "not_available",
+    "default-decoder": "not_available"
+  }
+}

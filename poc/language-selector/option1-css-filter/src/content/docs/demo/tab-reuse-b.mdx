@@ -1,0 +1,31 @@
+---
+title: 'Tab reuse B: cross-page persistence'
+description: Second tab-reuse demo page proving the language selection made on the first page persists across navigation.
+---
+
+import { TabItem } from '@astrojs/starlight/components';
+import LangContent from '../../../components/tab-reuse/LangContent.astro';
+
+## Installation notes
+
+If you picked a language on [Tab reuse A](/demo/tab-reuse-a/), this block
+should already show it — Starlight restores synced tabs from `localStorage`
+before first paint.
+
+<LangContent>
+  <TabItem label="Java">
+    **Java install.** Add `valkey-glide` to your Maven or Gradle dependencies
+    and pick the OS/arch classifier.
+  </TabItem>
+  <TabItem label="Python">
+    **Python install.** `pip install valkey-glide`. Wheels cover Linux and
+    macOS.
+  </TabItem>
+  <TabItem label="Node">
+    **Node install.** `npm install @valkey/valkey-glide`. Native binaries are
+    fetched per platform.
+  </TabItem>
+  <TabItem label="Go">
+    **Go install.** `go get github.com/valkey-io/valkey-glide/go/v2`.
+  </TabItem>
+</LangContent>

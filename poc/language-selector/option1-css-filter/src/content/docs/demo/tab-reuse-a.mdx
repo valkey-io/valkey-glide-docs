@@ -1,0 +1,85 @@
+---
+title: 'Tab reuse A: code tabs and hidden prose tabs'
+description: Demo of the tab-reuse approach - synced Starlight tabs with a hidden-tablist prose block and a partial (Java/Node only) block.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import LangContent from '../../../components/tab-reuse/LangContent.astro';
+
+This page uses the **tab reuse** approach: language sections are Starlight
+`<Tabs syncKey="lang">` groups with their tablists hidden by CSS. The header
+language picker (and any visible code tab) drives them.
+
+## Connecting a client
+
+Visible code tabs — a plain Starlight `<Tabs syncKey="lang">` with its tablist
+shown. Clicking a tab here also moves the header picker and every hidden block.
+
+<Tabs syncKey="lang">
+  <TabItem label="Java">
+    ```java
+    GlideClient client = GlideClient.createClient(config).get();
+    client.set("key", "java-value").get();
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    client = await GlideClient.create(config)
+    await client.set("key", "python-value")
+    ```
+  </TabItem>
+  <TabItem label="Node">
+    ```ts
+    const client = await GlideClient.createClient(config);
+    await client.set('key', 'node-value');
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    client, _ := glide.NewClient(config)
+    client.Set(ctx, "key", "go-value")
+    ```
+  </TabItem>
+</Tabs>
+
+## Per-language prose (hidden tablist)
+
+This block is a `LangContent` — the same synced Tabs, tablist hidden by CSS.
+
+<LangContent>
+  <TabItem label="Java">
+    **Java prose.** The Java client exposes `CompletableFuture`-based APIs.
+    Configure the client with `GlideClientConfiguration.builder()`.
+  </TabItem>
+  <TabItem label="Python">
+    **Python prose.** The Python client is `asyncio`-native. Use
+    `await GlideClient.create(...)` inside an event loop.
+  </TabItem>
+  <TabItem label="Node">
+    **Node prose.** The Node client returns Promises everywhere and ships
+    TypeScript definitions out of the box.
+  </TabItem>
+  <TabItem label="Go">
+    **Go prose.** The Go client takes a `context.Context` as the first
+    argument of every command.
+  </TabItem>
+</LangContent>
+
+## Partial block: Java and Node only
+
+This `LangContent` has only two `TabItem`s. Select **Python** or **Go** above
+and watch what this section does — this is the awkward case.
+
+<LangContent>
+  <TabItem label="Java">
+    **Java-only note.** Batching uses the `Batch` class added in Java 2.0.
+  </TabItem>
+  <TabItem label="Node">
+    **Node-only note.** Batching uses the `Batch` class added in Node 2.0.
+  </TabItem>
+</LangContent>
+
+## Cross-page persistence
+
+Pick a language, then go to [Tab reuse B](/demo/tab-reuse-b/) — the selection
+should carry over, and survive a reload.

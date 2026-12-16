@@ -1,0 +1,124 @@
+{
+  "language": "python",
+  "displayName": "Python",
+  "options": {
+    "addresses": {
+      "name": "addresses",
+      "note": "Required. NodeAddress defaults to `localhost:6379`; also accepts `unix_socket_path`."
+    },
+    "database-id": {
+      "name": "database_id"
+    },
+    "protocol-version": {
+      "name": "protocol"
+    },
+    "client-name": {
+      "name": "client_name"
+    },
+    "lib-name": {
+      "name": "lib_name"
+    },
+    "client-info-tag": {
+      "name": "client_info_tag"
+    },
+    "lazy-connect": {
+      "name": "lazy_connect",
+      "note": "`None` means false."
+    },
+    "node-discovery-mode": {
+      "name": "node_discovery_mode"
+    },
+    "read-only": {
+      "name": "read_only"
+    },
+    "request-timeout": {
+      "name": "request_timeout",
+      "note": "Integer, milliseconds."
+    },
+    "connection-timeout": {
+      "name": "connection_timeout",
+      "note": "Advanced configuration. Milliseconds."
+    },
+    "reconnect-strategy": {
+      "name": "reconnect_strategy",
+      "note": "`BackoffStrategy(num_of_retries, factor, exponent_base, jitter_percent=None)`."
+    },
+    "inflight-requests-limit": {
+      "name": "inflight_requests_limit",
+      "note": "Default not documented."
+    },
+    "circuit-breaker": {
+      "name": "client_circuit_breaker"
+    },
+    "recovery-requests-queue-size": {
+      "name": "recovery_requests_queue_size"
+    },
+    "use-tls": {
+      "name": "use_tls"
+    },
+    "insecure-tls": {
+      "name": "tls_config=TlsAdvancedConfiguration(use_insecure_tls=...)",
+      "note": "Advanced configuration."
+    },
+    "root-certificates": {
+      "name": "root_pem_cacerts"
+    },
+    "mutual-tls": {
+      "name": "client_cert_pem / client_key_pem",
+      "note": "Or `client_cert_path` / `client_key_path` with `cert_reload_interval_seconds`."
+    },
+    "credentials": {
+      "name": "credentials",
+      "note": "`ServerCredentials(password, username, iam_config)`."
+    },
+    "read-strategy": {
+      "name": "read_from",
+      "note": "`ReadFrom` enum."
+    },
+    "client-az": {
+      "name": "client_az"
+    },
+    "periodic-checks": {
+      "name": "periodic_checks",
+      "note": "Top-level. `PeriodicChecksStatus` or `PeriodicChecksManualInterval(duration_in_sec)`."
+    },
+    "refresh-topology-from-initial-nodes": {
+      "name": "refresh_topology_from_initial_nodes",
+      "note": "Advanced configuration."
+    },
+    "search-coordinator": {
+      "name": "search_coordinator"
+    },
+    "pubsub-subscriptions": {
+      "name": "pubsub_subscriptions",
+      "note": "Nested `PubSubSubscriptions` per client class."
+    },
+    "pubsub-reconciliation-interval": {
+      "name": "pubsub_reconciliation_interval",
+      "note": "Advanced configuration. Milliseconds."
+    },
+    "compression": {
+      "name": "compression",
+      "note": "`CompressionConfiguration(backend=ZSTD, compression_level=None, min_compression_size=64)`."
+    },
+    "client-side-cache": {
+      "name": "client_side_cache"
+    },
+    "address-resolver": {
+      "name": "address_resolver",
+      "note": "Callable `(host, port) -> (host, port)`."
+    },
+    "advanced-configuration": {
+      "name": "advanced_config"
+    },
+    "tcp-nodelay": {
+      "name": "tcp_nodelay",
+      "note": "Advanced configuration."
+    },
+    "rdma": {
+      "name": "rdma",
+      "note": "`RdmaConfiguration`. Experimental."
+    },
+    "default-decoder": "not_available"
+  }
+}

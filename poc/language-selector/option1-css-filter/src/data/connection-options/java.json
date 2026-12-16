@@ -1,0 +1,120 @@
+{
+  "language": "java",
+  "displayName": "Java",
+  "options": {
+    "addresses": {
+      "name": "addresses",
+      "note": "Builder method `.address()`."
+    },
+    "database-id": {
+      "name": "databaseId"
+    },
+    "protocol-version": {
+      "name": "protocol",
+      "note": "`null` means RESP3."
+    },
+    "client-name": {
+      "name": "clientName"
+    },
+    "lib-name": {
+      "name": "libName"
+    },
+    "client-info-tag": {
+      "name": "clientInfoTag"
+    },
+    "lazy-connect": {
+      "name": "lazyConnect"
+    },
+    "node-discovery-mode": {
+      "name": "nodeDiscoveryMode"
+    },
+    "read-only": {
+      "name": "readOnly"
+    },
+    "request-timeout": {
+      "name": "requestTimeout",
+      "note": "Integer, milliseconds."
+    },
+    "connection-timeout": {
+      "name": "connectionTimeout",
+      "note": "Advanced configuration. Integer, milliseconds."
+    },
+    "reconnect-strategy": {
+      "name": "reconnectStrategy",
+      "note": "`BackoffStrategy{numOfRetries, factor, exponentBase, jitterPercent}`."
+    },
+    "inflight-requests-limit": {
+      "name": "inflightRequestsLimit"
+    },
+    "circuit-breaker": {
+      "name": "clientCircuitBreakerConfiguration"
+    },
+    "recovery-requests-queue-size": {
+      "name": "recoveryRequestsQueueSize"
+    },
+    "use-tls": {
+      "name": "useTLS"
+    },
+    "insecure-tls": {
+      "name": "tlsAdvancedConfiguration.useInsecureTLS",
+      "note": "Advanced configuration."
+    },
+    "root-certificates": {
+      "name": "rootCertificates",
+      "note": "`byte[]`."
+    },
+    "mutual-tls": {
+      "name": "clientCertificate / clientKey",
+      "note": "Or `clientCertPath` / `clientKeyPath` with `certReloadIntervalSeconds`."
+    },
+    "credentials": {
+      "name": "credentials",
+      "note": "`ServerCredentials` with password, username, and `iamConfig`."
+    },
+    "read-strategy": {
+      "name": "readFrom",
+      "note": "`ReadFrom` enum."
+    },
+    "client-az": {
+      "name": "clientAZ"
+    },
+    "periodic-checks": {
+      "name": "periodicChecks",
+      "note": "Advanced configuration. `PeriodicChecksStatus` or `PeriodicChecksManualInterval{durationInSec}`."
+    },
+    "refresh-topology-from-initial-nodes": {
+      "name": "refreshTopologyFromInitialNodes",
+      "note": "Advanced configuration."
+    },
+    "search-coordinator": {
+      "name": "searchCoordinator"
+    },
+    "pubsub-subscriptions": {
+      "name": "subscriptionConfiguration",
+      "note": "`StandaloneSubscriptionConfiguration` or `ClusterSubscriptionConfiguration`."
+    },
+    "pubsub-reconciliation-interval": {
+      "name": "pubsubReconciliationIntervalMs",
+      "note": "Advanced configuration. Must be greater than 0."
+    },
+    "compression": {
+      "name": "compressionConfiguration",
+      "note": "`enabled` defaults to true; `maxDecompressedSize` null uses the core default of 512 MB."
+    },
+    "client-side-cache": {
+      "name": "clientSideCache"
+    },
+    "address-resolver": {
+      "name": "addressResolver"
+    },
+    "advanced-configuration": {
+      "name": "advancedConfiguration"
+    },
+    "tcp-nodelay": {
+      "name": "tcpNoDelay",
+      "note": "Advanced configuration. `Boolean`; core default is true."
+    },
+    "rdma": "not_available",
+    "default-decoder": "not_available"
+  }
+}

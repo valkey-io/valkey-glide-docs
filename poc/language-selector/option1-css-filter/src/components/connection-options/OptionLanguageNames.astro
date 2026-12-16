@@ -1,0 +1,55 @@
+---
+/**
+ * Full matrix for one option: one row per GLIDE client with the exact
+ * identifier. Unavailable options show a dash; per-language defaults and
+ * semantic differences appear as small text.
+ */
+import { splitInlineCode } from '../../lib/inline-code';
+import type { LanguageRow } from '../../lib/connection-options';
+
+interface Props {
+	rows: LanguageRow[];
+}
+
+const { rows } = Astro.props;
+---
+
+<table class="option-language-names">
+	<thead>
+		<tr>
+			<th>Client</th>
+			<th>Name</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			rows.map((row) => (
+				<tr>
+					<td>{row.displayName}</td>
+					<td>
+						{row.name ? (
+							<>
+								<code>{row.name}</code>
+								{row.default && <small> (default {row.default})</small>}
+								{row.note && (
+									<>
+										<br />
+										<small>
+											{splitInlineCode(row.note).map((segment) =>
+												segment.isCode ? <code>{segment.text}</code> : segment.text,
+											)}
+										</small>
+									</>
+								)}
+							</>
+						) : (
+							<span title="Not available" aria-label="Not available">
+								➖
+							</span>
+						)}
+					</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>

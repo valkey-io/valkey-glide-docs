@@ -1,0 +1,336 @@
+{
+  "groups": {
+    "connection": {
+      "displayName": "Connection",
+      "description": "Where and how the client connects.",
+      "options": {
+        "addresses": {
+          "displayName": "Addresses",
+          "description": "Server addresses used to connect; cluster clients use them as seed nodes.",
+          "type": "list of host/port",
+          "default": "localhost:6379 (Python NodeAddress)",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/client-initialization/"
+        },
+        "database-id": {
+          "displayName": "Database ID",
+          "description": "Numeric database selected after connecting.",
+          "type": "integer",
+          "default": "0",
+          "scope": "both",
+          "advanced": false
+        },
+        "protocol-version": {
+          "displayName": "Protocol version",
+          "description": "RESP protocol version used for the connection.",
+          "type": "RESP2 | RESP3",
+          "default": "RESP3",
+          "scope": "both",
+          "advanced": false
+        },
+        "client-name": {
+          "displayName": "Client name",
+          "description": "Name reported to the server for this connection (`CLIENT SETNAME`).",
+          "type": "string",
+          "default": "unset",
+          "scope": "both",
+          "advanced": false
+        },
+        "lib-name": {
+          "displayName": "Library name",
+          "description": "Overrides the library name reported by `CLIENT INFO`.",
+          "type": "string",
+          "default": "Per-client default (for example `GlideJava`)",
+          "scope": "both",
+          "advanced": false,
+          "docs": "#client-library-identification"
+        },
+        "client-info-tag": {
+          "displayName": "Client info tag",
+          "description": "Appends attribution in parentheses to the reported library name.",
+          "type": "string",
+          "default": "unset",
+          "scope": "both",
+          "advanced": false,
+          "docs": "#client-library-identification"
+        },
+        "lazy-connect": {
+          "displayName": "Lazy connect",
+          "description": "Defers establishing connections until the first command.",
+          "type": "boolean",
+          "default": "false",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/configure-lazy-connection/"
+        },
+        "node-discovery-mode": {
+          "displayName": "Node discovery mode",
+          "description": "Controls how a standalone client discovers replicas: STANDARD, STATIC, or DISCOVER_ALL.",
+          "type": "enum",
+          "default": "STANDARD",
+          "scope": "standalone",
+          "advanced": false
+        },
+        "read-only": {
+          "displayName": "Read-only mode",
+          "description": "Connects in read-only mode so write commands are rejected.",
+          "type": "boolean",
+          "default": "false",
+          "scope": "standalone",
+          "advanced": false
+        }
+      }
+    },
+    "timeouts_resilience": {
+      "displayName": "Timeouts & resilience",
+      "description": "Limits and recovery behavior for slow or failing connections.",
+      "options": {
+        "request-timeout": {
+          "displayName": "Request timeout",
+          "description": "Maximum time to wait for a response before a request fails.",
+          "type": "duration",
+          "default": "250 ms",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/timeouts-and-reconnect-strategy/"
+        },
+        "connection-timeout": {
+          "displayName": "Connection timeout",
+          "description": "Maximum time to wait while establishing a connection.",
+          "type": "duration",
+          "default": "2000 ms",
+          "scope": "both",
+          "advanced": true,
+          "docs": "/how-to/connections/timeouts-and-reconnect-strategy/"
+        },
+        "reconnect-strategy": {
+          "displayName": "Reconnect strategy",
+          "description": "Exponential backoff applied when reconnecting after a connection loss.",
+          "type": "backoff strategy",
+          "default": "Core default backoff",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/timeouts-and-reconnect-strategy/"
+        },
+        "inflight-requests-limit": {
+          "displayName": "Inflight requests limit",
+          "description": "Maximum number of concurrent requests the client allows before rejecting new ones.",
+          "type": "integer",
+          "default": "1000",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/limit-inflight-requests/"
+        },
+        "circuit-breaker": {
+          "displayName": "Circuit breaker",
+          "description": "Stops sending requests to a failing node after an error threshold is reached. Disabled unless configured.",
+          "type": "configuration object",
+          "default": "disabled",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/circuit-breaker/"
+        },
+        "recovery-requests-queue-size": {
+          "displayName": "Recovery requests queue size",
+          "description": "Number of requests buffered while the cluster recovers from a topology change. 0 disables the queue.",
+          "type": "integer",
+          "default": "1000",
+          "scope": "cluster",
+          "advanced": false,
+          "docs": "/how-to/connections/recovery-queue/"
+        }
+      }
+    },
+    "tls_authentication": {
+      "displayName": "TLS & authentication",
+      "description": "Transport encryption and identity.",
+      "options": {
+        "use-tls": {
+          "displayName": "Use TLS",
+          "description": "Encrypts the connection with TLS.",
+          "type": "boolean",
+          "default": "false",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/security/tls/"
+        },
+        "insecure-tls": {
+          "displayName": "Insecure TLS",
+          "description": "Skips server certificate verification. Use only for testing.",
+          "type": "boolean",
+          "default": "false",
+          "scope": "both",
+          "advanced": true,
+          "docs": "/how-to/security/tls/"
+        },
+        "root-certificates": {
+          "displayName": "Root certificates",
+          "description": "Custom root CA certificates used to verify the server.",
+          "type": "bytes or path",
+          "default": "system trust store",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/security/tls/"
+        },
+        "mutual-tls": {
+          "displayName": "Mutual TLS",
+          "description": "Client certificate and key for mutual TLS, from bytes or files with optional reload.",
+          "type": "certificate and key",
+          "default": "unset",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/security/tls/"
+        },
+        "credentials": {
+          "displayName": "Credentials",
+          "description": "Username and password, or an IAM configuration, used to authenticate.",
+          "type": "server credentials",
+          "default": "unset",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/security/authentication/"
+        }
+      }
+    },
+    "reads_topology": {
+      "displayName": "Reads & topology",
+      "description": "Where reads are routed and how cluster topology is tracked.",
+      "options": {
+        "read-strategy": {
+          "displayName": "Read strategy",
+          "description": "Selects which nodes serve read commands: primary, replicas, or availability-zone-aware variants.",
+          "type": "enum",
+          "default": "primary",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/read-strategy/"
+        },
+        "client-az": {
+          "displayName": "Client availability zone",
+          "description": "Availability zone of the client, required by the AZ-affinity read strategies.",
+          "type": "string",
+          "default": "unset",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/read-strategy/"
+        },
+        "periodic-checks": {
+          "displayName": "Periodic topology checks",
+          "description": "Background checks that detect cluster topology changes. Enabled by default.",
+          "type": "enabled | disabled | manual interval",
+          "default": "enabled",
+          "scope": "cluster",
+          "advanced": false,
+          "docs": "/how-to/connections/periodic-checks/"
+        },
+        "refresh-topology-from-initial-nodes": {
+          "displayName": "Refresh topology from initial nodes",
+          "description": "Queries the configured seed addresses, not the discovered nodes, when refreshing topology.",
+          "type": "boolean",
+          "default": "false",
+          "scope": "cluster",
+          "advanced": true
+        },
+        "search-coordinator": {
+          "displayName": "Search coordinator",
+          "description": "Enables the search coordinator behavior for Valkey Search on cluster clients.",
+          "type": "boolean",
+          "default": "false",
+          "scope": "cluster",
+          "advanced": false
+        }
+      }
+    },
+    "features": {
+      "displayName": "Features",
+      "description": "Optional client capabilities configured at connection time.",
+      "options": {
+        "pubsub-subscriptions": {
+          "displayName": "Pub/Sub subscriptions",
+          "description": "Subscriptions established when the client connects, with separate configuration types for standalone and cluster.",
+          "type": "subscription configuration",
+          "default": "none",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/publish-and-subscribe-messages/"
+        },
+        "pubsub-reconciliation-interval": {
+          "displayName": "Pub/Sub reconciliation interval",
+          "description": "How often the client reconciles its desired subscriptions with the server state.",
+          "type": "duration",
+          "default": "core default",
+          "scope": "both",
+          "advanced": true,
+          "docs": "/how-to/publish-and-subscribe-messages/"
+        },
+        "compression": {
+          "displayName": "Compression",
+          "description": "Transparently compresses large values before sending them to the server.",
+          "type": "configuration object",
+          "default": "disabled (Java: enabled)",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/compressing-data/"
+        },
+        "client-side-cache": {
+          "displayName": "Client-side cache",
+          "description": "Caches read results in the client, invalidated by server tracking.",
+          "type": "configuration object",
+          "default": "disabled",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/concepts/client-features/client-side-caching/"
+        },
+        "address-resolver": {
+          "displayName": "Address resolver",
+          "description": "Maps addresses announced by the cluster to addresses the client can reach.",
+          "type": "callback",
+          "default": "none",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/connections/address-resolver/"
+        }
+      }
+    },
+    "advanced": {
+      "displayName": "Advanced / per-language",
+      "description": "Tuning knobs and options that exist in only some clients.",
+      "options": {
+        "advanced-configuration": {
+          "displayName": "Advanced configuration container",
+          "description": "Container object that groups advanced options in clients that have one. C# and Ruby use flat builder methods or hash keys.",
+          "type": "configuration object",
+          "default": "unset",
+          "scope": "both",
+          "advanced": false
+        },
+        "tcp-nodelay": {
+          "displayName": "TCP_NODELAY",
+          "description": "Disables Nagle's algorithm on client sockets to reduce latency.",
+          "type": "boolean",
+          "default": "true",
+          "scope": "both",
+          "advanced": true
+        },
+        "rdma": {
+          "displayName": "RDMA",
+          "description": "Experimental RDMA transport; the synchronous client is built with RDMA support.",
+          "type": "configuration object",
+          "default": "disabled",
+          "scope": "both",
+          "advanced": false,
+          "docs": "/how-to/rdma-transfers/"
+        },
+        "default-decoder": {
+          "displayName": "Default decoder",
+          "description": "Default decoder applied to command replies.",
+          "type": "decoder",
+          "default": "unset",
+          "scope": "both",
+          "advanced": false
+        }
+      }
+    }
+  }
+}

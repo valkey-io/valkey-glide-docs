@@ -1,0 +1,11 @@
+---
+/**
+ * Starlight `SocialIcons` component override: renders the global language
+ * picker in the site header next to the default social icons.
+ */
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import LanguagePicker from './LanguagePicker.astro';
+---
+
+<LanguagePicker />
+<Default><slot /></Default>

@@ -1,0 +1,45 @@
+---
+/**
+ * Wraps content that only applies to specific client languages.
+ * Renders a `data-client-section` container that the global CSS filter
+ * hides when the reader's selected language is not in `langs`.
+ * Throws at build time on unknown languages or headings in the slot,
+ * since headings inside hidden sections create dead table-of-contents links.
+ */
+import { CLIENT_LANGUAGES, type ClientLanguageKey } from '../lib/client-languages';
+
+interface Props {
+	langs: ClientLanguageKey[];
+}
+
+const { langs } = Astro.props;
+
+if (!Array.isArray(langs) || langs.length === 0) {
+	throw new Error('<ClientSection> requires a non-empty `langs` array.');
+}
+
+const unknownLangs = langs.filter((lang) => !(lang in CLIENT_LANGUAGES));
+if (unknownLangs.length > 0) {
+	throw new Error(
+		`<ClientSection> received unknown langs: ${unknownLangs.join(', ')}. ` +
+			`Known: ${Object.keys(CLIENT_LANGUAGES).join(', ')}.`,
+	);
+}
+
+const slotHtml = await Astro.slots.render('default');
+if (/<h[1-6][\s>]/i.test(slotHtml)) {
+	throw new Error(
+		'<ClientSection> content must not contain headings (h1-h6): ' +
+			'headings inside hidden sections create dead table-of-contents links.',
+	);
+}
+
+const badgeLabels = langs.map((lang) => CLIENT_LANGUAGES[lang]).join(', ');
+---
+
+<div data-client-section data-langs={langs.join(' ')}>
+	<p class="client-section-badge" aria-label={`Applies to: ${badgeLabels}`}>
+		Applies to: {badgeLabels}
+	</p>
+	<Fragment set:html={slotHtml} />
+</div>

@@ -1,0 +1,64 @@
+/* Language-independent base rules. The per-language filter rules (section
+   hiding, Var variant display) are derived from the language map and injected
+   as a head <style> in astro.config.mjs.
+   No data-client-lang attribute on <html> means no selection: sections all
+   visible, Vars showing their default variant. */
+[data-client-section] {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.5rem;
+	padding: 0 1rem 1rem;
+	margin-top: 1.5rem;
+}
+
+/* Inline variable names (<Var>): exactly one variant span is visible.
+   No selection -> the default (snake_case) variant; otherwise the span
+   whose data-langs contains the selected language. */
+[data-client-var] > span {
+	display: none;
+}
+
+html:not([data-client-lang]) [data-client-var] > span[data-var-default] {
+	display: inline;
+}
+
+.language-picker {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-2);
+}
+
+.language-picker select {
+	background: var(--sl-color-black);
+	color: var(--sl-color-white);
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.25rem;
+	padding: 0.25rem 0.5rem;
+}
+
+/* Connection-options reference page. */
+.option-not-available {
+	font-style: italic;
+	color: var(--sl-color-gray-3);
+}
+
+.connection-option details {
+	margin-top: 0.5rem;
+}
+
+.connection-option summary {
+	cursor: pointer;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+}
+
+.client-section-badge {
+	display: inline-block;
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	color: var(--sl-color-text-accent);
+	background: var(--sl-color-accent-low);
+	border-radius: 0.25rem;
+	padding: 0.125rem 0.5rem;
+}

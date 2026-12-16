@@ -1,0 +1,51 @@
+---
+/**
+ * Per-option detail sections for one catalog group: an anchored heading that
+ * renders the selected language's identifier, the description, the default
+ * (with language-scoped variants), a full-matrix disclosure, and a details
+ * link. Headings rendered here do not appear in Starlight's right-hand table
+ * of contents (documented limitation of generated headings).
+ */
+import { splitInlineCode } from '../../lib/inline-code';
+import { getGroupOptions, getLanguageRows } from '../../lib/connection-options';
+import OptionName from './OptionName.astro';
+import OptionDefault from './OptionDefault.astro';
+import OptionLanguageNames from './OptionLanguageNames.astro';
+
+interface Props {
+	groupKey: string;
+}
+
+const { groupKey } = Astro.props;
+const groupOptions = getGroupOptions(groupKey);
+
+const scopeLabels = { standalone: 'standalone clients', cluster: 'cluster clients', both: 'standalone and cluster clients' } as const;
+---
+
+{
+	groupOptions.map((option) => (
+		<section class="connection-option">
+			<h3 id={`option-${option.key}`}>
+				<OptionName optionKey={option.key} displayName={option.displayName} />
+			</h3>
+			<p>
+				{splitInlineCode(option.description).map((segment) =>
+					segment.isCode ? <code>{segment.text}</code> : segment.text,
+				)}
+			</p>
+			<p>
+				Default: <OptionDefault optionKey={option.key} />. Applies to {scopeLabels[option.scope]}.
+				{option.advanced && ' Set through the advanced configuration object in some clients.'}
+			</p>
+			<details>
+				<summary>All languages</summary>
+				<OptionLanguageNames rows={getLanguageRows(option.key)} />
+			</details>
+			{option.docs && (
+				<p>
+					Details: see the <a href={option.docs}>how-to guide</a>.
+				</p>
+			)}
+		</section>
+	))
+}

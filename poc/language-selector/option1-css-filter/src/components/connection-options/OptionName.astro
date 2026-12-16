@@ -1,0 +1,21 @@
+---
+/**
+ * Per-option identifier that renders in the selected language's exact
+ * spelling, driven by the per-language data manifests.
+ * No selection shows the canonical option display name (`data-var-default`);
+ * a selection shows that language's identifier as code, or an italic
+ * "not available" marker when the language lacks the option. Languages
+ * sharing a spelling collapse into one span.
+ */
+import { getNameVariants } from '../../lib/connection-options';
+
+interface Props {
+	optionKey: string;
+	displayName: string;
+}
+
+const { optionKey, displayName } = Astro.props;
+const nameVariants = getNameVariants(optionKey);
+---
+
+<span data-client-var data-option-name><span data-var-default>{displayName}</span>{nameVariants.map((variant) => variant.name ? <span data-langs={variant.langs.join(' ')}><code>{variant.name}</code></span> : <span data-langs={variant.langs.join(' ')} class="option-not-available">{displayName} (not available)</span>)}</span>

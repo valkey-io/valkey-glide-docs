@@ -1,0 +1,115 @@
+{
+  "language": "go",
+  "displayName": "Go",
+  "options": {
+    "addresses": {
+      "name": "WithAddress"
+    },
+    "database-id": {
+      "name": "WithDatabaseId"
+    },
+    "protocol-version": "not_available",
+    "client-name": {
+      "name": "WithClientName"
+    },
+    "lib-name": {
+      "name": "WithLibName"
+    },
+    "client-info-tag": {
+      "name": "WithClientInfoTag"
+    },
+    "lazy-connect": {
+      "name": "WithLazyConnect"
+    },
+    "node-discovery-mode": {
+      "name": "WithNodeDiscoveryMode"
+    },
+    "read-only": {
+      "name": "WithReadOnly"
+    },
+    "request-timeout": {
+      "name": "WithRequestTimeout",
+      "note": "Takes `time.Duration`. Default not verified."
+    },
+    "connection-timeout": {
+      "name": "WithConnectionTimeout",
+      "note": "Advanced configuration. Takes `time.Duration`."
+    },
+    "reconnect-strategy": {
+      "name": "WithReconnectStrategy",
+      "note": "Create with `NewBackoffStrategy(numOfRetries, factor, exponentBase)`."
+    },
+    "inflight-requests-limit": {
+      "name": "WithInflightRequestsLimit",
+      "note": "Takes `uint32`. Default not verified."
+    },
+    "circuit-breaker": {
+      "name": "WithClientCircuitBreaker"
+    },
+    "recovery-requests-queue-size": {
+      "name": "WithRecoveryRequestsQueueSize",
+      "note": "Takes `uint32`."
+    },
+    "use-tls": {
+      "name": "WithUseTLS"
+    },
+    "insecure-tls": {
+      "name": "WithInsecureTLS",
+      "note": "Sets `TlsConfiguration.UseInsecureTLS`; passed through advanced `WithTlsConfiguration`."
+    },
+    "root-certificates": {
+      "name": "RootCertificates",
+      "note": "`[]byte`."
+    },
+    "mutual-tls": {
+      "name": "WithMutualTLS / WithMutualTLSFromFiles"
+    },
+    "credentials": {
+      "name": "WithCredentials",
+      "note": "Create with `NewServerCredentials`, `NewServerCredentialsWithDefaultUsername`, or `NewServerCredentialsWithIam`."
+    },
+    "read-strategy": {
+      "name": "WithReadFrom"
+    },
+    "client-az": {
+      "name": "WithClientAZ"
+    },
+    "periodic-checks": {
+      "name": "WithPeriodicChecks",
+      "note": "Advanced configuration. Takes `PeriodicChecksEnabled{}`, `PeriodicChecksDisabled{}`, or `PeriodicChecksManualInterval{DurationInSec}`."
+    },
+    "refresh-topology-from-initial-nodes": {
+      "name": "WithRefreshTopologyFromInitialNodes",
+      "note": "Advanced configuration."
+    },
+    "search-coordinator": {
+      "name": "WithSearchCoordinator"
+    },
+    "pubsub-subscriptions": {
+      "name": "WithSubscriptionConfig",
+      "note": "Takes `*StandaloneSubscriptionConfig` or `*ClusterSubscriptionConfig`."
+    },
+    "pubsub-reconciliation-interval": {
+      "name": "WithPubSubReconciliationIntervalMs",
+      "note": "Advanced configuration."
+    },
+    "compression": {
+      "name": "WithCompressionConfiguration"
+    },
+    "client-side-cache": {
+      "name": "WithClientSideCache"
+    },
+    "address-resolver": {
+      "name": "WithAddressResolver"
+    },
+    "advanced-configuration": {
+      "name": "WithAdvancedConfiguration"
+    },
+    "tcp-nodelay": {
+      "name": "WithTcpNoDelay",
+      "note": "Advanced configuration. Takes `*bool`."
+    },
+    "rdma": "not_available",
+    "default-decoder": "not_available"
+  }
+}

@@ -1,0 +1,28 @@
+---
+/**
+ * Inline variable name rendered in the selected client language's naming
+ * convention. All variants are emitted at build time; the CSS filter shows
+ * the one matching `html[data-client-lang]`. With no selection, the default
+ * variant (`data-var-default`, the snake_case/Python form) is shown.
+ *
+ * Usage in prose: set <Var name="client_timeout" /> before connecting.
+ * `name` accepts a canonical snake_case or camelCase identifier.
+ */
+import { CASE_STYLES, CLIENT_LANGUAGE_KEYS, formatIdentifier } from '../lib/client-languages';
+
+interface Props {
+	name: string;
+}
+
+const { name } = Astro.props;
+
+const variantToLangs = new Map<string, string[]>();
+for (const languageKey of CLIENT_LANGUAGE_KEYS) {
+	const variant = formatIdentifier(name, CASE_STYLES[languageKey]);
+	variantToLangs.set(variant, [...(variantToLangs.get(variant) ?? []), languageKey]);
+}
+
+const defaultVariant = formatIdentifier(name, 'snake');
+---
+
+<code data-client-var>{[...variantToLangs].map(([variant, langs]) => (<span data-langs={langs.join(' ')} data-var-default={variant === defaultVariant ? '' : undefined}>{variant}</span>))}</code>

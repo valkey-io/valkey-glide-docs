@@ -1,0 +1,100 @@
+---
+/**
+ * Global client-language selector built from the shared language map.
+ * Changing it persists the selection to Starlight's synced-tabs storage,
+ * updates the `data-client-lang` attribute, and switches visible code tabs
+ * without stealing focus or scroll position. It follows selection changes
+ * made via code tabs or other browser tabs through `client-lang-change`
+ * events dispatched by the head script.
+ */
+import { CLIENT_LANGUAGES } from '../lib/client-languages';
+
+const languageEntries = Object.entries(CLIENT_LANGUAGES);
+---
+
+<label class="language-picker">
+	<span>Language</span>
+	<select data-language-picker>
+		<option value="">All</option>
+		{languageEntries.map(([key, label]) => <option value={key}>{label}</option>)}
+	</select>
+</label>
+
+<script is:inline>
+	// Pre-paint: reflect the persisted selection before the select first renders.
+	(() => {
+		const picker = document.currentScript.previousElementSibling.querySelector('select');
+		const synchronizer = window.clientLanguageSync;
+		if (!picker || !synchronizer) return;
+		try {
+			const storedLabel = localStorage.getItem(synchronizer.storageKey);
+			const storedKey = synchronizer.labelToKey[storedLabel];
+			if (storedKey) picker.value = storedKey;
+		} catch {}
+	})();
+</script>
+
+<script>
+	type LanguageSync = {
+		storageKey: string;
+		labelToKey: Record<string, string>;
+		applyLabel: (label: string) => void;
+	};
+	const synchronizer = (window as typeof window & { clientLanguageSync: LanguageSync })
+		.clientLanguageSync;
+	const pickers = [...document.querySelectorAll<HTMLSelectElement>('[data-language-picker]')];
+	const keyToLabel = Object.fromEntries(
+		Object.entries(synchronizer.labelToKey).map(([label, key]) => [key, label]),
+	);
+
+	// Starlight's own activation path (click/keydown) calls focus() and scrollTo();
+	// switchTab with shouldSync=false skips both, plus persistence we do ourselves.
+	// Fallback for a future Starlight without a public switchTab: click and restore.
+	const activateTabWithoutFocusSteal = (tabsRoot: Element, tab: HTMLElement, index: number) => {
+		const switchTab = (tabsRoot as { switchTab?: Function }).switchTab;
+		if (typeof switchTab === 'function') {
+			switchTab.call(tabsRoot, tab, index, false);
+			return;
+		}
+		const previousFocus = document.activeElement;
+		const { scrollX, scrollY } = window;
+		tab.click();
+		if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+		window.scrollTo(scrollX, scrollY);
+	};
+
+	const syncVisibleTabs = (label: string) => {
+		for (const tabsRoot of document.querySelectorAll('starlight-tabs[data-sync-key="lang"]')) {
+			const tabs = [...tabsRoot.querySelectorAll<HTMLElement>('[role="tab"]')];
+			const targetIndex = tabs.findIndex((tab) => tab.textContent?.trim() === label);
+			if (targetIndex < 0) continue;
+			if (tabs[targetIndex]!.getAttribute('aria-selected') === 'true') continue;
+			activateTabWithoutFocusSteal(tabsRoot, tabs[targetIndex]!, targetIndex);
+		}
+	};
+
+	const handlePickerChange = (event: Event) => {
+		const languageKey = (event.target as HTMLSelectElement).value;
+		if (!languageKey) {
+			delete document.documentElement.dataset.clientLang;
+			try {
+				localStorage.removeItem(synchronizer.storageKey);
+			} catch {}
+			return;
+		}
+		const label = keyToLabel[languageKey]!;
+		try {
+			localStorage.setItem(synchronizer.storageKey, label);
+		} catch {}
+		synchronizer.applyLabel(label);
+		syncVisibleTabs(label);
+	};
+
+	for (const picker of pickers) picker.addEventListener('change', handlePickerChange);
+
+	// Follow selections made via code tabs, other pickers, or other browser tabs.
+	document.addEventListener('client-lang-change', (event) => {
+		const languageKey = (event as CustomEvent<{ key: string }>).detail.key;
+		for (const picker of pickers) picker.value = languageKey;
+	});
+</script>

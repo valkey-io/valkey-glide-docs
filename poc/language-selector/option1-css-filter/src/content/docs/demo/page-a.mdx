@@ -1,0 +1,82 @@
+---
+title: 'Page A: Language sections'
+description: Synced code tabs plus language-specific sections filtered by the selected client language.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import ClientSection from '../../../components/ClientSection.astro';
+import Var from '../../../components/Var.astro';
+
+Pick a language in the code tabs below. The choice persists across reloads and
+pages, and sections that do not apply to it are hidden.
+
+Inline variable names follow the selection too: set <Var name="client_timeout" />
+and <Var name="max_retry_count" /> before connecting, then check
+<Var name="connection_status" /> once the client is ready.
+
+## Connect to the server
+
+<Tabs syncKey="lang">
+  <TabItem label="Java">
+    ```java
+    GlideClient client = GlideClient.createClient(config).get();
+    client.set("key", "value").get();
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    client = await GlideClient.create(config)
+    await client.set("key", "value")
+    ```
+  </TabItem>
+  <TabItem label="Node">
+    ```ts
+    const client = await GlideClient.createClient(config);
+    await client.set('key', 'value');
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    client, err := glide.NewClient(config)
+    client.Set(ctx, "key", "value")
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    var client = await GlideClient.CreateClient(config);
+    await client.Set("key", "value");
+    ```
+  </TabItem>
+  <TabItem label="PHP">
+    ```php
+    $client = GlideClient::createClient($config);
+    $client->set('key', 'value');
+    ```
+  </TabItem>
+  <TabItem label="Ruby">
+    ```ruby
+    client = GlideClient.create(config)
+    client.set("key", "value")
+    ```
+  </TabItem>
+</Tabs>
+
+## Language-specific notes
+
+<ClientSection langs={['java']}>
+  **Java only.** The Java client returns `CompletableFuture` values; call
+  `.get()` to block, or compose futures asynchronously. Tune
+  <Var name="request_timeout" /> in the client configuration.
+</ClientSection>
+
+<ClientSection langs={['node', 'python']}>
+  **Node and Python only.** Both clients are promise-based: `await` every
+  command and wrap calls in `try`/`catch` for error handling.
+</ClientSection>
+
+<ClientSection langs={['ruby', 'php']}>
+  **Ruby and PHP only.** Both clients are synchronous: every command blocks
+  until the server replies, so no awaiting is needed.
+</ClientSection>
+
+This closing paragraph has no language restriction, so it is always visible.

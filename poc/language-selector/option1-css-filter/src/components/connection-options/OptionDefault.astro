@@ -1,0 +1,19 @@
+---
+/**
+ * Per-option default value that renders the selected language's default when
+ * it differs from the common one (e.g. Ruby request timeout 5.0 s vs 250 ms).
+ * No selection shows the common default (`data-var-default`); unavailable
+ * languages show an em dash. Uniform defaults render as plain code with no
+ * variant spans to keep the DOM small.
+ */
+import { getDefaultVariants } from '../../lib/connection-options';
+
+interface Props {
+	optionKey: string;
+}
+
+const { optionKey } = Astro.props;
+const { common, variants, uniform } = getDefaultVariants(optionKey);
+---
+
+{uniform ? <code>{common}</code> : <span data-client-var data-option-default><span data-var-default><code>{common}</code></span>{variants.map((variant) => variant.value === '—' ? <span data-langs={variant.langs.join(' ')}>—</span> : <span data-langs={variant.langs.join(' ')}><code>{variant.value}</code></span>)}</span>}

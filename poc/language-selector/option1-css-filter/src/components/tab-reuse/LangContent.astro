@@ -1,0 +1,43 @@
+---
+/**
+ * Tab-reuse approach (option 2): per-language content block with a hidden
+ * tablist.
+ *
+ * Wraps Starlight's own `<Tabs syncKey="lang">` so language sections take part
+ * in Starlight tab syncing and localStorage persistence
+ * (`starlight-synced-tabs__lang`), while CSS hides the inline tab labels.
+ * Selection is driven by the global header picker, which switches every
+ * `syncKey="lang"` group on the page, hidden ones included.
+ *
+ * Usage:
+ * <LangContent>
+ *   <TabItem label="Java">Java-specific prose…</TabItem>
+ *   <TabItem label="Python">Python-specific prose…</TabItem>
+ * </LangContent>
+ */
+import { Tabs } from '@astrojs/starlight/components';
+---
+
+<div data-lang-content>
+  <Tabs syncKey="lang">
+    <slot />
+  </Tabs>
+</div>
+
+<style is:global>
+  /*
+   * Tab-reuse approach styles, scoped to [data-lang-content].
+   * ROUGH EDGE: these selectors target Starlight-internal markup rendered by
+   * its Tabs component (`<starlight-tabs>` custom element and the
+   * `.tablist-wrapper` div around the `role="tablist"` ul). Neither is a
+   * documented public API; a Starlight upgrade can rename them silently.
+   */
+  [data-lang-content] starlight-tabs > .tablist-wrapper {
+    display: none;
+  }
+  /* Starlight adds `margin-top: 1rem` to panels that follow a tablist; with
+     the tablist hidden that gap looks like a random indent, so remove it. */
+  [data-lang-content] starlight-tabs > [role='tabpanel'] {
+    margin-top: 0;
+  }
+</style>

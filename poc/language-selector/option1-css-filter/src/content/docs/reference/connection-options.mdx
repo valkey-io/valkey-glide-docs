@@ -1,0 +1,258 @@
+---
+title: Connection Options
+description: Every Valkey GLIDE connection option with its default, standalone or cluster scope, and exact name in each client language.
+---
+
+import ClientSection from '../../../components/ClientSection.astro';
+import ConnectionOptionTable from '../../../components/connection-options/ConnectionOptionTable.astro';
+import OptionSections from '../../../components/connection-options/OptionSections.astro';
+import { getGroupOptions } from '../../../lib/connection-options';
+
+Every GLIDE client exposes the same set of connection options under
+language-specific names. This page lists each option with its default, whether
+it applies to standalone clients, cluster clients, or both, and its exact
+identifier in each client. Pick a language in the header to see only that
+client's identifiers, defaults, and examples; the per-option "All languages"
+disclosure keeps the full matrix available. For tuning guidance, follow the
+"Details" links.
+
+:::note
+Per-option headings are generated from data and do not appear in the
+right-hand table of contents; the group headings do. Use the stable
+`#option-<key>` anchors to link to an option.
+:::
+
+## Legend
+
+| Symbol | Meaning |
+| ------ | ------- |
+| Standalone | The option applies only to standalone clients. |
+| Cluster | The option applies only to cluster clients. |
+| Both | The option applies to standalone and cluster clients. |
+| adv. | In some clients the option sits inside the advanced configuration object. |
+| ➖ | The client does not provide the option. |
+
+Defaults shown in the summary tables are the common default. With a language
+selected, each option section shows that client's default, and summary rows
+for options the client lacks are dimmed.
+
+## Connection
+
+<ConnectionOptionTable options={getGroupOptions('connection')} />
+
+<ClientSection langs={['java']}>
+  ```java
+  GlideClientConfiguration config =
+          GlideClientConfiguration.builder()
+                  .address(
+                          NodeAddress.builder()
+                                  .host("localhost")
+                                  .port(6379)
+                                  .build())
+                  .databaseId(1)
+                  .clientName("my-app")
+                  .lazyConnect(true)
+                  .build();
+  ```
+</ClientSection>
+
+<ClientSection langs={['python']}>
+  ```python
+  from glide import GlideClientConfiguration, NodeAddress
+
+  config = GlideClientConfiguration(
+      addresses=[NodeAddress("localhost", 6379)],
+      database_id=1,
+      client_name="my-app",
+      lazy_connect=True,
+  )
+  ```
+</ClientSection>
+
+<ClientSection langs={['node']}>
+  ```typescript
+  import { GlideClientConfiguration } from "@valkey/valkey-glide";
+
+  const config: GlideClientConfiguration = {
+      addresses: [{ host: "localhost", port: 6379 }],
+      databaseId: 1,
+      clientName: "my-app",
+      lazyConnect: true,
+  };
+  ```
+</ClientSection>
+
+<ClientSection langs={['go']}>
+  ```go
+  clientConfig := config.NewClientConfiguration().
+      WithAddress(&config.NodeAddress{Host: "localhost", Port: 6379}).
+      WithDatabaseId(1).
+      WithClientName("my-app").
+      WithLazyConnect(true)
+  ```
+</ClientSection>
+
+<ClientSection langs={['csharp']}>
+  ```csharp
+  using Valkey.Glide;
+  using static Valkey.Glide.ConnectionConfiguration;
+
+  var config = new StandaloneClientConfigurationBuilder()
+      .WithAddress("localhost", 6379)
+      .WithDatabaseId(1)
+      .WithClientName("my-app")
+      .WithLazyConnect(true)
+      .Build();
+  ```
+</ClientSection>
+
+<ClientSection langs={['php']}>
+  ```php
+  $client = new ValkeyGlide();
+  $client->connect(
+      addresses: [['host' => 'localhost', 'port' => 6379]],
+      database_id: 1,
+      client_name: 'my-app',
+      lazy_connect: true
+  );
+  ```
+</ClientSection>
+
+<ClientSection langs={['ruby']}>
+  ```ruby
+  client = Valkey.new(
+    host: "localhost",
+    port: 6379,
+    db: 1,
+    client_name: "my-app",
+    lazy_connect: true
+  )
+  ```
+</ClientSection>
+
+<OptionSections groupKey="connection" />
+
+## Timeouts and resilience
+
+<ConnectionOptionTable options={getGroupOptions('timeouts_resilience')} />
+
+The example sets a one-second request timeout and a five-second connection
+timeout. Ruby takes both values in seconds.
+
+<ClientSection langs={['java']}>
+  ```java
+  GlideClientConfiguration config =
+          GlideClientConfiguration.builder()
+                  .address(
+                          NodeAddress.builder()
+                                  .host("localhost")
+                                  .port(6379)
+                                  .build())
+                  .requestTimeout(1000)
+                  .advancedConfiguration(
+                          AdvancedGlideClientConfiguration.builder()
+                                  .connectionTimeout(5000)
+                                  .build())
+                  .build();
+  ```
+</ClientSection>
+
+<ClientSection langs={['python']}>
+  ```python
+  from glide import (
+      AdvancedGlideClientConfiguration,
+      GlideClientConfiguration,
+      NodeAddress,
+  )
+
+  config = GlideClientConfiguration(
+      addresses=[NodeAddress("localhost", 6379)],
+      request_timeout=1000,
+      advanced_config=AdvancedGlideClientConfiguration(connection_timeout=5000),
+  )
+  ```
+</ClientSection>
+
+<ClientSection langs={['node']}>
+  ```typescript
+  import { GlideClientConfiguration } from "@valkey/valkey-glide";
+
+  const config: GlideClientConfiguration = {
+      addresses: [{ host: "localhost", port: 6379 }],
+      requestTimeout: 1000,
+      advancedConfiguration: { connectionTimeout: 5000 },
+  };
+  ```
+</ClientSection>
+
+<ClientSection langs={['go']}>
+  ```go
+  clientConfig := config.NewClientConfiguration().
+      WithAddress(&config.NodeAddress{Host: "localhost", Port: 6379}).
+      WithRequestTimeout(1000 * time.Millisecond).
+      WithAdvancedConfiguration(
+          config.NewAdvancedClientConfiguration().
+              WithConnectionTimeout(5000 * time.Millisecond))
+  ```
+</ClientSection>
+
+<ClientSection langs={['csharp']}>
+  ```csharp
+  using Valkey.Glide;
+  using static Valkey.Glide.ConnectionConfiguration;
+
+  var config = new StandaloneClientConfigurationBuilder()
+      .WithAddress("localhost", 6379)
+      .WithRequestTimeout(TimeSpan.FromMilliseconds(1000))
+      .WithConnectionTimeout(TimeSpan.FromMilliseconds(5000))
+      .Build();
+  ```
+</ClientSection>
+
+<ClientSection langs={['php']}>
+  ```php
+  $client = new ValkeyGlide();
+  $client->connect(
+      addresses: [['host' => 'localhost', 'port' => 6379]],
+      request_timeout: 1000,
+      advanced_config: ['connection_timeout' => 5000]
+  );
+  ```
+</ClientSection>
+
+<ClientSection langs={['ruby']}>
+  ```ruby
+  client = Valkey.new(
+    host: "localhost",
+    port: 6379,
+    timeout: 1.0,
+    connect_timeout: 5.0
+  )
+  ```
+</ClientSection>
+
+<OptionSections groupKey="timeouts_resilience" />
+
+## TLS and authentication
+
+<ConnectionOptionTable options={getGroupOptions('tls_authentication')} />
+
+<OptionSections groupKey="tls_authentication" />
+
+## Reads and topology
+
+<ConnectionOptionTable options={getGroupOptions('reads_topology')} />
+
+<OptionSections groupKey="reads_topology" />
+
+## Features
+
+<ConnectionOptionTable options={getGroupOptions('features')} />
+
+<OptionSections groupKey="features" />
+
+## Advanced and per-language options
+
+<ConnectionOptionTable options={getGroupOptions('advanced')} />
+
+<OptionSections groupKey="advanced" />

@@ -1,0 +1,110 @@
+{
+  "language": "php",
+  "displayName": "PHP",
+  "options": {
+    "addresses": {
+      "name": "addresses",
+      "note": "Or `host` and `port` on `connect()`. Cluster also accepts `name` and `seeds`."
+    },
+    "database-id": {
+      "name": "database_id",
+      "note": "Accepted by standalone `connect()` and the cluster constructor."
+    },
+    "protocol-version": "not_available",
+    "client-name": {
+      "name": "client_name"
+    },
+    "lib-name": {
+      "name": "lib_name",
+      "note": "Default is `GlidePHP`."
+    },
+    "client-info-tag": {
+      "name": "client_info_tag"
+    },
+    "lazy-connect": {
+      "name": "lazy_connect"
+    },
+    "node-discovery-mode": {
+      "name": "node_discovery_mode"
+    },
+    "read-only": "not_available",
+    "request-timeout": {
+      "name": "request_timeout",
+      "note": "Milliseconds, or `timeout` in seconds (PHPRedis-style). Default not stated."
+    },
+    "connection-timeout": {
+      "name": "connection_timeout",
+      "note": "Advanced configuration array key."
+    },
+    "reconnect-strategy": {
+      "name": "reconnect_strategy",
+      "note": "Keys `num_of_retries`, `factor`, `exponent_base`, `jitter_percent`."
+    },
+    "inflight-requests-limit": "not_available",
+    "circuit-breaker": {
+      "name": "circuit_breaker",
+      "note": "Array."
+    },
+    "recovery-requests-queue-size": "not_available",
+    "use-tls": {
+      "name": "use_tls"
+    },
+    "insecure-tls": {
+      "name": "advanced_config['tls_config']['use_insecure_tls']"
+    },
+    "root-certificates": {
+      "name": "tls_config.root_certs",
+      "note": "The `context` option also accepts `verify_peer` and `cafile`."
+    },
+    "mutual-tls": {
+      "name": "tls_config.client_cert / client_key",
+      "note": "Or `client_cert_path` / `client_key_path` with `cert_reload_interval_seconds`."
+    },
+    "credentials": {
+      "name": "credentials",
+      "note": "`['username', 'password']` or an IAM config; IAM requires a username."
+    },
+    "read-strategy": {
+      "name": "read_from",
+      "note": "Integer constant such as `READ_FROM_PRIMARY`."
+    },
+    "client-az": {
+      "name": "client_az"
+    },
+    "periodic-checks": {
+      "name": "periodic_checks",
+      "note": "Cluster constructor argument; integer."
+    },
+    "refresh-topology-from-initial-nodes": {
+      "name": "advanced_config['refresh_topology_from_initial_nodes']"
+    },
+    "search-coordinator": {
+      "name": "search_coordinator",
+      "note": "Cluster only; no effect on standalone."
+    },
+    "pubsub-subscriptions": {
+      "name": "subscribe() / psubscribe() / ssubscribe()",
+      "note": "No connect-time option; subscribe after connecting."
+    },
+    "pubsub-reconciliation-interval": "not_available",
+    "compression": {
+      "name": "compression",
+      "note": "Array. `enabled` defaults to false; `min_compression_size` defaults to 64 (minimum 6); `max_decompressed_size` defaults to 512 MB."
+    },
+    "client-side-cache": {
+      "name": "client_side_cache",
+      "note": "Built with `ClientSideCache::toArray()`."
+    },
+    "address-resolver": {
+      "name": "address_resolver",
+      "note": "Callable returning `['host', 'port']`."
+    },
+    "advanced-configuration": {
+      "name": "advanced_config",
+      "note": "Also takes `otel`."
+    },
+    "tcp-nodelay": "not_available",
+    "rdma": "not_available",
+    "default-decoder": "not_available"
+  }
+}
