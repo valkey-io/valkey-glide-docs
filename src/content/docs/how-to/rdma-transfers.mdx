@@ -76,6 +76,8 @@ Any writable, C-contiguous, non-empty buffer works. GLIDE keeps a reference to i
 
 ## Register GPU memory
 
+GPU memory support was added in Valkey GLIDE 2.7.0.
+
 To have the server read and write CUDA GPU memory directly, with no copy through host memory, create the client with `device_memory=True`:
 
 ```python

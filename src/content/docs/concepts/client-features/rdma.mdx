@@ -29,6 +29,8 @@ Registering is slow (on EFA, roughly 100 ms for 512 MiB), so register a large bl
 
 ### GPU memory
 
+GPU memory support was added in Valkey GLIDE 2.7.0.
+
 With `device_memory=True` in the client's `RdmaConfiguration`, registered memory can be CUDA GPU memory, and the server reads and writes it directly without a copy through host memory.
 The server reaches GPU memory directly and GLIDE synchronizes nothing with the GPU, so the application must order GPU work around each transfer.
 GLIDE can't read GPU memory, so it can't compute or check checksums for it: `rdma_get` returns the server's CRC-32c unverified, and `rdma_set` takes only a checksum you provide or none.
