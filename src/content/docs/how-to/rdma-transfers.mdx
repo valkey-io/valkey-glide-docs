@@ -153,25 +153,22 @@ else:
 
 To have the server check the bytes it read, compute the window's CRC-32c on the GPU and pass it as `checksum=RdmaSetChecksum.Known(crc)`.
 
-* `register_rdma_region` accepts a CUDA `torch.Tensor`, a CuPy array, or any object whose `__dlpack_device__` names a CUDA device and that offers `__cuda_array_interface__`. For a tensor whose dtype has no typestr, such as float8, GLIDE uses `data_ptr()`. The memory must be writable and C-contiguous.
-* Host memory registers the same way with or without `device_memory`.
-* You can register GPU memory from any thread, including one that never used CUDA.
+* `register_rdma_region` accepts a CUDA `torch.Tensor`, a CuPy array, or any object whose `__dlpack_device__` names a CUDA device and that offers `__cuda_array_interface__`. For a tensor whose dtype has no typestr, such as float8, GLIDE uses `data_ptr()`. The memory must be writable and C-contiguous. Host memory registers the same way with or without `device_memory`.
 * A GPU region has no host view: `region.memoryview()` and `window.memoryview()` raise `RdmaError`. Read and write the data through the tensor or array.
 * `rdma_set` on a GPU window takes `RdmaSetChecksum.Skip()` (the default) or `RdmaSetChecksum.Known(crc)`. `Compute()` raises `RdmaError` before anything is sent, and the region stays usable.
 * `rdma_get` returns the server's CRC-32c in `receipt.checksum` without checking the landed bytes against it.
-* Finish GPU work that writes a window before `rdma_set`, for example with `torch.cuda.synchronize()`. Don't touch a window with GPU work while a transfer of it runs. Submit GPU work that reads a window only after `rdma_get` returns. If the device's `CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING` does not cover that work, call `cuFlushGPUDirectRDMAWrites` first.
-* A tensor that requires grad can be registered, but `rdma_get` writes it outside PyTorch, so autograd's version counter does not change. Don't `rdma_get` into storage that a pending backward pass saved.
+* Order GPU work around each transfer. Finish GPU work that writes a window before `rdma_set`, for example with `torch.cuda.synchronize()`. Don't touch a window with GPU work while a transfer of it runs. Submit GPU work that reads a window only after `rdma_get` returns. If the device's `CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING` does not cover that work, call `cuFlushGPUDirectRDMAWrites` first.
+* A tensor that requires grad can be registered. Don't `rdma_get` into storage that a pending backward pass saved.
 * If the tensor's address range, size or layout changes after registration (for example `resize_()`, `set_()` or `transpose_()`), the next transfer raises `RdmaError` before anything is sent. Close the region before changing the tensor's storage, then register the new allocation.
-* Only CUDA device memory is supported. CUDA managed memory (`cudaMallocManaged`) and memory on other devices, such as ROCm, raise `TypeError` before anything is registered.
-* Without `device_memory=True`, registering GPU memory raises `RdmaError`.
-* If the provider doesn't offer GPU memory (FI_HMEM) on the host, creating the client fails with an error naming FI_HMEM. `EfaDirect` offers it on a GPU host whose libfabric was built with CUDA.
-* The first GPU registration loads the CUDA driver, `libcuda.so.1`. If it can't be loaded, registration raises `RdmaError`.
+* A tensor from PyTorch's expandable segments (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) needs libfabric 2.7.0 or later.
 
-:::note
-A tensor from PyTorch's expandable segments (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) can span more than one mapping. Registering one that does needs libfabric 2.7.0 or later and the dmabuf path libfabric takes by default. On libfabric 2.6.0 such a registration fails in `fi_mr_regattr` with `Invalid argument`. GLIDE does not check the libfabric version for this.
-:::
+Failures to expect:
 
-For how GPU transfers work, see [GPU memory](/concepts/client-features/rdma/#gpu-memory).
+* Registering memory that isn't CUDA device memory, such as CUDA managed memory, raises `TypeError` before anything is registered.
+* Registering GPU memory without `device_memory=True` raises `RdmaError`, and so does a first GPU registration that can't load the CUDA driver.
+* Creating a client whose provider doesn't offer GPU memory (`FI_HMEM`) fails with an error naming `FI_HMEM`.
+
+For why GPU memory works this way, and for the full list of requirements, see [GPU memory](/concepts/client-features/rdma/#gpu-memory) and [Requirements and limitations](/concepts/client-features/rdma/#requirements-and-limitations).
 
 ## Transfer from several threads
 

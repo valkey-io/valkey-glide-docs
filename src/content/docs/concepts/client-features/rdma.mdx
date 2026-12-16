@@ -32,10 +32,16 @@ Registering is slow (on EFA, roughly 100 ms for 512 MiB), so register a large bl
 GPU memory support was added in Valkey GLIDE 2.7.0.
 
 With `device_memory=True` in the client's `RdmaConfiguration`, registered memory can be CUDA GPU memory, and the server reads and writes it directly without a copy through host memory.
-The server reaches GPU memory directly and GLIDE synchronizes nothing with the GPU, so the application must order GPU work around each transfer.
-GLIDE can't read GPU memory, so it can't compute or check checksums for it: `rdma_get` returns the server's CRC-32c unverified, and `rdma_set` takes only a checksum you provide or none.
-While registering, GLIDE makes the memory's GPU context current, so any thread can register GPU memory.
-The provider must offer GPU memory (FI_HMEM) on the host.
+The provider must offer GPU memory on the host, which libfabric calls `FI_HMEM`: its capability for memory that belongs to a device such as a GPU.
+While registering, GLIDE makes the memory's GPU context current, so any thread can register GPU memory, including one that never used CUDA.
+
+GLIDE never reads or writes GPU memory, so:
+
+* **Checksums.** GLIDE can't compute or check a checksum for GPU memory. `rdma_get` returns the server's CRC-32c without checking the landed bytes, and `rdma_set` takes only a checksum you computed or none.
+* **Ordering.** The server reaches GPU memory outside CUDA's ordering, and GLIDE synchronizes nothing with the GPU, so the application orders GPU work around each transfer. Writes to a window finish before `rdma_set`, nothing touches a window while a transfer of it runs, and reads of a window start after `rdma_get` returns. On a device where `CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING` doesn't order the landed bytes with that work, call `cuFlushGPUDirectRDMAWrites` first.
+* **Changes to the tensor.** GLIDE registers an address range. Before each transfer it compares the tensor's current address range and device with the registered ones, and refuses the transfer if they differ. Matching ranges don't prove that the registered allocation is still alive, so replacing a tensor's storage, for example with `set_()`, means closing the region and registering the new allocation.
+* **Autograd.** `rdma_get` writes the tensor's storage outside PyTorch, so autograd's version counter does not change. A pending backward pass that saved that storage would silently use the new values.
+
 For code examples, see [Register GPU memory](/how-to/rdma-transfers/#register-gpu-memory).
 
 ### Reading a value
@@ -116,6 +122,6 @@ The fabric reaches the server through a provider:
 * A transfer is refused with `RdmaError` while a `MULTI` is open on the client. Send `EXEC` or `DISCARD` first.
 * `BLOB.RDMA_*` commands can only be sent through the RDMA methods, not as custom commands or inside a batch.
 * GPU memory must be CUDA device memory. CUDA managed memory and memory on other devices, such as ROCm, are refused.
-* GPU memory needs `device_memory=True`, the CUDA driver (`libcuda.so.1`) on the client, and a libfabric built with CUDA whose provider offers FI_HMEM.
+* GPU memory needs `device_memory=True`, the CUDA driver (`libcuda.so.1`, loaded on the first GPU registration) on the client, and a libfabric built with CUDA whose provider offers `FI_HMEM`. `EfaDirect` offers it on a GPU host whose libfabric was built with CUDA.
 * A GPU region has no `memoryview()`, and `rdma_set` refuses `RdmaSetChecksum.Compute()` for it.
-* PyTorch expandable-segment tensors that span more than one mapping need libfabric 2.7.0 or later and the dmabuf path libfabric takes by default.
+* A PyTorch expandable-segment tensor (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) can span more than one mapping. Registering one that does needs libfabric 2.7.0 or later and the DMA-buf path, the Linux mechanism that shares device memory with the network device, which libfabric takes by default. On libfabric 2.6.0 such a registration fails in `fi_mr_regattr` with `Invalid argument`. GLIDE does not check the libfabric version for this.
