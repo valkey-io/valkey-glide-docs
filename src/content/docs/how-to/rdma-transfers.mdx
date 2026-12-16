@@ -74,6 +74,43 @@ region.window()               # the whole region
 
 Any writable, C-contiguous, non-empty buffer works. GLIDE keeps a reference to it while the region is open and never copies or frees it.
 
+## Write a value
+
+```python
+from glide_sync import RdmaSetChecksum
+
+window = region.window(0, 11)
+window.memoryview()[:] = b"hello world"
+
+client.rdma_set(b"greeting", window)
+```
+
+To have the server check the bytes it read before storing them, pass a checksum:
+
+```python
+# GLIDE computes the CRC-32c of the window.
+client.rdma_set(b"greeting", window, checksum=RdmaSetChecksum.Compute())
+
+# You already have it, so the window is not read again.
+crc = GlideClient.rdma_checksum(window.memoryview())
+client.rdma_set(b"greeting", window, checksum=RdmaSetChecksum.Known(crc))
+```
+
+If the bytes don't match, the server stores nothing and `rdma_set` raises `RdmaError`.
+
+## Read a value
+
+```python
+receipt = client.rdma_get(b"greeting", region.window(4096, 4096))
+if receipt is None:
+    ...  # the key does not exist; nothing was written
+else:
+    value = region.window(4096, receipt.bytes_written).memoryview()
+```
+
+The value is in the window by the time `rdma_get` returns. For host memory, GLIDE has already checked it against the checksum the server sent. For GPU memory, see [Register GPU memory](/how-to/rdma-transfers/#register-gpu-memory).
+A value larger than the window raises `RdmaError` without writing anything.
+
 ## Register GPU memory
 
 GPU memory support was added in Valkey GLIDE 2.7.0.
@@ -135,43 +172,6 @@ A tensor from PyTorch's expandable segments (`PYTORCH_CUDA_ALLOC_CONF=expandable
 :::
 
 For how GPU transfers work, see [GPU memory](/concepts/client-features/rdma/#gpu-memory).
-
-## Write a value
-
-```python
-from glide_sync import RdmaSetChecksum
-
-window = region.window(0, 11)
-window.memoryview()[:] = b"hello world"
-
-client.rdma_set(b"greeting", window)
-```
-
-To have the server check the bytes it read before storing them, pass a checksum:
-
-```python
-# GLIDE computes the CRC-32c of the window.
-client.rdma_set(b"greeting", window, checksum=RdmaSetChecksum.Compute())
-
-# You already have it, so the window is not read again.
-crc = GlideClient.rdma_checksum(window.memoryview())
-client.rdma_set(b"greeting", window, checksum=RdmaSetChecksum.Known(crc))
-```
-
-If the bytes don't match, the server stores nothing and `rdma_set` raises `RdmaError`.
-
-## Read a value
-
-```python
-receipt = client.rdma_get(b"greeting", region.window(4096, 4096))
-if receipt is None:
-    ...  # the key does not exist; nothing was written
-else:
-    value = region.window(4096, receipt.bytes_written).memoryview()
-```
-
-The value is in the window by the time `rdma_get` returns. For host memory, GLIDE has already checked it against the checksum the server sent. For GPU memory, see [Register GPU memory](/how-to/rdma-transfers/#register-gpu-memory).
-A value larger than the window raises `RdmaError` without writing anything.
 
 ## Transfer from several threads
 
