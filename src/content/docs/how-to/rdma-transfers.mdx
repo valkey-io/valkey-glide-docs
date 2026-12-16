@@ -86,7 +86,6 @@ from glide_sync import (
     NodeAddress,
     RdmaConfiguration,
     RdmaProvider,
-    RdmaSetChecksum,
 )
 
 config = GlideClientConfiguration(
@@ -102,9 +101,7 @@ n = 1 << 20
 tensor[:n].fill_(7)        # GPU work that writes the window
 torch.cuda.synchronize()   # finish it before rdma_set
 
-crc = your_gpu_crc32c(tensor[:n])  # your own CRC-32c, computed on the GPU
-client.rdma_set(b"weights", region.window(0, n), checksum=RdmaSetChecksum.Known(crc))
-# or checksum=RdmaSetChecksum.Skip()
+client.rdma_set(b"weights", region.window(0, n))
 
 receipt = client.rdma_get(b"weights", region.window(n, n))
 if receipt is None:
@@ -114,6 +111,8 @@ else:
     # GLIDE does not check them; compare your own CRC-32c with receipt.checksum.
     ...
 ```
+
+To have the server check the bytes it read, compute the window's CRC-32c on the GPU and pass it as `checksum=RdmaSetChecksum.Known(crc)`.
 
 * `register_rdma_region` accepts a CUDA `torch.Tensor`, a CuPy array, or any object whose `__dlpack_device__` names a CUDA device and that offers `__cuda_array_interface__`. For a tensor whose dtype has no typestr, such as float8, GLIDE uses `data_ptr()`. The memory must be writable and C-contiguous.
 * Host memory registers the same way with or without `device_memory`.
