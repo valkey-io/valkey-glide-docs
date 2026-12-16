@@ -160,13 +160,13 @@ To have the server check the bytes it read, compute the window's CRC-32c on the 
 * Order GPU work around each transfer. Finish GPU work that writes a window before `rdma_set`, for example with `torch.cuda.synchronize()`. Don't touch a window with GPU work while a transfer of it runs. Submit GPU work that reads a window only after `rdma_get` returns. Some devices also need a flush call before that work, see [GPU memory](/concepts/client-features/rdma/#gpu-memory).
 * A tensor that requires grad can be registered. Don't `rdma_get` into storage that a pending backward pass saved.
 * If the tensor's address range changes after registration, or the tensor stops being C-contiguous (for example through `resize_()`, `set_()` or `transpose_()`), the next transfer raises `RdmaError` before anything is sent. Close the region before changing the tensor's storage, then register the new allocation.
-* A tensor from PyTorch's expandable segments (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) needs libfabric 2.7.0 or later.
 
 Failures to expect:
 
 * Registering memory that isn't CUDA device memory, such as CUDA managed memory, raises `TypeError` before anything is registered.
 * Registering GPU memory without `device_memory=True` raises `RdmaError`, and so does a first GPU registration that can't load the CUDA driver.
-* Creating a client whose provider doesn't offer GPU memory (`FI_HMEM`) fails with an error naming `FI_HMEM`.
+* Registering a tensor from PyTorch's expandable segments (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) that spans more than one mapping raises `RdmaError` on libfabric 2.6.0. It needs libfabric 2.7.0 or later.
+* Creating a client whose provider doesn't offer GPU memory raises `ClosingError` with a message naming `FI_HMEM`, libfabric's capability for device memory.
 
 For why GPU memory works this way, and for the full list of requirements, see [GPU memory](/concepts/client-features/rdma/#gpu-memory) and [Requirements and limitations](/concepts/client-features/rdma/#requirements-and-limitations).
 
