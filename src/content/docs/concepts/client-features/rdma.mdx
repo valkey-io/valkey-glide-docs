@@ -35,10 +35,10 @@ With `device_memory=True` in the client's `RdmaConfiguration`, registered memory
 The provider must offer GPU memory on the host, which libfabric calls `FI_HMEM`: its capability for memory that belongs to a device such as a GPU.
 While registering, GLIDE makes the memory's GPU context current, so any thread can register GPU memory, including one that never used CUDA.
 
-GLIDE never reads or writes GPU memory, so:
+GPU memory differs from host memory in these ways:
 
-* **Checksums.** GLIDE can't compute or check a checksum for GPU memory. `rdma_get` returns the server's CRC-32c without checking the landed bytes, and `rdma_set` takes only a checksum you computed or none.
-* **Ordering.** The server reaches GPU memory outside CUDA's ordering, and GLIDE synchronizes nothing with the GPU, so the application orders GPU work around each transfer. Writes to a window finish before `rdma_set`, nothing touches a window while a transfer of it runs, and reads of a window start after `rdma_get` returns. On a device where `CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING` doesn't order the landed bytes with that work, call `cuFlushGPUDirectRDMAWrites` first.
+* **Checksums.** GLIDE never reads or writes GPU memory, so it can't compute or check a checksum for it. `rdma_get` returns the server's CRC-32c without checking the landed bytes, and `rdma_set` takes only a checksum you computed or none.
+* **Ordering.** The server reaches GPU memory outside CUDA's ordering, and GLIDE synchronizes nothing with the GPU, so the application orders GPU work around each transfer. Writes to a window finish before `rdma_set`, nothing touches a window while a transfer of it runs, and GPU work that reads a window is submitted after `rdma_get` returns, since work already running can see stale data. On a device where `CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING` doesn't order the landed bytes with that work, call `cuFlushGPUDirectRDMAWrites` first.
 * **Changes to the tensor.** GLIDE registers an address range. Before each transfer it checks that the tensor is still C-contiguous and compares its current address range and GPU with the registered ones, and refuses the transfer if anything differs. A change that keeps the same bytes in the same order, such as a reshape, passes. A refused transfer leaves the region open. Matching ranges don't prove that the registered allocation is still alive, so replacing a tensor's storage, for example with `set_()`, means closing the region and registering the new allocation.
 * **Autograd.** `rdma_get` writes the tensor's storage outside PyTorch, so autograd's version counter does not change. A pending backward pass that saved that storage would silently use the new values.
 
