@@ -151,9 +151,9 @@ else:
     ...
 ```
 
-To have the server check the bytes it read, compute the window's CRC-32c on the GPU and pass it as `checksum=RdmaSetChecksum.Known(crc)`.
+To have the server check the bytes it read, compute the window's CRC-32c on the GPU and pass it as `checksum=RdmaSetChecksum.Known(crc)`, with `RdmaSetChecksum` imported from `glide_sync`.
 
-* `register_rdma_region` accepts a CUDA `torch.Tensor`, a CuPy array, or any object whose `__dlpack_device__` names a CUDA device and that offers `__cuda_array_interface__`. For a tensor whose dtype has no typestr, such as float8, GLIDE uses `data_ptr()`. The memory must be writable and C-contiguous. Host memory registers the same way with or without `device_memory`.
+* `register_rdma_region` accepts a CUDA `torch.Tensor`, a CuPy array, or any object whose `__dlpack_device__` names a CUDA device and that offers `__cuda_array_interface__`. For a tensor whose dtype `__cuda_array_interface__` can't describe, such as float8, GLIDE uses `data_ptr()`. The memory must be writable and C-contiguous. Host memory registers the same way with or without `device_memory`.
 * A GPU region has no host view: `region.memoryview()` and `window.memoryview()` raise `RdmaError`. Read and write the data through the tensor or array.
 * `rdma_set` on a GPU window takes `RdmaSetChecksum.Skip()` (the default) or `RdmaSetChecksum.Known(crc)`. `Compute()` raises `RdmaError` before anything is sent, and the region stays usable.
 * `rdma_get` returns the server's CRC-32c in `receipt.checksum` without checking the landed bytes against it.
