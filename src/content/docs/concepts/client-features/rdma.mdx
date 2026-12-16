@@ -32,6 +32,7 @@ Registering is slow (on EFA, roughly 100 ms for 512 MiB), so register a large bl
 GPU memory support was added in Valkey GLIDE 2.7.0.
 
 With `device_memory=True` in the client's `RdmaConfiguration`, registered memory can be CUDA GPU memory, and the server reads and writes it directly without a copy through host memory.
+The fabric reaches the server through a provider, the part of libfabric that drives one kind of network hardware, such as EFA (see [Providers](#providers)).
 The provider must offer GPU memory on the host, which libfabric calls `FI_HMEM`: its capability for memory that belongs to a device such as a GPU.
 While registering, GLIDE makes the memory's GPU context current, so any thread can register GPU memory, including one that never used CUDA.
 
