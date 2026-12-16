@@ -123,7 +123,7 @@ else:
 * `rdma_get` returns the server's CRC-32c in `receipt.checksum` without checking the landed bytes against it.
 * Finish GPU work that writes a window before `rdma_set`, for example with `torch.cuda.synchronize()`. Don't touch a window with GPU work while a transfer of it runs. Submit GPU work that reads a window only after `rdma_get` returns. If the device's `CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING` does not cover that work, call `cuFlushGPUDirectRDMAWrites` first.
 * A tensor that requires grad can be registered, but `rdma_get` writes it outside PyTorch, so autograd's version counter does not change. Don't `rdma_get` into storage that a pending backward pass saved.
-* If the tensor's address range, size or layout changes after registration (for example `resize_()` or `set_()`), the next transfer raises `RdmaError` before anything is sent. The region stays usable once the range is restored. Otherwise, close it and register again.
+* If the tensor's address range, size or layout changes after registration (for example `resize_()`, `set_()` or `transpose_()`), the next transfer raises `RdmaError` before anything is sent. Close the region before changing the tensor's storage, then register the new allocation.
 * Only CUDA device memory is supported. CUDA managed memory (`cudaMallocManaged`) and memory on other devices, such as ROCm, raise `TypeError` before anything is registered.
 * Without `device_memory=True`, registering GPU memory raises `RdmaError`.
 * If the provider doesn't offer GPU memory (FI_HMEM) on the host, creating the client fails with an error naming FI_HMEM. `EfaDirect` offers it on a GPU host whose libfabric was built with CUDA.
