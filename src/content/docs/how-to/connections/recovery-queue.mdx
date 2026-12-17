@@ -48,8 +48,16 @@ Configure the recovery request queue size through the cluster client configurati
   </ClientTab>
 
   <ClientTab slot="php">
+    ```php
+    // Disable the recovery queue: requests fail fast during cluster recovery
+    $client = new ValkeyGlideCluster(
+        addresses: [['host' => 'localhost', 'port' => 6379]],
+        recovery_requests_queue_size: 0
+    );
+    ```
+
     :::note
-    This feature is not yet available in GLIDE PHP.
+    Only `ValkeyGlideCluster` accepts `recovery_requests_queue_size`; standalone `ValkeyGlide` does not. The default, `null`, keeps the core default of 1000. A PHP client sends one request at a time, so `0` is the only value that changes behavior. Values outside 0 to 4294967294 throw `ValkeyGlideException`. Different values create separate persistent clients.
     :::
   </ClientTab>
 
@@ -85,4 +93,4 @@ Configure the recovery request queue size through the cluster client configurati
 
 ## Defaults
 
-The default recovery request queue size is **1000**. This applies only to cluster clients (`GlideClusterClient`). Standalone clients use a different reconnection mechanism and do not encounter circular MOVED redirects, so this option has no effect on them.
+The default recovery request queue size is **1000**. This applies only to cluster clients (`GlideClusterClient`, or `ValkeyGlideCluster` in PHP). Standalone clients use a different reconnection mechanism and do not encounter circular MOVED redirects, so this option has no effect on them.
