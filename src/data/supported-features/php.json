@@ -56,6 +56,12 @@
     "automatic_reconnection",
     "timeout_and_reconnect_configuration",
     "lazy_connections",
+    {
+      "feature": "recovery_request_queue",
+      "hover": {
+        "href": "https://github.com/valkey-io/valkey-glide-php/pull/540"
+      }
+    },
     "aws_iam_authentication",
     "dynamic_credential_rotation",
     {
