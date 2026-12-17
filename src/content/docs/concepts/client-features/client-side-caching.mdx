@@ -10,7 +10,7 @@ import { Aside } from '@astrojs/starlight/components';
 Client-side caching in Valkey GLIDE stores responses from cacheable read commands in a local in-memory cache on the client, reducing network round-trips and server load. When a cached command is issued again, the response is served directly from local memory without contacting the server.
 
 <Aside type="caution" title="TTL-Only Caching (Default)">
-  By default, client-side caching uses **TTL-based expiration only**. Cached entries may become stale before their TTL expires if **any client** modifies the underlying data, **including the same client that cached the value**. A read issued immediately after the same client's `SET` / `HSET` / `SADD` / `DEL` will still return the cached value until its TTL expires. Python, Java, Node.js, Go, and C# can opt into [server-assisted invalidation](#server-assisted-invalidation) through the [`CLIENT TRACKING`](https://valkey.io/commands/client-tracking/) protocol.
+  By default, client-side caching uses **TTL-based expiration only**. Cached entries may become stale before their TTL expires if **any client** modifies the underlying data, **including the same client that cached the value**. A read issued immediately after the same client's `SET` / `HSET` / `SADD` / `DEL` will still return the cached value until its TTL expires. Python, Java, Node.js, Go, PHP, and C# can opt into [server-assisted invalidation](#server-assisted-invalidation) through the [`CLIENT TRACKING`](https://valkey.io/commands/client-tracking/) protocol.
 </Aside>
 
 ## How It Works
@@ -249,7 +249,7 @@ To enable client-side caching, pass a `ClientSideCache` configuration when creat
 | `entryTtlMs`      | integer           | —       | Time-to-live per entry in milliseconds. Use `0` to disable TTL (entries persist until evicted).   |
 | `evictionPolicy`   | `LRU` or `LFU`   | `LRU`   | Policy for removing entries when the cache is full.                                               |
 | `enableMetrics`    | boolean           | `false` | When `true`, enables collection of hit/miss/eviction/expiration counters.                         |
-| `serverAssisted`   | boolean           | `false` | Enables server-assisted invalidation using Valkey's `CLIENT TRACKING ON BCAST` mode. Supported by Python, Java, Node.js, Go, and C#. Requires RESP3. |
+| `serverAssisted`   | boolean           | `false` | Enables server-assisted invalidation using Valkey's `CLIENT TRACKING ON BCAST` mode. Supported by Python, Java, Node.js, Go, PHP, and C#. Requires RESP3. |
 
 ## Eviction Policies
 
@@ -542,7 +542,7 @@ Multiple clients can share the same cache instance by passing the same `ClientSi
 
 ## Server-Assisted Invalidation
 
-Python, Java, Node.js, Go, and C# support server-assisted invalidation for standalone and cluster clients. Enable the binding's server-assisted cache option. You do not need to call [`CLIENT TRACKING`](https://valkey.io/commands/client-tracking/) yourself because GLIDE issues `CLIENT TRACKING ON BCAST` during connection setup.
+Python, Java, Node.js, Go, PHP, and C# support server-assisted invalidation for standalone and cluster clients. Enable the binding's server-assisted cache option. You do not need to call [`CLIENT TRACKING`](https://valkey.io/commands/client-tracking/) yourself because GLIDE issues `CLIENT TRACKING ON BCAST` during connection setup.
 
 The server sends an invalidation message whenever a cached key changes. GLIDE then removes that entry from the local cache, so the next read fetches the current value.
 
@@ -602,7 +602,23 @@ Create the cache as shown below, then attach it to a standalone or cluster clien
   </ClientTab>
 
   <ClientTab slot="php">
-    Server-assisted invalidation is not yet available in the PHP client. Progress is tracked in [issue #6292](https://github.com/valkey-io/valkey-glide/issues/6292).
+    ```php
+    use ValkeyGlide\Cache\ClientSideCache;
+
+    $cache = ClientSideCache::builder()
+        ->maxCacheKb(1024)
+        ->entryTtlMs(60000)
+        ->serverAssisted(true)
+        ->build();
+
+    $client = new ValkeyGlide();
+    $client->connect(
+        addresses: [['host' => 'localhost', 'port' => 6379]],
+        client_side_cache: $cache->toArray(),
+    );
+    ```
+
+    `toArray()` returns `'server_assisted' => bool`, which `ValkeyGlide::connect()` and `ValkeyGlideCluster::__construct()` read. Use `$cache->getServerAssisted()` to check the setting. Prefer booleans in a hand-built array: PHP evaluates the value with its truthiness rules, so the string `'false'` enables the mode.
   </ClientTab>
 
   <ClientTab slot="csharp">
@@ -616,8 +632,23 @@ Create the cache as shown below, then attach it to a standalone or cluster clien
 </ClientTabs>
 
 <Aside type="caution" title="RESP3 Required">
-  Server-assisted caching requires RESP3. RESP3 is the default protocol, but client creation fails if the configuration enables server-assisted caching and explicitly selects RESP2.
+  Server-assisted caching requires RESP3. RESP3 is the default protocol, but client creation fails if the configuration enables server-assisted caching and explicitly selects RESP2. In PHP, a `HELLO 2` sent through `rawcommand()` on a server-assisted client is refused.
 </Aside>
+
+### Server-assisted caveats
+
+GLIDE sends `CLIENT TRACKING ON BCAST` without a key prefix filter. These points apply to every client:
+
+* The server pushes an invalidation for every key modified on a node, in any database, to every tracking connection. Your cache loses entries for keys your application never reads.
+* `FLUSHDB` and `FLUSHALL` on any database empty the whole cache.
+* `SWAPDB` also empties the cache on Valkey 7.2.17+, 8.0.14+, 8.1.13+, 9.0.9+, 9.1.5+, and 9.2.2+. Earlier releases send no invalidation, so entries can be stale after `SWAPDB`.
+* The server must allow `CLIENT TRACKING`. With an ACL user, grant `+client|tracking`.
+
+In the PHP client:
+
+* If the server rejects `CLIENT TRACKING`, connecting fails with a timeout.
+* `reset()` and `rawcommand()` calls with `RESET`, `HELLO 2`, or `CLIENT TRACKING ...` return `false` and set `getLastError()`, including inside batches. They would stop invalidation. `HELLO 3` is allowed. Clients without server-assisted caching are unaffected.
+* The cache is keyed by key name only. After `select()` to another database, the client can read entries cached from the previous database.
 
 ### Diagnosing tracking state with `CLIENT TRACKINGINFO`
 
@@ -700,7 +731,7 @@ Each supported binding's `CLIENT TRACKINGINFO` method returns the current tracki
 
 | Limitation | Details |
 | --- | --- |
-| **TTL-only expiration** | No server-side invalidation by default. Cached values may become stale if the key is modified on the server before the TTL expires. Python, Java, Node.js, Go, and C# support [server-assisted invalidation](#server-assisted-invalidation). |
+| **TTL-only expiration** | No server-side invalidation by default. Cached values may become stale if the key is modified on the server before the TTL expires. Python, Java, Node.js, Go, PHP, and C# support [server-assisted invalidation](#server-assisted-invalidation). |
 | **Lazy expiration** | Expired entries are cleaned up on access, not proactively in the background. |
 | **Limited command coverage** | Only `GET`, `MGET`, `HGETALL`, and `SMEMBERS` are cached. Other read commands are not cached. |
 | **Cached `MGET` values can come from different reads** | Full and partial cache hits can combine values from different times. See [`MGET` caching](#mget-caching). |
@@ -742,7 +773,7 @@ With server-assisted caching disabled, the cache does **not** clear after the sa
 3. `SET k "after"` (writes go through to the server; the cache is untouched).
 4. `GET k` → returns `"before"` until the entry's TTL expires.
 
-This is the expected TTL-only behavior. Python, Java, Node.js, Go, and C# applications can enable [server-assisted invalidation](#server-assisted-invalidation) when the deployment supports `CLIENT TRACKING`. Otherwise, cache only values that can remain stale until their TTL expires.
+This is the expected TTL-only behavior. Python, Java, Node.js, Go, PHP, and C# applications can enable [server-assisted invalidation](#server-assisted-invalidation) when the deployment supports `CLIENT TRACKING`. Otherwise, cache only values that can remain stale until their TTL expires.
 
 ## Best Practices
 
