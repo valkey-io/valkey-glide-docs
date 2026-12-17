@@ -115,7 +115,7 @@ A value larger than the window raises `RdmaError` without writing anything.
 
 GPU memory support was added in Valkey GLIDE 2.7.0.
 
-To have the server read and write CUDA GPU memory directly, with no copy through host memory, create the client with `device_memory=True`:
+To have the server read and write GPU memory directly, with no copy through host memory, create the client with `device_memory=True`:
 
 ```python
 import torch
@@ -163,10 +163,10 @@ To have the server check the bytes it read, compute the window's CRC-32c on the 
 
 Failures to expect:
 
-* Registering memory that isn't CUDA device memory, such as CUDA managed memory, raises `TypeError` before anything is registered.
+* Registering GPU memory that isn't CUDA device memory, such as CUDA managed memory, raises `TypeError` before anything is registered.
 * Registering GPU memory without `device_memory=True` raises `RdmaError`, and so does a first GPU registration that can't load the CUDA driver.
 * Registering a tensor from PyTorch's expandable segments (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) that spans more than one mapping raises `RdmaError` on libfabric 2.6.0. It needs libfabric 2.7.0 or later.
-* Creating a client whose provider doesn't offer GPU memory raises `ClosingError` with a message naming `FI_HMEM`, libfabric's capability for device memory.
+* Creating a client whose provider doesn't offer GPU memory raises `ClosingError` with a message naming `FI_HMEM`, libfabric's capability for memory that belongs to a device such as a GPU.
 
 For why GPU memory works this way, and for the full list of requirements, see [GPU memory](/concepts/client-features/rdma/#gpu-memory) and [Requirements and limitations](/concepts/client-features/rdma/#requirements-and-limitations).
 

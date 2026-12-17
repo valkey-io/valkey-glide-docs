@@ -31,7 +31,8 @@ Registering is slow (on EFA, roughly 100 ms for 512 MiB), so register a large bl
 
 GPU memory support was added in Valkey GLIDE 2.7.0.
 
-With `device_memory=True` in the client's `RdmaConfiguration`, registered memory can be CUDA GPU memory, and the server reads and writes it directly without a copy through host memory.
+With `device_memory=True` in the client's `RdmaConfiguration`, registered memory can be GPU memory, and the server reads and writes it directly without a copy through host memory.
+The GPU memory that GLIDE registers is CUDA device memory: memory that CUDA allocated on the GPU, for example with `cudaMalloc`.
 The fabric reaches the server through a provider, the part of libfabric that drives one kind of network hardware, such as EFA (see [Providers](#providers)).
 The provider must offer GPU memory on the host, which libfabric calls `FI_HMEM`: its capability for memory that belongs to a device such as a GPU.
 While registering, GLIDE makes the memory's GPU context current, so any thread can register GPU memory, including one that never used CUDA.
@@ -125,4 +126,4 @@ The fabric reaches the server through a provider:
 * GPU memory must be CUDA device memory. CUDA managed memory (`cudaMallocManaged`) and memory on other devices, such as ROCm, are refused.
 * GPU memory needs `device_memory=True`, the CUDA driver (`libcuda.so.1`, loaded on the first GPU registration) on the client, and a libfabric built with CUDA whose provider offers `FI_HMEM`. `EfaDirect` offers it on a GPU host whose libfabric was built with CUDA.
 * A GPU region has no `memoryview()`, and `rdma_set` refuses `RdmaSetChecksum.Compute()` for it.
-* A PyTorch expandable-segment tensor (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) can span more than one mapping. Registering one that does needs libfabric 2.7.0 or later and the DMA-buf path, the Linux mechanism that shares device memory with the network device, which libfabric takes by default. On libfabric 2.6.0 such a registration fails in `fi_mr_regattr` with `Invalid argument`. GLIDE does not check the libfabric version for this.
+* A PyTorch expandable-segment tensor (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) can span more than one mapping. Registering one that does needs libfabric 2.7.0 or later and the DMA-buf path, the Linux mechanism that shares GPU memory with the network device, which libfabric takes by default. On libfabric 2.6.0 such a registration fails in `fi_mr_regattr` with `Invalid argument`. GLIDE does not check the libfabric version for this.
