@@ -408,3 +408,23 @@ $client->setOption(ValkeyGlide::OPT_PREFIX, ''); // removes the prefix
 ```
 
 `OPT_SCAN` controls two independent behaviors. `SCAN_RETRY` skips empty intermediate pages, while `SCAN_NORETRY` returns them. `SCAN_PREFIX` applies `OPT_PREFIX` to a scan's `MATCH` pattern, while `SCAN_NOPREFIX` sends the pattern unchanged. `getOption(OPT_SCAN)` returns a bitmask containing the active retry and prefix flags.
+
+`OPT_THROW_ON_IO_ERROR` (value `100`, off by default) makes a request that times out or loses its connection throw `ValkeyGlideException`, as PHPRedis throws `RedisException`. `setOption()` takes a `bool`, and `getOption()` returns a `bool`. `getCode()` returns `2` for a timeout or `3` for a disconnect. With the option off, those calls return `false` and set `getLastError()`. See [Throwing on I/O errors](/migration/php/phpredis/#throwing-on-io-errors) for the migration details.
+
+```php
+$client->setOption(ValkeyGlide::OPT_THROW_ON_IO_ERROR, true);
+try {
+    $client->set('key', 'value');
+} catch (ValkeyGlideException $e) {
+    echo $e->getCode();                    // 2 (timeout) or 3 (disconnect)
+}
+$client->setOption(ValkeyGlide::OPT_THROW_ON_IO_ERROR, false); // restores the default
+```
+
+* The exception carries the core error message.
+* Other connection failures (`ClusterDown`, an unreachable host, a closing client) and server error replies (`WRONGTYPE`, `NOSCRIPT`) still return `false`.
+* A timed-out `exec()` leaves batch mode.
+* A cluster `scan()` page that throws leaves the `ClusterScanCursor` unchanged. Resume with `new ClusterScanCursor($cursor->getNextCursor())`.
+* Commands that always throw `ValkeyGlideException` (`publish`, `spublish`, `pubsub`, `fcall`, JSON and FT commands) keep doing so. With the option on, a timeout or disconnect sets their exception code to `2` or `3`. Otherwise the code stays `0`.
+* In a non-atomic pipeline, commands that fail individually return `false` in the reply array. `exec()` throws only if the whole batch fails.
+* In multi-node replies, per-node errors come back as `false` elements. Only a failure of the whole request throws.

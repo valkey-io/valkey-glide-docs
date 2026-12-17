@@ -321,6 +321,18 @@ No special configuration is needed at client creation time — you can subscribe
     ```
 
     When `OPT_PREFIX` is set, PHP prefixes shard channels before sending them. The callback receives the prefixed channel name, but `sunsubscribe()` accepts the original unprefixed name passed to `ssubscribe()`.
+
+    If a callback throws an exception, the subscribe loop ends, the client unsubscribes, and the exception propagates to the `subscribe()` caller (the same applies to `psubscribe()` and `ssubscribe()`). This does not depend on `OPT_THROW_ON_IO_ERROR`.
+
+    ```php
+    try {
+        $client->subscribe(['news'], function ($client, $channel, $message) {
+            throw new RuntimeException("Cannot handle '$message'");
+        });
+    } catch (RuntimeException $e) {
+        // The loop has ended and the client is no longer subscribed.
+    }
+    ```
   </ClientTab>
 
   <ClientTab slot="csharp">

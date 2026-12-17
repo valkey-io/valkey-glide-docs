@@ -422,9 +422,38 @@ if ($client->get('nonexistent') === false) {
 `NOSCRIPT` errors keep the `NOSCRIPT` prefix (for example, `"NOSCRIPT No matching script..."`), so libraries such as Symfony Lock that match on it to reload scripts work unchanged.
 :::
 
+#### Throwing on I/O errors
+
+PHPRedis throws `RedisException` when a request times out or loses its connection. GLIDE returns `false` by default. Enable `OPT_THROW_ON_IO_ERROR` to get a thrown `ValkeyGlideException` instead. See [PHPRedis-compatible runtime options](/reference/connection-options/#phpredis-compatible-runtime-options) for exception codes and edge cases.
+
+<Tabs>
+  <TabItem label="PHPRedis">
+    ```php
+    try {
+        $redis->set('key', 'value');
+    } catch (RedisException $e) {
+        echo $e->getMessage();
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Valkey GLIDE">
+    ```php
+    $client->setOption(ValkeyGlide::OPT_THROW_ON_IO_ERROR, true);
+
+    try {
+        $client->set('key', 'value');
+    } catch (ValkeyGlideException $e) {
+        echo $e->getMessage();
+        echo $e->getCode(); // 2 (timeout) or 3 (disconnect)
+    }
+    ```
+  </TabItem>
+</Tabs>
+
 ### 5. Configuration Options
 
-The compatibility layer supports the PHPRedis `OPT_PREFIX` and `OPT_SCAN` options through `setOption()` and `getOption()`. `OPT_SERIALIZER` and `OPT_COMPRESSION` are not currently supported. Use application-level serialization instead.
+The compatibility layer supports the PHPRedis `OPT_PREFIX`, `OPT_SCAN`, and `OPT_THROW_ON_IO_ERROR` options through `setOption()` and `getOption()`. See [Throwing on I/O errors](#throwing-on-io-errors) for `OPT_THROW_ON_IO_ERROR`. `OPT_SERIALIZER` and `OPT_COMPRESSION` are not currently supported. Use application-level serialization instead.
 
 #### `OPT_REPLY_LITERAL` Support
 
