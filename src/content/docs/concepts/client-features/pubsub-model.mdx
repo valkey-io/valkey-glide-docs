@@ -114,6 +114,8 @@ Messages have three kinds based on how they were subscribed:
 * **PMessage** — from pattern subscriptions (`PSUBSCRIBE`)
 * **SMessage** — from sharded channel subscriptions (`SSUBSCRIBE`, cluster only)
 
+In Node.js, the decoder for an incoming message is chosen in this order: the decoder passed to `tryGetPubSubMessage()`, the `decoder` in `pubsubSubscriptions`, then the client's `defaultDecoder`. In callback mode, the subscription decoder applies, then `defaultDecoder`; a per-call decoder does not apply. With `Decoder.String`, a message, channel, or pattern that is not valid UTF-8 is delivered as a `Buffer` instead of being dropped. See [Decode messages](/how-to/publish-and-subscribe-messages/#decode-messages) for an example.
+
 ## Unsubscribing
 
 **Prior to GLIDE 2.3:** The subscription configuration is immutable and applied upon client creation, so no methods for runtime unsubscribing are provided. Additionally, issuing commands such as `UNSUBSCRIBE`/`PUNSUBSCRIBE`/`SUNSUBSCRIBE` via the custom commands interface may lead to unpredictable behavior. Subscriptions are removed from servers upon client closure, typically as a result of the client's object destructor. Note that some languages, such as Python, might require an explicit call to a cleanup method, e.g.:
