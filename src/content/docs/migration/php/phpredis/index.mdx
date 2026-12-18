@@ -426,6 +426,8 @@ if ($client->get('nonexistent') === false) {
 
 The compatibility layer supports the PHPRedis `OPT_PREFIX` and `OPT_SCAN` options through `setOption()` and `getOption()`. `OPT_SERIALIZER` and `OPT_COMPRESSION` are not currently supported. Use application-level serialization instead.
 
+PHPRedis returns `false` when a scan method receives a finished `"0"` iterator. GLIDE by default restarts the scan and raises `E_DEPRECATED`. Set `OPT_SCAN` to `SCAN_FINISHED_FALSE` for PHPRedis-style loops. This becomes the default in GLIDE 2.0. See [PHPRedis-compatible runtime options](/reference/connection-options/#phpredis-compatible-runtime-options).
+
 #### `OPT_REPLY_LITERAL` Support
 
 The compatibility layer supports `OPT_REPLY_LITERAL` option. When enabled, commands that return "+OK" from Valkey return the string `"OK"` instead of `true`.
@@ -492,7 +494,7 @@ if ($balance >= 100) {
 ```
 
 :::caution[SCAN commands in multi() or pipeline]
-`scan()`, `sScan()`, `hScan()` and `zScan()` (standalone and cluster) throw a `ValkeyGlideException` when called inside `multi()` or `multi(ValkeyGlide::PIPELINE)`. Nothing is queued, the iterator or cursor is not modified, and the batch stays open so `exec()` and `discard()` still work. PHPRedis raises a fatal `E_ERROR` for `Redis` and throws `RedisClusterException` for `RedisCluster`. GLIDE throws a catchable `ValkeyGlideException` in both cases. Run SCAN commands outside the batch:
+`scan()`, `sScan()`, `hScan()` and `zScan()` (standalone and cluster) throw a `ValkeyGlideException` when called inside `multi()` or `multi(ValkeyGlide::PIPELINE)`. A finished `"0"` iterator throws too. Nothing is queued, the iterator or cursor is not modified, and the batch stays open so `exec()` and `discard()` still work. PHPRedis raises a fatal `E_ERROR` for `Redis` and throws `RedisClusterException` for `RedisCluster`. GLIDE throws a catchable `ValkeyGlideException` in both cases. Run SCAN commands outside the batch:
 
 ```php
 $client->multi();
@@ -595,6 +597,7 @@ Valkey GLIDE PHP supports all major Redis/Valkey features including:
 * [ ] Test cluster operations if using cluster mode
 * [ ] Verify code that depends on `getLastError()` / `clearLastError()`, such as Symfony Lock
 * [ ] Move SCAN, SSCAN, HSCAN and ZSCAN calls out of multi()/pipeline()
+* [ ] Set `OPT_SCAN` to `SCAN_FINISHED_FALSE`, or end scan loops when the iterator is `"0"`
 * [ ] Update configuration to use `connect()` method parameters
 * [ ] Verify TLS/SSL configuration if using encrypted connections
 * [ ] Test IAM authentication if using AWS ElastiCache

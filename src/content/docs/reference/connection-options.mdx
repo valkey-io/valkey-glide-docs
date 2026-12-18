@@ -407,4 +407,26 @@ echo $client->_prefix('user:1');           // app:user:1
 $client->setOption(ValkeyGlide::OPT_PREFIX, ''); // removes the prefix
 ```
 
-`OPT_SCAN` controls two independent behaviors. `SCAN_RETRY` skips empty intermediate pages, while `SCAN_NORETRY` returns them. `SCAN_PREFIX` applies `OPT_PREFIX` to a scan's `MATCH` pattern, while `SCAN_NOPREFIX` sends the pattern unchanged. `getOption(OPT_SCAN)` returns a bitmask containing the active retry and prefix flags.
+`OPT_SCAN` controls three independent behaviors. `SCAN_RETRY` skips empty intermediate pages, while `SCAN_NORETRY` returns them. `SCAN_PREFIX` applies `OPT_PREFIX` to a scan's `MATCH` pattern, while `SCAN_NOPREFIX` sends the pattern unchanged. `SCAN_FINISHED_FALSE` (4) and `SCAN_FINISHED_RESTART` (8, default) control what happens when a scan method receives a finished `"0"` iterator. These two flags exist only in PHP GLIDE, not in PHPRedis, and are available on `ValkeyGlide` and `ValkeyGlideCluster`.
+
+`getOption(OPT_SCAN)` returns a bitmask of the active retry, prefix, and finished-false flags. For example, `SCAN_RETRY | SCAN_FINISHED_FALSE` is `5`. `SCAN_FINISHED_RESTART` is not part of the bitmask.
+
+* `SCAN_FINISHED_FALSE`: `scan()`, `sScan()`, `hScan()`, and `zScan()` return `false` for a `"0"` string iterator. No command is sent, no last error is set, and the iterator is unchanged. A `null` iterator still starts a new scan.
+* `SCAN_FINISHED_RESTART` (default): a `"0"` iterator starts a new scan and raises `E_DEPRECATED`. This behavior will change to return `false` in GLIDE 2.0.
+
+In both modes, an integer `0` iterator returns `false` without a warning. Any other non-string, non-null iterator returns `false` with the warning `Cursor must be string or null`. A failed page sets the iterator to `"0"`. This applies to `scan()`, `sScan()`, `hScan()`, and `zScan()` on standalone, and to `sScan()`, `hScan()`, and `zScan()` on cluster. Cluster `scan()` does not reset the cursor. A `"0"` iterator inside `multi()` or a pipeline throws like any other iterator.
+
+On `ValkeyGlideCluster`, the finished-iterator flags apply to `sScan()`, `hScan()`, and `zScan()` only. Cluster `scan()` takes a `ClusterScanCursor` and ends when `isFinished()` is true.
+
+```php
+$client->setOption(ValkeyGlide::OPT_SCAN, ValkeyGlide::SCAN_FINISHED_FALSE);
+
+$it = null;
+while (($keys = $client->scan($it, 'user:*')) !== false) {
+    foreach ($keys as $key) {
+        echo "$key\n";
+    }
+}
+```
+
+A `do { ... } while ($it != "0")` loop works with or without this option.
