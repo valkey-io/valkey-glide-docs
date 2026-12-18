@@ -37,6 +37,8 @@ GLIDE creates a **trace span for each Valkey command**, giving detailed visibili
 
 This distinction helps developers separate client-side queuing latency from server communication delays, making it easier to troubleshoot performance issues.
 
+The Python and Go clients can also parent GLIDE spans to your application's active span. Java support is not yet in a released client. See [Trace Context Propagation](/how-to/monitoring/open-telemetry/#trace-context-propagation).
+
 :::note
 Some advanced commands have limited or no tracing instrumentation:
 

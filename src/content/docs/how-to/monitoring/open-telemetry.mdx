@@ -201,6 +201,7 @@ Both `traces` and `metrics` are optional—but **at least one must be provided**
 | **traces.enableTraceContextPropagation** | Boolean | No | `false` | Python only. Parents sampled command, batch, and script spans to the active OpenTelemetry span. Requires the optional `opentelemetry-api` package. |
 | **metrics.endpoint**        | String  | Yes (if metrics enabled) | -       | The metrics collector endpoint URL. Supports `http://`, `https://`, `grpc://`, or `file://` protocols.                                                                         |
 | **flushIntervalMs**         | Integer | No                       | `5000`  | Time in milliseconds between flushes to the collector. Must be a positive integer.                                                                                             |
+| **parentSpanContextProvider** | `Supplier<GlideSpanContext>` | No | none | Java only. Top-level `OpenTelemetryConfig` builder option, not under `traces`. Parents sampled command, blocking command, and batch spans to the application's span context. See [Java trace context propagation](#java). |
 
 ## Supported Collector Protocols
 
@@ -254,6 +255,88 @@ with tracer.start_as_current_span("process-order"):
 ```
 
 GLIDE's sampling setting still applies. An active application span does not force GLIDE to sample a command.
+
+### Java
+
+Register a `Supplier<OpenTelemetry.GlideSpanContext>` to attach GLIDE spans to your application's active trace. GLIDE calls it on the submitting thread for each sampled command, blocking command, or batch, and creates the native span as a child of the returned context. Without a callback, nothing changes.
+
+:::note
+Not yet available in a released Java client.
+:::
+
+GLIDE has no OpenTelemetry Java API dependency. The example below needs your application's own `opentelemetry-api`.
+
+```java
+import glide.api.OpenTelemetry;
+import glide.api.OpenTelemetry.GlideSpanContext;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
+import java.util.stream.Collectors;
+
+OpenTelemetry.init(
+    OpenTelemetry.OpenTelemetryConfig.builder()
+        .traces(
+            OpenTelemetry.TracesConfig.builder()
+                .endpoint("http://localhost:4318/v1/traces")
+                .samplePercentage(100)
+                .build())
+        .parentSpanContextProvider(() -> {
+            SpanContext ctx = Span.current().getSpanContext();
+            if (!ctx.isValid()) {
+                return null; // standalone span
+            }
+            String tracestate = ctx.getTraceState().asMap().entrySet().stream()
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(Collectors.joining(","));
+            return new GlideSpanContext(
+                ctx.getTraceId(),
+                ctx.getSpanId(),
+                Byte.toUnsignedInt(ctx.getTraceFlags().asByte()),
+                tracestate);
+        })
+        .build());
+
+Tracer tracer = GlobalOpenTelemetry.getTracer("my-application");
+Span parent = tracer.spanBuilder("request").startSpan();
+try (Scope scope = parent.makeCurrent()) {
+    client.get("key").get(); // GLIDE's Get span is a child of "request"
+} finally {
+    parent.end();
+}
+```
+
+`GlideSpanContext` is immutable and has these fields:
+
+* `traceId` (32 lowercase hex characters)
+* `spanId` (16 lowercase hex characters)
+* `traceFlags` (0-255; bit 0 is the sampled flag)
+* `traceState` (optional [W3C tracestate](https://www.w3.org/TR/trace-context/#tracestate-header); `null` or empty means none)
+
+Register the provider with `OpenTelemetryConfig.Builder.parentSpanContextProvider(...)` or `OpenTelemetry.setParentSpanContextProvider(...)`, before or after `init`.
+
+* The provider is process-global and shared by all clients in the JVM.
+* `OpenTelemetry.setParentSpanContextProvider(null)` clears the registered provider.
+* A `null` or absent provider in `OpenTelemetryConfig` leaves the registered provider unchanged.
+* A non-null provider in the config replaces the registered one when `init` runs for the first time.
+* `init` is ignored if OpenTelemetry is already initialized, including any provider in that config. Use `setParentSpanContextProvider` to change the provider later.
+* A batch captures the context when you call `exec()`, not when you construct it.
+* The provider is not called before OpenTelemetry is initialized, or when GLIDE's percentage sampling skips the operation. Sampling still gates span creation.
+* If the provider returns a valid parent whose sampled flag is unset, GLIDE passes it to the native sampler, which honours it. No span is exported for that operation, and GLIDE does not fall back to a standalone span.
+
+GLIDE creates a standalone span instead in these cases:
+
+* The provider returns `null` or an invalid context.
+* The provider throws an `Exception`.
+* The provider returns a tracestate the native parser rejects.
+
+The parser rejects whitespace around tracestate members, so join members with `,` as in the example. Java logs at most one warning per registration for provider exceptions, invalid IDs, or invalid flags. The native layer rate-limits its own tracestate rejection warnings. `Error`s propagate.
+
+:::caution
+GLIDE does not propagate context across executor threads. If you submit a command from another thread without the application context, GLIDE creates a standalone span. Keep the provider fast and thread-safe, and don't do I/O in it.
+:::
 
 ### Go
 
