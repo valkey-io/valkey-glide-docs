@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+set -eo pipefail
+
 # Fixes remark-stringify escaping [ to \[ in:
 # 1. Starlight directives: :::type\[Title] → :::type[Title]
 # 2. Checkbox list items: * \[ ] → * [ ]
