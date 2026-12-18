@@ -34,8 +34,11 @@ client. The Rust core starts each command as its own task, and its runtime does 
 they were submitted.
 
 If your application relies on that order, for example several `RPUSH` commands to the same key that are not awaited one
-by one, await each command before sending the next, or turn on submission order in the client's advanced configuration.
-The client then starts its commands in the order they were submitted:
+by one, await each command before sending the next (in Java, you can chain it onto the previous future with
+`thenCompose`), or send the commands together as one non-atomic
+[batch](/how-to/send-batch-commands/#pipelining-commands-non-atomic-batch), which keeps their order. You can also turn
+on submission order in the client's advanced configuration. The client then starts its commands in the order they were
+submitted:
 
 <ClientTabs>
   <ClientTab slot="python">
