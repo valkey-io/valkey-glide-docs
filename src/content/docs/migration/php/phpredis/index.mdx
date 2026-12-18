@@ -424,7 +424,7 @@ if ($client->get('nonexistent') === false) {
 
 #### Throwing on I/O errors
 
-PHPRedis throws `RedisException` when a request times out or loses its connection. GLIDE returns `false` by default. Enable `OPT_THROW_ON_IO_ERROR` to get a thrown `ValkeyGlideException` instead. See [PHPRedis-compatible runtime options](/reference/connection-options/#phpredis-compatible-runtime-options) for exception codes and edge cases.
+PHPRedis throws `RedisException` when a request times out or loses its connection. Most GLIDE commands return `false` by default. Enable `OPT_THROW_ON_IO_ERROR` to get a thrown `ValkeyGlideException` instead. See [PHPRedis-compatible runtime options](/reference/connection-options/#phpredis-compatible-runtime-options) for exception codes and edge cases.
 
 <Tabs>
   <TabItem label="PHPRedis">
@@ -450,6 +450,8 @@ PHPRedis throws `RedisException` when a request times out or loses its connectio
     ```
   </TabItem>
 </Tabs>
+
+After `close()`, PHPRedis reconnects and runs the command, or throws `Redis server went away`. GLIDE does not reconnect on use. Most commands on a closed or never-connected client return `false` with an `E_DEPRECATED` notice, or throws `ValkeyGlideException` when `OPT_THROW_ON_IO_ERROR` is on. Call `connect()` again to reuse the object. See [PHPRedis-compatible runtime options](/reference/connection-options/#phpredis-compatible-runtime-options) for the affected methods.
 
 ### 5. Configuration Options
 

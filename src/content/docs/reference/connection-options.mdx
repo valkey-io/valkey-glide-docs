@@ -422,9 +422,14 @@ $client->setOption(ValkeyGlide::OPT_THROW_ON_IO_ERROR, false); // restores the d
 ```
 
 * The exception carries the core error message.
-* Other connection failures (`ClusterDown`, an unreachable host, a closing client) and server error replies (`WRONGTYPE`, `NOSCRIPT`) still return `false`.
+* Other connection failures (`ClusterDown`, an unreachable host) and server error replies (`WRONGTYPE`, `NOSCRIPT`) still return `false`.
 * A timed-out `exec()` leaves batch mode.
 * A cluster `scan()` page that throws leaves the `ClusterScanCursor` unchanged. Resume with `new ClusterScanCursor($cursor->getNextCursor())`.
-* Commands that always throw `ValkeyGlideException` (`publish`, `spublish`, `pubsub`, `fcall`, JSON and FT commands) keep doing so. With the option on, a timeout or disconnect sets their exception code to `2` or `3`. Otherwise the code stays `0`.
+* Commands that always throw `ValkeyGlideException` (`fcall`, JSON and FT commands) keep doing so. With the option on, a timeout or disconnect sets their exception code to `2` or `3`. Otherwise the code stays `0`. The pub/sub methods that throw (`publish`, `spublish`, `pubsub`) follow the same code rule. For closed clients, see the closed-client bullets below.
+* Most commands on a closed (after `close()`) or never-connected `ValkeyGlide` or `ValkeyGlideCluster` client return `false` by default and raise `E_DEPRECATED` (`Client is closed` or `Client is not connected`). The notice says the call throws `ValkeyGlideException` in a later major release. With the option on, the call throws `ValkeyGlideException` with message `Client is closed` or `Client is not connected`, code `0`, and no notice. A failed `connect()` after `close()` leaves the client closed.
+* With the option on, the closed-client check runs before argument parsing, so bad arguments on such a client throw `ValkeyGlideException` rather than `ArgumentCountError` or `TypeError`. With the option off, the notice is raised and the handler then throws `ArgumentCountError` or `TypeError` as usual.
+* These methods already threw without a client and keep their own exception by default, with no notice: `getCacheHitRate`, `getCacheMissRate`, `getCacheEntryCount`, `getCacheEvictions`, `getCacheExpirations`, `getCacheTotalLookups`, `updateConnectionPassword`, `clearConnectionPassword`, `refreshIamToken`, `subscribe`, `psubscribe`, `ssubscribe`, `unsubscribe`, `punsubscribe`, `sunsubscribe`, `publish`, `spublish`, and `pubsub`. With the option on, they throw `Client is closed` or `Client is not connected`.
+* These work without a client and are not checked: `close()`, `__destruct()`, `getLastError()`, `clearLastError()`, `getOption()`, `setOption()`, `_prefix()`, `__construct()`, `connect()`, `pconnect()`, `getStatistics()`, and static methods. Call `setOption()` before `connect()` to set the option up front. `ValkeyGlideMonitor` is not checked.
+* The check runs when a call starts. If a callback (an address resolver or a destructor) closes the client while that call runs, the call returns `false` even with the option on.
 * In a non-atomic pipeline, commands that fail individually return `false` in the reply array. `exec()` throws only if the whole batch fails.
 * In multi-node replies, per-node errors come back as `false` elements. Only a failure of the whole request throws.
