@@ -424,7 +424,7 @@ if ($client->get('nonexistent') === false) {
 
 ### 5. Configuration Options
 
-The compatibility layer supports the PHPRedis `OPT_PREFIX` and `OPT_SCAN` options through `setOption()` and `getOption()`. `OPT_SERIALIZER` and `OPT_COMPRESSION` are not currently supported. Use application-level serialization instead.
+The compatibility layer supports the PHPRedis `OPT_PREFIX` and `OPT_SCAN` options through `setOption()` and `getOption()`. `OPT_SERIALIZER` and `OPT_COMPRESSION` are not currently supported. Use application-level serialization instead. GLIDE also adds `OPT_PSUBSCRIBE_PHPREDIS_ORDER` (boolean, default `false`); see [Pub/Sub](#pubsub).
 
 #### `OPT_REPLY_LITERAL` Support
 
@@ -457,19 +457,33 @@ When migrating other calls:
 ### Pub/Sub
 
 ```php
-// Subscribe to channels
-$client->subscribe(['channel1', 'channel2'], function($message) {
-    echo "Received: {$message['message']} on {$message['channel']}\n";
+// Subscribe to channels (blocks while subscribed)
+$client->subscribe(['channel1', 'channel2'], function ($client, $channel, $message) {
+    echo "Received: $message on $channel\n";
 });
 
-// Publish messages
+// Publish messages (from another connection)
 $client->publish('channel1', 'Hello World');
 
-// Pattern subscription
-$client->psubscribe(['news.*'], function($message) {
-    echo "Pattern match: {$message['message']}\n";
+// Pattern subscription (default order)
+$client->psubscribe(['news.*'], function ($client, $channel, $message, $pattern) {
+    echo "Pattern $pattern matched $channel: $message\n";
 });
 ```
+
+:::caution[psubscribe() callback argument order]
+PHPRedis calls `psubscribe()` callbacks with `($redis, $pattern, $channel, $message)`. GLIDE currently calls them with `($client, $channel, $message, $pattern)` and raises an `E_DEPRECATED` notice on each `psubscribe()` call that has at least one pattern. Set `ValkeyGlide::OPT_PSUBSCRIBE_PHPREDIS_ORDER` to `true` to get the PHPRedis order and no notice. In GLIDE 2.0, the PHPRedis order becomes the default order. New client objects always start with the option off, even when they reuse a persistent connection.
+
+```php
+$client->setOption(ValkeyGlide::OPT_PSUBSCRIBE_PHPREDIS_ORDER, true);
+
+$client->psubscribe(['news.*'], function ($client, $pattern, $channel, $message) {
+    echo "Pattern $pattern matched $channel: $message\n";
+});
+```
+
+An empty pattern (`''`) is passed to the callback as `$pattern` in both orders. `subscribe()` and `ssubscribe()` callbacks are unchanged.
+:::
 
 ### Transactions
 
