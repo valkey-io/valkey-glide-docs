@@ -148,26 +148,27 @@ export const buildFeatureGroup = (group) => {
 };
 
 {/*
- * Build the feature group from the json data.
- *
- * Example `groups` shape with one group, one feature, and one client:
- * const groups = {
- *   command_routing: {
- *     displayName: 'Command Routing',
- *     description: 'Capabilities that determine which cluster node receives a command.',
- *     docs: '/concepts/client-features/command-routing/',
- *     features: [{
- *       key: 'read_strategies',
- *       displayName: 'Read Strategies',
- *       description: 'Controls whether reads target primary nodes, replicas, or affinity-based replicas.',
- *       docs: '/how-to/connections/read-strategy/',
- *       support: {
- *         java: { feature: 'read_strategies' },
- *       },
- *     }],
- *   },
- * };
- */}
+  * Build the feature group from the json data.
+  *
+  * Example `groups` shape with one group, one feature, and one client:
+  * const groups = {
+  *   command_routing: {
+  *     displayName: 'Command Routing',
+  *     description: 'Capabilities that determine which cluster node receives a command.',
+  *     docs: '/concepts/client-features/command-routing/',
+  *     features: [{
+  *       key: 'read_strategies',
+  *       displayName: 'Read Strategies',
+  *       description: 'Controls whether reads target primary nodes, replicas, or affinity-based replicas.',
+  *       docs: '/how-to/connections/read-strategy/',
+  *       support: {
+  *         java: { feature: 'read_strategies' },
+  *       },
+  *     }],
+  *   },
+  * };
+  */}
+
 export const buildFeatureGroups = () => {
   const groups = {};
 
@@ -262,30 +263,34 @@ export const FeatureTable = ({ features }) => (
   </table>
 );
 
+export const ClientVersionTable = () => (
+  <table>
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th>Version</th>
+        <th>API style</th>
+      </tr>
+    </thead>
+    <tbody>
+      {validatedClients.map((client) => (
+        <tr>
+          <td>{client.displayName}</td>
+          <td>{client.version}</td>
+          <td>{client.async ? 'Asynchronous' : 'Synchronous'}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
+
 Use this reference to check whether a feature or dedicated API is supported by each GLIDE client.
 
 :::note
 Feature support is version-specific. This page describes the client versions shown below.
 :::
 
-<table>
-  <thead>
-    <tr>
-      <th>Client</th>
-      <th>Version</th>
-      <th>API style</th>
-    </tr>
-  </thead>
-  <tbody>
-    {validatedClients.map((client) => (
-      <tr>
-        <td>{client.displayName}</td>
-        <td>{client.version}</td>
-        <td>{client.async ? 'Asynchronous' : 'Synchronous'}</td>
-      </tr>
-    ))}
-  </tbody>
-</table>
+<ClientVersionTable />
 
 ## Legend
 
@@ -300,9 +305,9 @@ Feature support is version-specific. This page describes the client versions sho
 The groups and features below are generated from the feature catalog. Each client manifest determines its support status.
 
 {/*
-While we would like to generate these h3 feature groups dynamically,
-doing so would omit them from the table of contents on the right side.
-*/}
+  While we would like to generate these h3 feature groups dynamically,
+  doing so would omit them from the table of contents on the right side.
+  */}
 
 ### General
 
