@@ -997,6 +997,48 @@ If no callback is configured, messages are buffered in an unbounded queue. You r
   </ClientTab>
 </ClientTabs>
 
+### Decode messages
+
+Custom decoding of incoming messages is currently available in the Node.js client only.
+
+<ClientTabs>
+  <ClientTab slot="node">
+    By default, a `Decoder.String` client delivers every message. A message, channel, or pattern that is not valid UTF-8 arrives as a `Buffer`, and the other fields stay strings. Code that assumes strings needs a type check. A text message that starts with a byte order mark (U+FEFF) keeps it.
+
+    To choose how incoming messages are decoded, set `decoder` in `pubsubSubscriptions`. It works for `GlideClientConfiguration` and `GlideClusterClientConfiguration`, and affects only incoming pub/sub messages, not command replies or subscribe acknowledgements. It also applies to channels you subscribe to later with `subscribe()`.
+
+    ```typescript
+    const config = {
+        addresses: [{ host: "localhost", port: 6379 }],
+        pubsubSubscriptions: {
+            channelsAndPatterns: {
+                [GlideClusterClientConfiguration.PubSubChannelModes.Exact]: new Set(["ch1"]),
+            },
+            // Binary payloads arrive as Buffers. defaultDecoder is unchanged.
+            decoder: Decoder.Bytes,
+        },
+    };
+    const listeningClient = await GlideClusterClient.createClient(config);
+
+    // Decode the next message with the subscription decoder
+    const message = listeningClient.tryGetPubSubMessage();
+
+    // Decode the next message with Decoder.String instead
+    const textMessage = listeningClient.tryGetPubSubMessage(Decoder.String);
+
+    if (textMessage && Buffer.isBuffer(textMessage.message)) {
+        // The payload is not valid UTF-8
+    }
+    ```
+
+    The decoder for a message is the one passed to `tryGetPubSubMessage()`, then the subscription `decoder`, then the client's `defaultDecoder`.
+
+    :::note
+    `getPubSubMessage()` takes no decoder argument. A waiting call uses the subscription `decoder`, then `defaultDecoder`. The `decoder` option of `subscribe()`, `psubscribe()`, and `ssubscribe()` applies only to the reply of the subscribe command.
+    :::
+  </ClientTab>
+</ClientTabs>
+
 ## Unsubscribing (GLIDE 2.3+)
 
 Starting with GLIDE 2.3, you can unsubscribe from channels and patterns at runtime. Like subscribing, unsubscribing comes in blocking and non-blocking (lazy) variants.
