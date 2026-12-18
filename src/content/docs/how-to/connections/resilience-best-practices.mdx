@@ -86,6 +86,43 @@ A resilient client combines request timeout, inflight limiting, and the circuit 
     ```
   </ClientTab>
 
+  <ClientTab slot="php">
+    ```php
+    $client = new ValkeyGlideCluster(
+        addresses: [['host' => 'localhost', 'port' => 6379]],
+        request_timeout: 500,
+        circuit_breaker: [],
+    );
+    ```
+
+    :::note
+    PHP uses a synchronous API and does not expose inflight request limits or the recovery request queue.
+    :::
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using System;
+    using Valkey.Glide;
+    using static Valkey.Glide.ConnectionConfiguration;
+
+    var config = new ClusterClientConfigurationBuilder()
+        .WithAddress("localhost", 6379)
+        .WithRequestTimeout(TimeSpan.FromMilliseconds(500))
+        .WithInflightRequestsLimit(1000)
+        .WithCircuitBreaker(new CircuitBreakerConfig())
+        .Build();
+
+    await using var client = await GlideClusterClient.CreateClient(config);
+    ```
+
+    {/* TODO valkey-io/valkey-glide-csharp#624: Add recovery request queue size. */}
+
+    :::note
+    The recovery request queue is not yet available in GLIDE C#.
+    :::
+  </ClientTab>
+
   <ClientTab slot="ruby">
     ```ruby
     require "valkey"
