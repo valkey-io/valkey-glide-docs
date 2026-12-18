@@ -116,6 +116,8 @@ A resilient client combines request timeout, inflight limiting, and the circuit 
     await using var client = await GlideClusterClient.CreateClient(config);
     ```
 
+    {/* TODO valkey-io/valkey-glide-csharp#624: Add recovery request queue size. */}
+
     :::note
     The recovery request queue is not yet available in GLIDE C#.
     :::
