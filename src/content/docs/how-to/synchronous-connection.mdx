@@ -98,7 +98,6 @@ The following example compares the synchronous vs asynchronous clients usage for
   </TabItem>
 </Tabs>
 
-
 ## Zero-Copy Buffers
 
 When reading large values (KV-cache blobs, embeddings, serialized tensors), the default `get` and `mget` commands allocate a new Python `bytes` object for each value returned. For high-throughput workloads this allocation overhead adds up. Zero-copy buffers let you pass pre-allocated memory so values are written directly into your buffers without intermediate allocations.
@@ -151,19 +150,20 @@ Size buffers appropriately for your expected values. If a value exceeds its buff
 :::
 
 Each element in the returned list is either:
-- A byte string containing the number of bytes written (e.g. `b'8192'`) — read the value from `buffers[i][:int(result)]`
-- `None` — the key does not exist
+
+* A byte string containing the number of bytes written (e.g. `b'8192'`) — read the value from `buffers[i][:int(result)]`
+* `None` — the key does not exist
 
 ### Requirements
 
-- **Writable and C-contiguous**: Each buffer must be a writable, C-contiguous `memoryview`. The simplest way to create one is `memoryview(bytearray(size))`.
-- **Same length as keys**: The `buffers` list must have exactly the same number of elements as `keys`.
+* **Writable and C-contiguous**: Each buffer must be a writable, C-contiguous `memoryview`. The simplest way to create one is `memoryview(bytearray(size))`.
+* **Same length as keys**: The `buffers` list must have exactly the same number of elements as `keys`.
 
 ### Error Handling
 
-- **Buffer too small**: If a value exceeds its buffer capacity, a `RequestError` with "exceeds buffer capacity" is raised.
-- **Length mismatch**: If the `buffers` list length differs from `keys`, a `ValueError` is raised.
-- **Invalid buffer type**: Non-writable or non-C-contiguous buffers raise a `TypeError`.
+* **Buffer too small**: If a value exceeds its buffer capacity, a `RequestError` with "exceeds buffer capacity" is raised.
+* **Length mismatch**: If the `buffers` list length differs from `keys`, a `ValueError` is raised.
+* **Invalid buffer type**: Non-writable or non-C-contiguous buffers raise a `TypeError`.
 
 ```python
 try:

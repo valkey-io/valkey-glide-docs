@@ -419,8 +419,8 @@ const values = await client.hmget('hash', ['key1', 'key2']); // ["1", "2"]
 
 The `HGETALL` command retrieves all field-value pairs from a hash.
 
-* Both **ioredis** and **Glide** support this command in the same way.
-* Returns an object with field names as keys and their values.
+* By default, **ioredis** returns an object with field names as keys.
+* **Glide** returns an array of `{ field, value }` entries.
 
 **ioredis**
 
@@ -433,7 +433,8 @@ const user = await redis.hgetall('user'); // { name: 'John', age: '30' }
 
 ```js
 await client.hset('user', { name: 'John', age: '30' });
-const user = await client.hgetall('user'); // { name: 'John', age: '30' }
+const user = await client.hgetall('user');
+// e.g. [{ field: 'name', value: 'John' }, { field: 'age', value: '30' }]
 ```
 
 ### HDEL & HEXISTS
@@ -591,8 +592,9 @@ const notMember = await client.sismember('set', 'a'); // false
 The `ZADD` command adds one or more members with scores to a sorted set, while `ZRANGE` retrieves members from a sorted set by index range.
 
 * In **ioredis**, `zadd()` accepts score-member pairs as separate arguments.
-* In **Glide**, `zadd()` requires an array of objects with score and member properties.
-* For `zrange()` with scores, **ioredis** uses a 'WITHSCORES' string parameter, while **Glide** uses an options object.
+* In **Glide**, `zadd()` accepts an array of `{ element, score }` entries.
+* For ranges by index, **Glide** takes a `{ start, end }` object.
+* To include scores, **ioredis** uses `'WITHSCORES'`, while **Glide** calls `zrangeWithScores()` and returns `{ element, score }` entries.
 
 **ioredis**
 
@@ -609,16 +611,16 @@ const withScores = await redis.zrange('sortedSet', 0, -1, 'WITHSCORES');
 
 ```js
 await client.zadd('sortedSet', [
-  { score: 1, member: 'one' },
-  { score: 2, member: 'two' },
-  { score: 3, member: 'three' }
+  { element: 'one', score: 1 },
+  { element: 'two', score: 2 },
+  { element: 'three', score: 3 }
 ]); // 3 (members added)
 
-const members = await client.zrange('sortedSet', 0, -1); // ["one", "two", "three"]
+const members = await client.zrange('sortedSet', { start: 0, end: -1 }); // ["one", "two", "three"]
 
 // With scores
-const withScores = await client.zrange('sortedSet', 0, -1, { withScores: true });
-// ["one", "1", "two", "2", "three", "3"]
+const withScores = await client.zrangeWithScores('sortedSet', { start: 0, end: -1 });
+// [{ element: 'one', score: 1 }, { element: 'two', score: 2 }, { element: 'three', score: 3 }]
 ```
 
 ### ZREM & ZSCORE
@@ -628,6 +630,7 @@ The `ZREM` command removes one or more members from a sorted set, while `ZSCORE`
 * In **ioredis**, `zrem()` accepts multiple members as separate arguments.
 * In **Glide**, `zrem()` requires an array of members.
 * Both return the number of members that were removed from the sorted set.
+* For an existing member, `zscore()` returns a string by default in **ioredis** and a number in **Glide**.
 
 **ioredis**
 
@@ -642,13 +645,13 @@ const score = await redis.zscore('sortedSet', 'three'); // "3"
 
 ```js
 await client.zadd('sortedSet', [
-  { score: 1, member: 'one' },
-  { score: 2, member: 'two' },
-  { score: 3, member: 'three' }
+  { element: 'one', score: 1 },
+  { element: 'two', score: 2 },
+  { element: 'three', score: 3 }
 ]);
 await client.zrem('sortedSet', ['one', 'two']); // 2 (members removed)
 
-const score = await client.zscore('sortedSet', 'three'); // "3"
+const score = await client.zscore('sortedSet', 'three'); // 3
 ```
 
 ### ZRANK & ZREVRANK
@@ -671,9 +674,9 @@ const revRank = await redis.zrevrank('sortedSet', 'two'); // 1 (0-based index fr
 
 ```js
 await client.zadd('sortedSet', [
-  { score: 1, member: 'one' },
-  { score: 2, member: 'two' },
-  { score: 3, member: 'three' }
+  { element: 'one', score: 1 },
+  { element: 'two', score: 2 },
+  { element: 'three', score: 3 }
 ]);
 const rank = await client.zrank('sortedSet', 'two'); // 1 (0-based index)
 const revRank = await client.zrevrank('sortedSet', 'two'); // 1 (0-based index from end)

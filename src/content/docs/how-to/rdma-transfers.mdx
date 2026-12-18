@@ -12,7 +12,7 @@ For how this works and when it helps, see [RDMA Transfers](/concepts/client-feat
 
 ## Prerequisites
 
-* Both client and server machines need: 
+* Both client and server machines need:
   * Linux on an EC2 instance with an EFA device.
   * [libfabric](https://ofiwg.github.io/libfabric/) 2.4 or a later 2.x version. On EC2 with EFA, the EFA installer provides it under `/opt/amazon/efa`. Set `GLIDE_LIBFABRIC_PATH` to the library file to use a copy GLIDE does not find on its own.
 * The synchronous Python client, `valkey-glide-sync`. The published package includes RDMA support with an EFA direct provider.

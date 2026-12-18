@@ -180,6 +180,25 @@ Pass the command name and arguments as an array of strings:
   </ClientTab>
 </ClientTabs>
 
+## Use custom commands in a PHP batch
+
+In PHP, `rawcommand()` can be queued in `multi()` and `pipeline()` batches. It returns the client while queuing, and its reply is included in the result of `exec()`.
+
+```php
+$client = new ValkeyGlide();
+$client->connect(addresses: [['host' => 'localhost', 'port' => 6379]]);
+
+$results = $client->pipeline()
+    ->rawcommand('SET', 'mykey', 'hello')
+    ->rawcommand('GET', 'mykey')
+    ->exec();
+// [true, 'hello']
+```
+
+:::note[PHP cluster batches]
+In a cluster batch, `rawcommand()` requires a key route, but the batch routes the command using the command's own key arguments. Node routes are refused. `SELECT`, `AUTH`, `HELLO`, `CLIENT SETNAME`, and `RESET` also cannot be queued. A refused call returns `false` and queues nothing.
+:::
+
 ## Limitations
 
 Keep these constraints in mind when using custom commands:

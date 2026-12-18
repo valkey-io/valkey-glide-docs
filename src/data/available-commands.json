@@ -307,7 +307,9 @@
     "commands": [
       { "command": "FT.AGGREGATE", "valkey-io": "/commands/ft.aggregate", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "FT.CREATE", "valkey-io": "/commands/ft.create", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
+      { "command": "FT.CURSOR", "valkey-io": "/commands/ft.cursor", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "FT.DROPINDEX", "valkey-io": "/commands/ft.dropindex", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
+      { "command": "FT.HYBRID", "valkey-io": "/commands/ft.hybrid", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "FT.INFO", "valkey-io": "/commands/ft.info", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "FT.SEARCH", "valkey-io": "/commands/ft.search", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "FT._LIST", "valkey-io": "/commands/ft._list", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" }
@@ -497,7 +499,7 @@
       { "command": "APPEND", "valkey-io": "/commands/append", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "DECR", "valkey-io": "/commands/decr", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "DECRBY", "valkey-io": "/commands/decrby", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
-      { "command": "DELEX", "valkey-io": "/commands/delex", "python": "not_available", "node": "not_available", "java": "not_available", "go": "not_available", "csharp": "not_available", "php": "not_available", "href": "https://github.com/valkey-io/valkey-glide/issues/7238", "csharp-href": "https://github.com/valkey-io/valkey-glide-csharp/issues/578", "ruby": "not_available" },
+      { "command": "DELEX", "valkey-io": "/commands/delex", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "DELIFEQ", "valkey-io": "/commands/delifeq", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "GET", "valkey-io": "/commands/get", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },
       { "command": "GETDEL", "valkey-io": "/commands/getdel", "python": "available", "node": "available", "java": "available", "go": "available", "csharp": "available", "php": "available", "ruby": "available" },

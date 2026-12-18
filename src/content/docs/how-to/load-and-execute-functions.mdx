@@ -44,7 +44,7 @@ The following example shows a simple example of loading and executing a Valkey F
 
          ```python
          await client.set("page:home:visits", "0")
-         result = await client.fcall("set_then_get", keys=["page:home:visits"], args=["1"])
+         result = await client.fcall("set_then_get", keys=["page:home:visits"], arguments=["1"])
          print(result)  # b'1'
          ```
     </Steps>
