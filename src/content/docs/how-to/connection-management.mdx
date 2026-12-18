@@ -68,14 +68,14 @@ echo "Evicted: {$stats['persistent_clients_evicted']}\n";
 
 Notes:
 
-- With `valkey_glide.max_persistent_clients = 0`, all `persistent_clients_*` keys stay 0.
-- Each discard reason has its own counter because each points to a different cause: a code path that dirties the connection, a failing restore, explicit `close()` calls, a limit that is too low, or forking.
+* With `valkey_glide.max_persistent_clients = 0`, all `persistent_clients_*` keys stay 0.
+* Each discard reason has its own counter because each points to a different cause: a code path that dirties the connection, a failing restore, explicit `close()` calls, a limit that is too low, or forking.
 
 Limitations:
 
-- In a forked child, the counters start from the parent's values, and `persistent_clients_kept` includes inherited clients that the child cannot use.
-- The `persistent_clients_*` keys are per process (per thread under ZTS). The existing `total_*` keys are process-wide.
-- Clients that are never kept because an `address_resolver` is configured are not counted.
+* In a forked child, the counters start from the parent's values, and `persistent_clients_kept` includes inherited clients that the child cannot use.
+* The `persistent_clients_*` keys are per process (per thread under ZTS). The existing `total_*` keys are process-wide.
+* Clients that are never kept because an `address_resolver` is configured are not counted.
 
 ## When to Use Multiple Clients
 
@@ -96,9 +96,9 @@ A cluster client opens two connections to every node of the cluster, primaries a
 
 The table gives totals across the whole cluster for one application process. Each node carries two connections per client instance in every process, so a node's load, the number its `maxclients` limit has to allow, is 2 x clients per process x processes: for example 2 x 4 x 50 = 400 connections on every node for 50 processes with 4 clients each. On large clusters:
 
-- Use one client per process, shared by all threads or goroutines, unless one of the cases above applies.
-- When a case above needs extra clients, create only those, for example one dedicated client for blocking commands.
-- Size a [client pool](/how-to/client-pool/) by the number of commands that must run at the same time, not by the number of callers: every pooled client is a full cluster client with its own connections to every node.
+* Use one client per process, shared by all threads or goroutines, unless one of the cases above applies.
+* When a case above needs extra clients, create only those, for example one dedicated client for blocking commands.
+* Size a [client pool](/how-to/client-pool/) by the number of commands that must run at the same time, not by the number of callers: every pooled client is a full cluster client with its own connections to every node.
 
 ### Reading and Writing Large Values
 

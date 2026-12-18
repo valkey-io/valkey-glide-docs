@@ -99,9 +99,9 @@ The Java, Python, Node.js and Go cluster clients have a separate method for `INF
 
 The method takes the sections to retrieve and a multi-node route: all primaries (the default) or all nodes. It always returns a map with one entry per target node, keyed by node address (`host:port`). Each entry holds either that node's INFO reply or that node's error:
 
-- A timeout error if the node did not answer in time.
-- A connection error if the client lost its connection to the node, or has no connection to it.
-- A request error for any other failure, for example an ACL denial.
+* A timeout error if the node did not answer in time.
+* A connection error if the client lost its connection to the node, or has no connection to it.
+* A request error for any other failure, for example an ACL denial.
 
 If every connected node fails, you still get the map, with an error in every entry. The call itself fails when the client has no connection to any target node, or when the client is too busy to return the map within the request timeout plus a small margin. This is similar to running a batch with `raiseOnError: false` (see [Raise on Error](/concepts/client-features/batch-commands#error-handling---raise-on-error)).
 
@@ -122,8 +122,8 @@ A single-node route, such as a random node or a node address, is not accepted. J
 
     The map has one `NodeResult` (from `glide.api.models`) per node. It is either a `NodeResult.Reply` or a `NodeResult.Failure`. To handle both cases in one call, use `match(reply -> ..., failure -> ...)`. You can also check `isError()`, then call `getReply()` or `getError()`:
 
-    - `getReply()` returns the node's reply. If the node failed, it throws the node's error as a new exception of the same class, with the original error as its cause.
-    - `getError()` returns the node's error, or `null` if the node replied.
+    * `getReply()` returns the node's reply. If the node failed, it throws the node's error as a new exception of the same class, with the original error as its cause.
+    * `getError()` returns the node's error, or `null` if the node replied.
 
     The errors are `GlideException` subclasses from `glide.api.models.exceptions`: `TimeoutException`, `ConnectionException`, or `RequestException` for any other failure. To tell them apart, use `instanceof` on the error. When the whole call fails, the future completes exceptionally.
 
@@ -173,9 +173,9 @@ A single-node route, such as a random node or a node address, is not accepted. J
 
     The keys are node addresses as `bytes`, for example `b"host:port"`. Each value is either the node's reply as `bytes` or one of these errors:
 
-    - `TimeoutError`: the node did not answer in time.
-    - `ConnectionError`: the client lost its connection to the node, or has no connection to it.
-    - `RequestError`: any other failure.
+    * `TimeoutError`: the node did not answer in time.
+    * `ConnectionError`: the client lost its connection to the node, or has no connection to it.
+    * `RequestError`: any other failure.
 
     `TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first. Import them from `glide` (or `glide_sync`); Python's built-in `TimeoutError` and `ConnectionError` have the same names but do not match. When the whole call fails, it raises.
 
@@ -213,9 +213,9 @@ A single-node route, such as a random node or a node address, is not accepted. J
 
     The keys are node addresses (`host:port`). Each value is either the node's reply as a `string` or one of these errors:
 
-    - `TimeoutError`: the node did not answer in time.
-    - `ConnectionError`: the client lost its connection to the node, or has no connection to it.
-    - `RequestError`: any other failure.
+    * `TimeoutError`: the node did not answer in time.
+    * `ConnectionError`: the client lost its connection to the node, or has no connection to it.
+    * `RequestError`: any other failure.
 
     `TimeoutError` and `ConnectionError` extend `RequestError`, so check for them first. When the whole call fails, the promise rejects.
 
