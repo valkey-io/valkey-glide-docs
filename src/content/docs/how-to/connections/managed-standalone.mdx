@@ -1,0 +1,502 @@
+---
+title: Connect to a Managed Standalone Service
+description: How to connect a standalone client to a managed service with cluster mode disabled, such as Amazon ElastiCache, and the limitations to plan for.
+---
+
+import { ClientTab, ClientTabs } from '@components/client-tabs';
+
+This guide covers managed services that run Valkey with cluster mode disabled, such as Amazon ElastiCache. Such a service has one primary, up to several replicas, and three kinds of endpoint:
+
+* A **primary endpoint**, a DNS name that the service moves to the new primary after a failover.
+* A **reader endpoint**, a DNS name that resolves to one of the replicas.
+* A **node endpoint** for each node, a DNS name that always points to the same node, whatever its role.
+
+## Recommended configuration
+
+Use a standalone client with the `STANDARD` node discovery mode, list every node endpoint, and enable TLS. With `STANDARD`, the client checks each listed node's role with `INFO REPLICATION`, sends writes to the primary and, with a replica read strategy, reads from the replicas.
+
+Take the node endpoints from your configuration, or read them at startup. On ElastiCache, `DescribeReplicationGroups` returns them as `NodeGroups[0].NodeGroupMembers[].ReadEndpoint`, with each node's availability zone in `PreferredAvailabilityZone`. The examples use the placeholder endpoints `node-1.example.com`, `node-2.example.com` and `node-3.example.com`.
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.GlideClient;
+    import glide.api.models.configuration.GlideClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.NodeDiscoveryMode;
+    import glide.api.models.configuration.ReadFrom;
+
+    GlideClientConfiguration config = GlideClientConfiguration.builder()
+        .address(NodeAddress.builder().host("node-1.example.com").port(6379).build())
+        .address(NodeAddress.builder().host("node-2.example.com").port(6379).build())
+        .address(NodeAddress.builder().host("node-3.example.com").port(6379).build())
+        .useTLS(true)
+        .nodeDiscoveryMode(NodeDiscoveryMode.STANDARD)
+        .readFrom(ReadFrom.PREFER_REPLICA)
+        .build();
+
+    GlideClient client = GlideClient.createClient(config).get();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        GlideClient,
+        GlideClientConfiguration,
+        NodeAddress,
+        NodeDiscoveryMode,
+        ReadFrom,
+    )
+
+    config = GlideClientConfiguration(
+        addresses=[
+            NodeAddress(host="node-1.example.com", port=6379),
+            NodeAddress(host="node-2.example.com", port=6379),
+            NodeAddress(host="node-3.example.com", port=6379),
+        ],
+        use_tls=True,
+        node_discovery_mode=NodeDiscoveryMode.STANDARD,
+        read_from=ReadFrom.PREFER_REPLICA,
+    )
+    client = await GlideClient.create(config)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideClient, NodeDiscoveryMode } from "@valkey/valkey-glide";
+
+    const client = await GlideClient.createClient({
+        addresses: [
+            { host: "node-1.example.com", port: 6379 },
+            { host: "node-2.example.com", port: 6379 },
+            { host: "node-3.example.com", port: 6379 },
+        ],
+        useTLS: true,
+        nodeDiscoveryMode: NodeDiscoveryMode.Standard,
+        readFrom: "preferReplica",
+    });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+    )
+
+    clientConfig := config.NewClientConfiguration().
+        WithAddress(&config.NodeAddress{Host: "node-1.example.com", Port: 6379}).
+        WithAddress(&config.NodeAddress{Host: "node-2.example.com", Port: 6379}).
+        WithAddress(&config.NodeAddress{Host: "node-3.example.com", Port: 6379}).
+        WithUseTLS(true).
+        WithNodeDiscoveryMode(config.NodeDiscoveryModeStandard).
+        WithReadFrom(config.PreferReplica)
+
+    client, err := glide.NewClient(clientConfig)
+    ```
+  </ClientTab>
+</ClientTabs>
+
+To prefer replicas in the client's own availability zone, use the `AZ_AFFINITY` read strategy and set `clientAZ` (`client_az` in Python, `clientAz` in Node.js, `WithClientAZ` in Go). See [Specify a Read Strategy](/how-to/connections/read-strategy/).
+
+## Limitations in cluster mode disabled
+
+### Node discovery cannot reach the nodes
+
+**What happens.** With the `DISCOVER_ALL` node discovery mode and a single seed address, the client does not reach the other nodes. Seeded with the primary endpoint, the client connects only to the primary and serves every read from it, logging only warnings. Seeded with the reader endpoint or a node endpoint of a replica, client creation fails with `No primary node found`.
+
+**Why.** `DISCOVER_ALL` connects to the addresses that the servers report in `INFO REPLICATION`: the replica addresses in the primary's `slaveN:ip=` lines, and the primary address in each replica's `master_host` line. A managed service reports the addresses of its internal replication network there, such as private IP addresses or a `master.internal.*` name, and clients cannot reach them. `ROLE` reports the same addresses. No server command returns the client-facing node names: `CONFIG` is not available and `CLUSTER` commands are disabled. An [address resolver](/how-to/connections/address-resolver/) can map the reported addresses to node endpoints, but the application has to know that mapping.
+
+**What to do.** Use `STANDARD` with every node endpoint listed.
+
+### TLS certificates name the endpoints, not the IP addresses
+
+**What happens.** Connecting to a node by its IP address fails the certificate check. GLIDE reports the rejected handshake as a connection timeout.
+
+**Why.** The server certificate covers the endpoint DNS names with a wildcard, for example `*.my-group.abc123.use1.cache.amazonaws.com`, and has no IP address entries. A wildcard covers one DNS label, so internal names such as `master.internal.*` do not match it either.
+
+**What to do.** Always connect with the DNS node endpoints. Do not disable certificate verification in production: it removes server authentication and does not fix reachability.
+
+### The reader endpoint does not spread reads
+
+**What happens.** A client given only the reader endpoint, or the reader endpoint and the primary endpoint, sends all its reads to one replica.
+
+**Why.** The reader endpoint balances by DNS: each lookup can return a different replica, so it spreads connections, not requests. GLIDE keeps one connection per node address, so a client holds one connection to whichever replica the name resolved to.
+
+**What to do.** List the node endpoints. The client then reads from every replica.
+
+### The client does not follow failover or node changes
+
+**What happens.** A client given the node endpoints keeps sending writes to the node that was primary when the client was created. After a failover the writes time out while the old primary is down, then fail with `READONLY` once it returns as a replica, and they keep failing until the client is recreated. Reads keep succeeding but can return old values, because the writes are not applied. Nodes added after the client was created are never used. The server answers a write on a replica with `READONLY` and then closes the connection, so other commands in flight on that connection fail with a connection error.
+
+**Why.** The standalone client reads node roles once, when it is created, and keeps the primary it found then. The periodic connection check only reconnects dropped connections to the same addresses; it does not read roles again or look for new nodes. See [valkey-glide#5135](https://github.com/valkey-io/valkey-glide/issues/5135).
+
+**What to do.** Recreate the client when a write fails with `READONLY` and after a node change, as in the [example below](#keep-the-client-current). Alternatively, send writes through a client seeded with the primary endpoint: the service moves that DNS name to the new primary, and the client reaches it when it reconnects, after the DNS change. Such a client has no replicas to read from.
+
+### AZ affinity needs the client's zone
+
+**What happens.** With `AZ_AFFINITY` and no `clientAZ`, the client logs a warning and reads as with `PREFER_REPLICA`. With `clientAZ` set and no replica in that zone, reads are spread across all replicas in a round-robin manner.
+
+**Why.** The client does not detect its own zone. It compares `clientAZ` with the `availability_zone` that each node reports.
+
+**What to do.** Set `clientAZ` to the zone the application runs in, and place a replica in each zone that has clients.
+
+### One primary for writes
+
+**What happens.** All writes go to a single primary, and each client opens one connection per node.
+
+**Why.** With cluster mode disabled the data set is not sharded: replicas add read capacity, not write capacity.
+
+**What to do.** If the write load or the data set outgrows one primary, use cluster mode enabled with a cluster client (`GlideClusterClient`), which refreshes the topology by itself.
+
+## Keep the client current
+
+The examples below build the client from `DescribeReplicationGroups` and build a new one when the topology changes:
+
+* At startup, they read the node endpoints and connect to all of them with `STANDARD` discovery and TLS.
+* When a command fails with `READONLY`, they read the topology again, build a new client, swap it in, and run the command once more. A command rejected with `READONLY` was not executed, so running it again is safe.
+* Every 15 seconds they compare the topology with the one the client was built from, and build a new client when the members or the primary changed. This covers the time after a failover when the old primary does not answer, so writes time out instead of returning `READONLY`.
+* A new client is built with bounded backoff: about 15 seconds in total, while no node reports itself as primary. The replaced client is closed 5 seconds later, so commands already sent on it can finish.
+
+In a test failover of a three-node ElastiCache for Valkey 8.2 replication group, both examples sent writes to the new primary again about 27 seconds after the old primary closed its connections. The service reported the failover complete after 21 seconds, and the next topology check built the new client. Commands sent in between failed with timeouts or connection errors, so the application must retry them. The 15-second interval bounds how long the client can lag behind `DescribeReplicationGroups`; a shorter interval sends more API calls.
+
+The application needs the IAM permission `elasticache:DescribeReplicationGroups`. The AWS SDK reads credentials from its default provider chain, so the code contains no credentials. Call the commands through `execute`, and do not keep a reference to the client it returns: it is replaced after a topology change.
+
+<ClientTabs>
+  <ClientTab slot="java">
+    Requires `software.amazon.awssdk:elasticache` (AWS SDK for Java 2.x).
+
+    ```java
+    import glide.api.GlideClient;
+    import glide.api.models.configuration.GlideClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.NodeDiscoveryMode;
+    import glide.api.models.configuration.ReadFrom;
+    import glide.api.models.exceptions.RequestException;
+    import java.util.List;
+    import java.util.Locale;
+    import java.util.concurrent.CompletableFuture;
+    import java.util.concurrent.ExecutionException;
+    import java.util.concurrent.Executors;
+    import java.util.concurrent.ScheduledExecutorService;
+    import java.util.concurrent.TimeUnit;
+    import java.util.concurrent.atomic.AtomicReference;
+    import java.util.function.Function;
+    import software.amazon.awssdk.services.elasticache.ElastiCacheClient;
+    import software.amazon.awssdk.services.elasticache.model.NodeGroupMember;
+
+    /**
+     * A GlideClient for an ElastiCache replication group with cluster mode disabled. It reads the node
+     * endpoints with DescribeReplicationGroups, connects to all of them, and builds a new client when
+     * the primary or the node list changes. Needs the IAM permission
+     * elasticache:DescribeReplicationGroups. Credentials come from the default provider chain.
+     */
+    public final class ReplicationGroupClient implements AutoCloseable {
+
+        /** The node endpoints and the current primary, as reported by ElastiCache. */
+        private record Topology(List<String> endpoints, String primary) {}
+
+        private record State(GlideClient client, Topology topology) {}
+
+        private final ElastiCacheClient elastiCache = ElastiCacheClient.create();
+        private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        private final String replicationGroupId;
+        private final String clientAz; // null: read from any replica
+        private final AtomicReference<State> state = new AtomicReference<>();
+
+        public ReplicationGroupClient(String replicationGroupId, String clientAz) throws Exception {
+            this.replicationGroupId = replicationGroupId;
+            this.clientAz = clientAz;
+            Topology topology = describe();
+            state.set(new State(connect(topology), topology));
+            // Catch failovers and node changes that produce no READONLY error, such as an old
+            // primary that stops answering.
+            scheduler.scheduleWithFixedDelay(this::checkTopology, 15, 15, TimeUnit.SECONDS);
+        }
+
+        /** The current client. Do not keep it: it is replaced after a topology change. */
+        public GlideClient client() {
+            return state.get().client();
+        }
+
+        /**
+         * Runs a command. If it fails with READONLY (a write reached a node that is no longer the
+         * primary), builds a new client from the current topology and runs the command once more. A
+         * command rejected with READONLY was not executed, so the retry is safe.
+         */
+        public <T> T execute(Function<GlideClient, CompletableFuture<T>> command) throws Exception {
+            State seen = state.get();
+            try {
+                return command.apply(seen.client()).get();
+            } catch (ExecutionException e) {
+                if (!isReadOnlyError(e.getCause())) {
+                    throw e;
+                }
+                refresh(seen);
+                return command.apply(client()).get();
+            }
+        }
+
+        /** The server answers a write on a replica with READONLY, then closes the connection. */
+        private static boolean isReadOnlyError(Throwable error) {
+            return error instanceof RequestException
+                    && String.valueOf(error.getMessage()).toUpperCase(Locale.ROOT).contains("READONLY");
+        }
+
+        private Topology describe() {
+            List<NodeGroupMember> members =
+                    elastiCache
+                            .describeReplicationGroups(r -> r.replicationGroupId(replicationGroupId))
+                            .replicationGroups()
+                            .get(0)
+                            .nodeGroups()
+                            .get(0)
+                            .nodeGroupMembers();
+            List<String> endpoints =
+                    members.stream()
+                            .map(m -> m.readEndpoint().address() + ":" + m.readEndpoint().port())
+                            .sorted()
+                            .toList();
+            String primary =
+                    members.stream()
+                            .filter(m -> "primary".equals(m.currentRole()))
+                            .map(NodeGroupMember::cacheClusterId)
+                            .findFirst()
+                            .orElse(null);
+            return new Topology(endpoints, primary);
+        }
+
+        private GlideClient connect(Topology topology) throws Exception {
+            GlideClientConfiguration.GlideClientConfigurationBuilder<?, ?> config =
+                    GlideClientConfiguration.builder()
+                            .useTLS(true)
+                            // STANDARD reads each node's role, so the primary is the node that
+                            // reports role:master, whatever DescribeReplicationGroups said.
+                            .nodeDiscoveryMode(NodeDiscoveryMode.STANDARD)
+                            .readFrom(clientAz == null ? ReadFrom.PREFER_REPLICA : ReadFrom.AZ_AFFINITY);
+            if (clientAz != null) {
+                config.clientAZ(clientAz);
+            }
+            for (String endpoint : topology.endpoints()) {
+                String[] hostPort = endpoint.split(":");
+                config.address(
+                        NodeAddress.builder().host(hostPort[0]).port(Integer.parseInt(hostPort[1])).build());
+            }
+            return GlideClient.createClient(config.build()).get(30, TimeUnit.SECONDS);
+        }
+
+        /** Builds a new client unless another thread already replaced {@code seen}. */
+        private synchronized void refresh(State seen) throws Exception {
+            if (state.get() != seen) {
+                return;
+            }
+            Exception last = null;
+            for (long delayMs = 500; delayMs <= 8000; delayMs *= 2) {
+                try {
+                    Topology topology = describe();
+                    GlideClient fresh = connect(topology); // fails while no node is primary
+                    GlideClient old = state.getAndSet(new State(fresh, topology)).client();
+                    // Let commands already sent on the old client finish before closing it.
+                    scheduler.schedule(() -> closeQuietly(old), 5, TimeUnit.SECONDS);
+                    return;
+                } catch (Exception e) {
+                    last = e;
+                    Thread.sleep(delayMs);
+                }
+            }
+            throw last;
+        }
+
+        private void checkTopology() {
+            try {
+                State current = state.get();
+                if (!describe().equals(current.topology())) {
+                    refresh(current);
+                }
+            } catch (Exception e) {
+                // Keep the current client; the next check tries again.
+            }
+        }
+
+        private static void closeQuietly(GlideClient client) {
+            try {
+                client.close();
+            } catch (Exception e) {
+                // Already closed.
+            }
+        }
+
+        @Override
+        public void close() {
+            scheduler.shutdownNow();
+            closeQuietly(state.get().client());
+            elastiCache.close();
+        }
+    }
+    ```
+
+    Usage:
+
+    ```java
+    try (ReplicationGroupClient valkey = new ReplicationGroupClient("my-group", null)) {
+        valkey.execute(c -> c.set("key", "value"));
+        String value = valkey.execute(c -> c.get("key"));
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    Requires `boto3`.
+
+    ```python
+    """A GlideClient for an ElastiCache replication group with cluster mode disabled.
+
+    Reads the node endpoints with DescribeReplicationGroups, connects to all of them, and builds a
+    new client when the primary or the node list changes. Needs the IAM permission
+    elasticache:DescribeReplicationGroups. Credentials come from the default boto3 chain.
+    """
+
+    import asyncio
+    from typing import Awaitable, Callable, List, Optional, Tuple, TypeVar
+
+    import boto3
+    from glide import (
+        GlideClient,
+        GlideClientConfiguration,
+        NodeAddress,
+        NodeDiscoveryMode,
+        ReadFrom,
+        RequestError,
+    )
+
+    T = TypeVar("T")
+    Topology = Tuple[List[Tuple[str, int]], Optional[str]]  # (node endpoints, primary id)
+
+
+    class ReplicationGroupClient:
+        def __init__(self, replication_group_id: str, client_az: Optional[str] = None):
+            self._elasticache = boto3.client("elasticache")
+            self._replication_group_id = replication_group_id
+            self._client_az = client_az  # None: read from any replica
+            self._lock = asyncio.Lock()
+            self._client: Optional[GlideClient] = None
+            self._topology: Optional[Topology] = None
+            self._check_task: Optional[asyncio.Task] = None
+
+        @classmethod
+        async def create(
+            cls, replication_group_id: str, client_az: Optional[str] = None
+        ) -> "ReplicationGroupClient":
+            self = cls(replication_group_id, client_az)
+            self._topology = await self._describe()
+            self._client = await self._connect(self._topology)
+            # Catch failovers and node changes that produce no READONLY error, such as an old
+            # primary that stops answering.
+            self._check_task = asyncio.create_task(self._check_topology())
+            return self
+
+        @property
+        def client(self) -> GlideClient:
+            """The current client. Do not keep it: it is replaced after a topology change."""
+            assert self._client is not None
+            return self._client
+
+        async def execute(self, command: Callable[[GlideClient], Awaitable[T]]) -> T:
+            """Runs a command. If it fails with READONLY (a write reached a node that is no longer
+            the primary), builds a new client from the current topology and runs the command once
+            more. A command rejected with READONLY was not executed, so the retry is safe."""
+            seen = self.client
+            try:
+                return await command(seen)
+            except RequestError as e:
+                # The server answers a write on a replica with READONLY, then closes the connection.
+                if "readonly" not in str(e).lower():
+                    raise
+                await self._refresh(seen)
+                return await command(self.client)
+
+        async def _describe(self) -> Topology:
+            response = await asyncio.to_thread(
+                self._elasticache.describe_replication_groups,
+                ReplicationGroupId=self._replication_group_id,
+            )
+            members = response["ReplicationGroups"][0]["NodeGroups"][0]["NodeGroupMembers"]
+            endpoints = sorted(
+                (m["ReadEndpoint"]["Address"], m["ReadEndpoint"]["Port"]) for m in members
+            )
+            primary = next(
+                (m["CacheClusterId"] for m in members if m.get("CurrentRole") == "primary"),
+                None,
+            )
+            return endpoints, primary
+
+        async def _connect(self, topology: Topology) -> GlideClient:
+            config = GlideClientConfiguration(
+                addresses=[NodeAddress(host, port) for host, port in topology[0]],
+                use_tls=True,
+                # STANDARD reads each node's role, so the primary is the node that reports
+                # role:master, whatever DescribeReplicationGroups said.
+                node_discovery_mode=NodeDiscoveryMode.STANDARD,
+                read_from=ReadFrom.AZ_AFFINITY if self._client_az else ReadFrom.PREFER_REPLICA,
+                client_az=self._client_az,
+            )
+            return await GlideClient.create(config)
+
+        async def _refresh(self, seen: GlideClient) -> None:
+            """Builds a new client unless another task already replaced ``seen``."""
+            async with self._lock:
+                if self._client is not seen:
+                    return
+                delay = 0.5
+                while True:
+                    try:
+                        topology = await self._describe()
+                        fresh = await self._connect(topology)  # fails while no node is primary
+                        break
+                    except Exception:
+                        if delay > 8:
+                            raise
+                        await asyncio.sleep(delay)
+                        delay *= 2
+                old, self._client, self._topology = self._client, fresh, topology
+                # Let commands already sent on the old client finish before closing it.
+                asyncio.get_running_loop().call_later(5, lambda: asyncio.create_task(old.close()))
+
+        async def _check_topology(self) -> None:
+            while True:
+                await asyncio.sleep(15)
+                try:
+                    current = self.client
+                    if await self._describe() != self._topology:
+                        await self._refresh(current)
+                except Exception:
+                    pass  # Keep the current client; the next check tries again.
+
+        async def close(self) -> None:
+            if self._check_task:
+                self._check_task.cancel()
+            if self._client:
+                await self._client.close()
+    ```
+
+    Usage:
+
+    ```python
+    valkey = await ReplicationGroupClient.create("my-group")
+    await valkey.execute(lambda c: c.set("key", "value"))
+    value = await valkey.execute(lambda c: c.get("key"))
+    await valkey.close()
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    The same approach applies: read the node endpoints with `DescribeReplicationGroups`, and create a new client on `READONLY` errors and when the topology changes.
+  </ClientTab>
+
+  <ClientTab slot="go">
+    The same approach applies: read the node endpoints with `DescribeReplicationGroups`, and create a new client on `READONLY` errors and when the topology changes.
+  </ClientTab>
+</ClientTabs>
