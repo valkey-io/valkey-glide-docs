@@ -12,7 +12,7 @@ export default defineConfig({
   },
   webServer: {
     command: `node ../../../../node_modules/astro/astro.js dev --host 127.0.0.1 --port ${port}`,
-    cwd: "test/e2e/fixtures/param-tabs",
+    cwd: "test/e2e/fixtures/site-language",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
   },

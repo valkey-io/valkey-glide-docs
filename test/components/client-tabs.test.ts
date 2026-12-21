@@ -1,7 +1,7 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
 import ClientTabs, { LABELS } from "../../src/components/ClientTabs.astro";
-import { getTabLabels, serializeJsonAttribute } from "./helpers";
+import { getTabLabels } from "./helpers";
 
 test("ClientTabs basic rendering", async () => {
   const container = await AstroContainer.create();
@@ -26,11 +26,8 @@ test("ClientTabs basic rendering", async () => {
     },
   });
 
-  const dataAliases = serializeJsonAttribute("data-aliases", LABELS);
-
-  expect(html).toContain('class="param-tabs"');
-  expect(html).toContain('data-param="lang"');
-  expect(html).toContain(dataAliases);
+  expect(html).toContain('data-sync-key="progLangInExamples"');
+  expect(html).not.toContain("param-tabs");
   expect(getTabLabels(html)).toEqual(Object.values(LABELS));
   for (const label of Object.values(LABELS)) {
     expect(html).toContain(`${label} content`);

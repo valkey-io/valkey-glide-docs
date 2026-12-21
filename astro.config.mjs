@@ -3,6 +3,7 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import starlightLinksValidator from "starlight-links-validator";
 import mermaid from "astro-mermaid";
+import { siteLanguageScript } from "./src/components/site-language.ts";
 
 function collapsed(isCollapsed = false, sidebarItems) {
   return sidebarItems.map((item) => {
@@ -57,7 +58,10 @@ export default defineConfig({
     }),
     starlight({
       title: "Valkey Glide",
-      head: [...googleTagManagerHeader],
+      head: [
+        { tag: "script", content: siteLanguageScript },
+        ...googleTagManagerHeader,
+      ],
       components: {
         ...googleTagManagerBody,
         Search: "./src/components/Search.astro",
