@@ -19,6 +19,13 @@ import { CLIENT_LANGUAGES, CLIENT_LANGUAGE_LABELS } from "./client-languages";
     </select>
 </label>
 
+<script is:inline>
+    // Show the head script's selection before the deferred module script runs.
+    document.currentScript.previousElementSibling.querySelector(
+        "select",
+    ).value = window.SiteLanguage.get();
+</script>
+
 <script>
     import type { ClientLanguage } from "./client-languages";
 

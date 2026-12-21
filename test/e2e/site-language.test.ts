@@ -386,6 +386,20 @@ test.describe("language picker", () => {
     await expect(page.getByLabel("Client language").first()).toBeAttached();
   });
 
+  test("shows the saved language before the picker script loads", async ({
+    page,
+  }) => {
+    await saveLabel(page, "Go");
+    await page.route(/LanguagePicker\.astro.*type=script/, (route) =>
+      route.abort(),
+    );
+    await page.goto("/");
+
+    await expect(headerPicker(page)).toHaveValue("go");
+    await expect(menuPicker(page)).toHaveValue("go");
+    await expect(headerPicker(page)).toBeDisabled();
+  });
+
   test("a code tab change updates both pickers", async ({ page }) => {
     await saveLabel(page, null);
     await page.goto("/");
