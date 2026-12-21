@@ -1,6 +1,7 @@
 {
   "language": "ruby",
   "displayName": "Ruby",
+  "variableCase": "snake_case",
   "version": "1.2.0",
   "async": false,
   "features": [

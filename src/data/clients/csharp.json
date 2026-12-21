@@ -1,6 +1,7 @@
 {
   "language": "csharp",
   "displayName": "C#",
+  "variableCase": "camelCase",
   "version": "1.3.0",
   "async": true,
   "features": [

@@ -1,8 +1,9 @@
 {
-  "language": "go",
-  "displayName": "Go",
+  "language": "node",
+  "displayName": "Node",
+  "variableCase": "camelCase",
   "version": "2.7.0",
-  "async": false,
+  "async": true,
   "features": [
     {
       "feature": "batching",
@@ -28,52 +29,28 @@
     {
       "feature": "cluster_scan",
       "hover": {
-        "text": "since 2.0.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.0.0"
+        "text": "since 1.1.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.1.0"
       }
     },
     {
       "feature": "data_compression",
       "hover": {
-        "text": "since 2.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.3.0"
+        "text": "since 2.4.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.4.0"
       }
     },
-    {
-      "feature": "custom_commands",
-      "hover": {
-        "text": "since 1.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.3.0"
-      }
-    },
-    {
-      "feature": "multi_slot_command_handling",
-      "hover": {
-        "text": "since 1.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.3.0"
-      }
-    },
+    "custom_commands",
+    "multi_slot_command_handling",
     {
       "feature": "pubsub",
       "hover": {
-        "text": "since 2.0.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.0.0"
+        "text": "since 1.1.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.1.0"
       }
     },
-    {
-      "feature": "lua_scripting_api",
-      "hover": {
-        "text": "since 2.0.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.0.0"
-      }
-    },
-    {
-      "feature": "topology_awareness",
-      "hover": {
-        "text": "since 1.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.3.0"
-      }
-    },
+    "lua_scripting_api",
+    "topology_awareness",
     {
       "feature": "custom_address_resolution",
       "hover": {
@@ -84,24 +61,12 @@
     {
       "feature": "az_affinity",
       "hover": {
-        "text": "since 2.0.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.0.0"
+        "text": "since 1.2.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.2.0"
       }
     },
-    {
-      "feature": "request_routing",
-      "hover": {
-        "text": "since 1.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.3.0"
-      }
-    },
-    {
-      "feature": "read_strategies",
-      "hover": {
-        "text": "since 1.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.3.0"
-      }
-    },
+    "request_routing",
+    "read_strategies",
     {
       "feature": "standalone_read_only_mode",
       "hover": {
@@ -109,18 +74,12 @@
         "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.3.0"
       }
     },
-    {
-      "feature": "automatic_reconnection",
-      "hover": {
-        "text": "since 1.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.3.0"
-      }
-    },
+    "automatic_reconnection",
     {
       "feature": "timeout_and_reconnect_configuration",
       "hover": {
-        "text": "since 2.0.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.0.0"
+        "text": "since 1.2.1",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.2.1"
       }
     },
     {
@@ -133,15 +92,15 @@
     {
       "feature": "in_flight_request_limits",
       "hover": {
-        "text": "since 2.6.0",
-        "href": "https://github.com/valkey-io/valkey-glide/pull/6580"
+        "text": "since 1.2.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.2.0"
       }
     },
     {
       "feature": "lazy_connections",
       "hover": {
-        "text": "since 2.1.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.1.0"
+        "text": "since 2.0.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.0.0"
       }
     },
     {
@@ -161,8 +120,8 @@
     {
       "feature": "dynamic_credential_rotation",
       "hover": {
-        "text": "since 2.0.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.0.0"
+        "text": "since 1.2.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.2.0"
       }
     },
     {
@@ -175,8 +134,8 @@
     {
       "feature": "client_statistics",
       "hover": {
-        "text": "since 2.3.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.3.0"
+        "text": "since 1.2.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.2.0"
       }
     },
     {
@@ -186,6 +145,7 @@
         "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.4.0"
       }
     },
+    "glide_logging",
     {
       "feature": "monitor_streaming",
       "hover": {
@@ -203,15 +163,15 @@
     {
       "feature": "json",
       "hover": {
-        "text": "since 2.4.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.4.0"
+        "text": "since 1.2.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.2.0"
       }
     },
     {
       "feature": "search",
       "hover": {
-        "text": "since 2.4.0",
-        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v2.4.0"
+        "text": "since 1.2.0",
+        "href": "https://github.com/valkey-io/valkey-glide/releases/tag/v1.2.0"
       }
     }
   ]
