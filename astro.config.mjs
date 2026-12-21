@@ -4,6 +4,7 @@ import starlight from "@astrojs/starlight";
 import starlightLinksValidator from "starlight-links-validator";
 import mermaid from "astro-mermaid";
 import { siteLanguageScript } from "./src/components/site-language.ts";
+import { siteLanguageContentCss } from "./src/components/site-language-content-css.ts";
 
 function collapsed(isCollapsed = false, sidebarItems) {
   return sidebarItems.map((item) => {
@@ -60,6 +61,7 @@ export default defineConfig({
       title: "Valkey Glide",
       head: [
         { tag: "script", content: siteLanguageScript },
+        { tag: "style", content: siteLanguageContentCss },
         ...googleTagManagerHeader,
       ],
       components: {
