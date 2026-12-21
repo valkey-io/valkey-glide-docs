@@ -69,11 +69,12 @@ export const siteLanguageScript = `
     return isLanguage(language) ? language : defaultLanguage;
   }
 
+  // Returns undefined when storage is unreadable, so callers keep the current language.
   function readSavedLabel() {
     try {
       return localStorage.getItem(storageKey);
     } catch {
-      return null;
+      return undefined;
     }
   }
 
@@ -89,6 +90,8 @@ export const siteLanguageScript = `
 
   function notify(language) {
     for (const listener of [...listeners]) {
+      // A listener that called set() already notified everyone of the newer language.
+      if (get() !== language) return;
       try {
         listener(language);
       } catch (error) {
@@ -134,7 +137,9 @@ export const siteLanguageScript = `
   }
 
   function reread() {
-    apply(keyByLabel.get(readSavedLabel()) ?? defaultLanguage);
+    const label = readSavedLabel();
+    if (label === undefined) return;
+    apply(keyByLabel.get(label) ?? defaultLanguage);
   }
 
   function followTab(event) {

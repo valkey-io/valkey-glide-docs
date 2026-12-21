@@ -102,6 +102,26 @@ test.describe("startup", () => {
     expect(await siteLanguage(page)).toBe("java");
     await expect(activeTabLabel(javaPythonGroup(page))).toHaveText("Java");
   });
+  test("throwing storage keeps the language on bfcache restore", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Storage.prototype.getItem = () => {
+        throw new DOMException("denied", "SecurityError");
+      };
+    });
+    await page.goto("/");
+
+    const language = await page.evaluate(() => {
+      window.SiteLanguage.set("python");
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+      return window.SiteLanguage.get();
+    });
+
+    expect(language).toBe("python");
+  });
 });
 
 test.describe("API", () => {
@@ -149,6 +169,29 @@ test.describe("API", () => {
     });
 
     expect(attributeSeen).toBe("node");
+  });
+
+  test("a listener calling set() does not leave others on a stale language", async ({
+    page,
+  }) => {
+    await saveLabel(page, null);
+    await page.goto("/");
+
+    const received = await page.evaluate(() => {
+      const calls: string[] = [];
+      window.SiteLanguage.subscribe((language) => {
+        calls.push(`first:${language}`);
+        if (language === "python") window.SiteLanguage.set("go");
+      });
+      window.SiteLanguage.subscribe((language) =>
+        calls.push(`second:${language}`),
+      );
+      window.SiteLanguage.set("python");
+      return calls;
+    });
+
+    expect(received).toEqual(["first:python", "first:go", "second:go"]);
+    expect(await siteLanguage(page)).toBe("go");
   });
 
   test("unsubscribe stops notifications", async ({ page }) => {
