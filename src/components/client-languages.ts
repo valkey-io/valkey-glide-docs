@@ -9,12 +9,14 @@ import ruby from "../data/clients/ruby.json";
 /** Naming conventions a client language uses for variables. */
 export type VariableCase = "camelCase" | "snake_case";
 
+/** Client metadata as read from a `src/data/clients/<language>.json` manifest. */
 export interface ClientManifest {
   language: string;
   displayName: string;
   variableCase: string;
 }
 
+/** A validated catalog entry for one client language. */
 export interface ClientLanguageEntry {
   language: string;
   displayName: string;
@@ -44,6 +46,10 @@ const SUPPORTED_VARIABLE_CASES: readonly VariableCase[] = [
  * Validates manifests and returns catalog entries in canonical tab order.
  * Throws when a manifest key has no ClientTab slot, a slot has no manifest,
  * a displayName repeats, or variableCase is unsupported.
+ *
+ * @param manifests Client manifests to validate.
+ * @param slots ClientTab slot names, in canonical order.
+ * @returns One entry per slot, in slot order.
  */
 export function buildClientCatalog(
   manifests: readonly ClientManifest[],
