@@ -24,6 +24,15 @@ test("rejects an unknown language key", () => {
 test("rejects headings inside section content", () => {
   expect(() => assertNoHeadings("<h2>Title</h2>")).toThrow(/headings/);
   expect(() => assertNoHeadings("<p>text</p>")).not.toThrow();
+  expect(() => assertNoHeadings('<h3 id="setup">Setup</h3>')).toThrow(
+    /headings/,
+  );
+});
+
+test("allows heading markup shown in a code block", () => {
+  const codeBlock =
+    '<pre><code>&lt;h2&gt;Title&lt;/h2&gt;</code></pre><button data-code="<h2>Title</h2>">Copy</button>';
+  expect(() => assertNoHeadings(codeBlock)).not.toThrow();
 });
 
 test("Section renders its language marker and label", async () => {

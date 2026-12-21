@@ -15,8 +15,13 @@ export function assertClientLanguage(
   );
 }
 
+const QUOTED_ATTRIBUTE_VALUE = /"[^"]*"/g;
+const HEADING_TAG = /<h[1-6][\s>]/i;
+
 /** Throws when rendered Section content contains a heading element. */
 export function assertNoHeadings(renderedContent: string): void {
-  if (!/<h[1-6][\s>]/i.test(renderedContent)) return;
+  // Code blocks keep raw source in attributes such as the copy button's data-code.
+  const markup = renderedContent.replace(QUOTED_ATTRIBUTE_VALUE, '""');
+  if (!HEADING_TAG.test(markup)) return;
   throw new Error("<Section> headings must be outside the language filter.");
 }

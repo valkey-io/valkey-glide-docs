@@ -42,7 +42,7 @@ If a code tab group has no tab for the selected language, it keeps its current e
 
 ## Write language-specific content
 
-Use `<Var name="request_timeout" />` for a local variable mentioned in shared prose. Pass a snake\_case or lowerCamelCase identifier. Python and Ruby show `request_timeout`. Java, Node.js, Go, PHP, and C# show `requestTimeout`. A name that spells the same in every language renders as plain inline code. Use literal inline code for API names whose spelling is fixed.
+Use `<Var name="request_timeout" />` for a local variable mentioned in shared prose. Pass a snake\_case or lowerCamelCase identifier. Python and Ruby show `request_timeout`. Java, Node.js, Go, PHP, and C# show `requestTimeout`. A name that spells the same in every language renders as plain inline code. Write a name that contains an acronym in lowerCamelCase, such as `tlsCAFile`. The snake\_case spelling, `tls_ca_file`, can't record where the acronym ends, so passing it would show `tlsCaFile`. Use literal inline code for API names whose spelling is fixed.
 
 Use `<Section lang="python">` for a block that applies to one client. The `lang` prop takes a client key such as `python`, `node`, or `csharp`. An unknown key fails the build. Keep headings outside the block so the table of contents always points to visible content. Use `ClientTabs` and `ClientTab` for parallel code examples.
 
