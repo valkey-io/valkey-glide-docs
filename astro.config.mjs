@@ -65,6 +65,7 @@ export default defineConfig({
       components: {
         ...googleTagManagerBody,
         Search: "./src/components/Search.astro",
+        SocialIcons: "./src/components/SocialIconsWithPicker.astro",
       },
       logo: {
         light: "./src/assets/valkey-glide-logo-with-name-light.svg",

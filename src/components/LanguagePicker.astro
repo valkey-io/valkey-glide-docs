@@ -1,0 +1,59 @@
+---
+import { CLIENT_LANGUAGES, CLIENT_LANGUAGE_LABELS } from "./client-languages";
+---
+
+<!--
+  Select that shows and changes the site-wide client language. Every instance
+  on the page stays in step with `window.SiteLanguage`.
+-->
+<label class="language-picker">
+    <span class="sr-only">Client language</span>
+    <select data-client-language-picker autocomplete="off" disabled>
+        {
+            CLIENT_LANGUAGES.map((language) => (
+                <option value={language}>
+                    {CLIENT_LANGUAGE_LABELS[language]}
+                </option>
+            ))
+        }
+    </select>
+</label>
+
+<script>
+    import type { ClientLanguage } from "./client-languages";
+
+    const pickers = document.querySelectorAll<HTMLSelectElement>(
+        "select[data-client-language-picker]",
+    );
+
+    function show(language: ClientLanguage) {
+        for (const picker of pickers) picker.value = language;
+    }
+
+    for (const picker of pickers) {
+        picker.addEventListener("change", () =>
+            window.SiteLanguage.set(picker.value as ClientLanguage),
+        );
+        picker.disabled = false;
+    }
+    show(window.SiteLanguage.get());
+    window.SiteLanguage.subscribe(show);
+</script>
+
+<style>
+    @layer starlight.core {
+        select {
+            border: 1px solid var(--sl-color-gray-5);
+            border-radius: 0.25rem;
+            padding: 0.25rem 0.5rem;
+            font-size: var(--sl-text-sm);
+            background: var(--sl-color-bg-nav);
+            color: var(--sl-color-white);
+            cursor: pointer;
+        }
+
+        select:disabled {
+            cursor: default;
+        }
+    }
+</style>
