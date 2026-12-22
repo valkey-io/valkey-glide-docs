@@ -4,7 +4,7 @@ import { CommandError, FailureKind } from "../lib/process.mjs";
 
 const clientModule = "github.com/valkey-io/valkey-glide/go/v2";
 const infrastructure = { kind: FailureKind.infrastructure };
-const goEnvironment = { GOFLAGS: "-mod=readonly", GOWORK: "off" };
+const goEnvironment = { GOFLAGS: "-mod=readonly -buildvcs=false", GOWORK: "off" };
 
 function scenarioNames(projectDirectory) {
   return readdirSync(path.join(projectDirectory, "cmd"), {
