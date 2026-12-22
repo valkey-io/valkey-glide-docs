@@ -12,6 +12,10 @@ import {
     parseSnippetSelection,
     renderSnippet,
 } from "../lib/snippet-document.ts";
+import {
+    getBuildUsageRegistry,
+    recordSelection,
+} from "../lib/snippet-usage.ts";
 
 interface Props {
     /** Repository path such as `/examples/python/basic_operations.py`. */
@@ -36,6 +40,7 @@ try {
     const document = parseSnippetDocument(source);
     const selection = parseSnippetSelection(region);
     code = renderSnippet(document, selection);
+    recordSelection(getBuildUsageRegistry(), document, selection);
     language = lang ?? source.fileType.highlightAs;
 } catch (error) {
     throw snippetBuildError({ file, region }, error);
