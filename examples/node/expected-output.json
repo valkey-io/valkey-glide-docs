@@ -1,3 +1,12 @@
 {
-  "quickstart.cjs": "Connected! Server responded: PONG"
+  "basic-operations/multiple-keys.cjs": [
+    "✓ Retrieved values: alice,bob,charlie",
+    "✓ Deleted 3 keys"
+  ],
+  "basic-operations/update-keys.cjs": "✓ Retrieved value: john_doe",
+  "quickstart.cjs": "Connected! Server responded: PONG",
+  "send-batch-commands/atomic-batch-cluster.js": "Atomic Cluster Batch: [ 'OK', 6, '6' ]",
+  "send-batch-commands/atomic-batch-standalone.js": "Atomic Batch Results: [ 'OK', 'OK', 50, 50, '50' ]",
+  "send-batch-commands/pipeline-cluster.js": "Pipeline Cluster Results: [ 'OK', 125, '125', 1, 2, [ 'user2', 'user1' ] ]",
+  "send-batch-commands/pipeline-standalone.js": "Pipeline Results: [ 'OK', 'OK', 'value1', 'value2' ]"
 }

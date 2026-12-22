@@ -18,3 +18,9 @@ warn_unused_ignores = true
 # The pages print bytes replies with f-strings; that is valid Python.
 disable_error_code = ["str-bytes-safe"]
 files = ["*.py"]
+
+# The basic operations pages call .decode() on a GET reply. It is None only
+# when the key is missing, which these scenarios never do.
+[[tool.mypy.overrides]]
+module = ["basic_operations_update_keys", "basic_operations_multiple_keys"]
+disable_error_code = ["union-attr"]

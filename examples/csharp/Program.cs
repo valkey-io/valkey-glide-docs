@@ -12,6 +12,12 @@ internal static class Program
     {
         ["simple-ping"] = SimplePing.RunAsync,
         ["connection-configuration"] = ConnectionConfiguration.RunAsync,
+        ["update-keys"] = UpdateKeys.RunAsync,
+        ["multiple-keys"] = MultipleKeys.RunAsync,
+        ["atomic-batch-standalone"] = AtomicBatchStandalone.RunAsync,
+        ["atomic-batch-cluster"] = AtomicBatchCluster.RunAsync,
+        ["pipeline-standalone"] = PipelineStandalone.RunAsync,
+        ["pipeline-cluster"] = PipelineCluster.RunAsync,
     };
 
     /// <summary>
