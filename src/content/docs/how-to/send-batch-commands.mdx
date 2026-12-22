@@ -7,6 +7,7 @@ import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 import { LinkCard } from '@astrojs/starlight/components';
 import Section from '@components/Section.astro';
+import Var from '@components/Var.astro';
 
 With GLIDE 2.0, `Batch` API replaces the previous `Transaction` API to support both atomic and non-atomic execution of commands in batches.
 This guide will go over how to send commands in batches using the new `Batch` API.
@@ -538,7 +539,7 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
 </ClientTabs>
 
 :::caution[Important]
-If you attempt to include keys from different slots, the batch creation will throw an exception informing you that keys must map to the same slot when `isAtomic = true`.
+If you attempt to include keys from different slots, the batch creation will throw an exception informing you that keys must map to the same slot when <Var name="isAtomic" /> is `true`.
 :::
 
 ## Pipelining Commands (Non-Atomic Batch)

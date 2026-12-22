@@ -4,6 +4,7 @@ description: Understanding how GLIDE handles Lua scripting, caching, and atomici
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
 import Section from '@components/Section.astro';
 
@@ -329,7 +330,7 @@ GLIDE can handle large `KEYS` and `ARGV` inputs efficiently.
 ## Script Lifecycle
 
 When you create a `Script` object in GLIDE, it is hashed using SHA1.
-GLIDE then automatically caches scripts with each `invoke_script()` call.
+GLIDE then automatically caches scripts with each <Var name="invoke_script" />() call.
 
 <ClientTabs>
   <ClientTab slot="python">
@@ -680,7 +681,7 @@ To lean more about hash tags, see the [documentation](https://valkey.io/topics/c
 
 ## Batch Operations and Transactions
 
-Currently, `invoke_script` is not supported in batch operations (pipelines/transactions).
+Currently, <Var name="invoke_script" /> is not supported in batch operations (pipelines/transactions).
 To use Lua scripts within an atomic batch (MULTI/EXEC transaction), you must use the `EVAL` command with `custom_command`.
 
 <ClientTabs>

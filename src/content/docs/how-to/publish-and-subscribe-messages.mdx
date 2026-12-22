@@ -5,6 +5,7 @@ description: Learn how to publish, subscribe, and manage Pub/Sub with Valkey GLI
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 import Section from '@components/Section.astro';
+import Var from '@components/Var.astro';
 
 Valkey GLIDE PubSub aims to unify various nuances into a coherent interface, minimizing differences between Sharded, Cluster, and Standalone configurations.
 Additionally, GLIDE is responsible for tracking topology changes in real time, ensuring the client remains subscribed regardless of any connectivity issues.
@@ -120,7 +121,7 @@ GLIDE provides two ways to subscribe to channels: **dynamic subscriptions** via 
 
 Starting with GLIDE 2.3, you can subscribe to channels and patterns at any point during the client's lifetime. Dynamic subscriptions come in two variants:
 
-* **Blocking:** Waits for server confirmation before returning. Accepts a `timeout_ms` parameter (0 = wait indefinitely).
+* **Blocking:** Waits for server confirmation before returning. Accepts a <Var name="timeout_ms" /> parameter (0 = wait indefinitely).
 * **Non-blocking (lazy):** Updates the desired subscription state and returns immediately. The subscription is applied asynchronously by the background [synchronizer](/concepts/client-features/pubsub-model/#pubsub-synchronizer).
 
 No special configuration is needed at client creation time — you can subscribe dynamically on any client. Messages are buffered and retrievable via polling by default. If you want callback-based delivery instead (explained [below](#callback)), provide a subscription configuration with a callback at client creation time (the initial channel set can be empty).
@@ -1212,7 +1213,7 @@ Prior to GLIDE 2.3, runtime unsubscribing is not available. Subscriptions are re
 
 ## Subscription State Introspection (GLIDE 2.3+)
 
-Use `get_subscriptions()` to inspect the current subscription state. It returns both the **desired** subscriptions (what you've requested) and the **actual** subscriptions (what the server has confirmed). This is useful for verifying that lazy subscriptions have been fully applied.
+Use <Var name="get_subscriptions" />() to inspect the current subscription state. It returns both the **desired** subscriptions (what you've requested) and the **actual** subscriptions (what the server has confirmed). This is useful for verifying that lazy subscriptions have been fully applied.
 
 <ClientTabs>
   <ClientTab slot="java">

@@ -4,6 +4,7 @@ description: Learn about GLIDE batch operations.
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
 In Valkey GLIDE 2.0, the concept of **Batch** and **ClusterBatch** replaces the previous **Transaction** and **ClusterTransaction** APIs.
 This change provides greater flexibility by supporting both **atomic batches** (Transactions) and **non-atomic batches** (Pipelining), while ensuring easy configuration and clear, detailed examples for each scenario.
@@ -15,7 +16,7 @@ GLIDE 2.0 introduces a robust Batch API with two primary modes:
 * **Atomic Batch:** Guarantees that all commands in a batch execute as a single, atomic unit. No other commands can interleave (similar to [MULTI](https://valkey.io/commands/multi/)/[EXEC](https://valkey.io/commands/exec/)).
 * **Non-Atomic Batch** (Pipeline): Sends multiple commands in one request without atomic guarantees. Commands can span multiple slots/nodes in a cluster and do not block other operations from being processed between them.
 
-Both modes leverage the same classes— `Batch` (or `StandaloneBatch` in Go) for standalone mode and `ClusterBatch` for cluster mode — distinguished by an `isAtomic` flag. Extra configuration is provided via `BatchOptions` (or `StandaloneBatchOptions` in Go) or `ClusterBatchOptions`, allowing control over timeouts, routings, and retry strategies.
+Both modes leverage the same classes— `Batch` (or `StandaloneBatch` in Go) for standalone mode and `ClusterBatch` for cluster mode — distinguished by an <Var name="isAtomic" /> flag. Extra configuration is provided via `BatchOptions` (or `StandaloneBatchOptions` in Go) or `ClusterBatchOptions`, allowing control over timeouts, routings, and retry strategies.
 
 ## Atomic Batch (Transaction)
 
@@ -214,7 +215,7 @@ splitting into sub-pipelines if needed, [Read more in Multi-Node support](#multi
 </ClientTabs>
 
 :::note
-When `isAtomic = true`, all keys in the `ClusterBatch` must map to the same slot. Attempting to include keys from different slots will result in an exception. Read more in [Multi-Node support](#multi-node-support).
+When <Var name="isAtomic" /> is `true`, all keys in the `ClusterBatch` must map to the same slot. Attempting to include keys from different slots will result in an exception. Read more in [Multi-Node support](#multi-node-support).
 :::
 
 ### Error handling - Raise on Error
@@ -298,10 +299,10 @@ Determines how errors are surfaced when calling `exec(...)`. It is passed direct
 
 Behavior:
 
-* `raiseOnError = true`:
+* <Var name="raiseOnError" /> is `true`:
   When set to `true`, the first encountered error within the batch (after all configured retries and redirections have been executed) is raised as a `RequestException`.
 
-* `raiseOnError = false`:
+* <Var name="raiseOnError" /> is `false`:
   * When set to `false`, errors are returned as part of the response array rather than thrown.
   * Each failed command's error details appear as a `RequestException` instance in the corresponding position of the returned array.
   * Allows processing of both successful and failed commands together.
@@ -529,7 +530,7 @@ Configuration for cluster batches.
 |      Option     |             Type            |            Default            |                                                                            Description                                                                            |
 |:---------------:|:---------------------------:|:-----------------------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------:|
 |    `timeout`    |          `Integer`          |    Client's requestTimeout    |                                              Maximum time in milliseconds to wait for entire cluster batch response.                                              |
-| `retryStrategy` | `ClusterBatchRetryStrategy` | null (defaults to no retries) | Configures retry settings for server and connection errors. Not supported if `isAtomic = true` — retry strategies only apply to non-atomic (pipeline) batches. |
+| `retryStrategy` | `ClusterBatchRetryStrategy` | null (defaults to no retries) | Configures retry settings for server and connection errors. Not supported if <Var name="isAtomic" /> is `true` — retry strategies only apply to non-atomic (pipeline) batches. |
 |     `route`     |      `SingleNodeRoute`      |              null             |                                                       Configures single-node routing for the batch request.                                                       |
 
 **ClusterBatchRetryStrategy**
@@ -760,7 +761,7 @@ OK
 ## Deprecation Notice
 
 * **Deprecated Classes:** `Transaction` and `ClusterTransaction` are deprecated in GLIDE 2.0.
-* **Replacement:** Use `Batch` (or `StandaloneBatch` in Go) or `ClusterBatch` with `isAtomic = true` to achieve transaction-like (atomic) behavior.
+* **Replacement:** Use `Batch` (or `StandaloneBatch` in Go) or `ClusterBatch` with <Var name="isAtomic" /> set to `true` to achieve transaction-like (atomic) behavior.
 * **Migration Tips**:
 
 <ClientTabs>
