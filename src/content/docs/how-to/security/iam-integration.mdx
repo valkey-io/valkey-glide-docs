@@ -4,6 +4,7 @@ description: Guide on using Valkey GLIDE built-in IAM support for secure authent
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
 GLIDE 2.2+ provides built-in support for **AWS Identity and Access Management (IAM)** authentication when connecting to **Amazon ElastiCache** and **MemoryDB** clusters. This feature automatically handles token generation and rotation, making it simple to maintain secure connections.
 
@@ -19,7 +20,7 @@ For GLIDE versions below 2.2, see the [guide](/how-to/security/iam-integration-u
 * During reconnection, GLIDE **checks whether the cached token has expired** (age ≥ 15 minutes). If so, it generates a fresh token before attempting to reconnect, ensuring a valid credential is used even when connections have been idle
 * GLIDE handles **re-authentication** automatically when required, for example when ElastiCache or MemoryDB terminates a session after its maximum lifetime
 * GLIDE handles all **token management**, **refresh operations**, and **re-authentication** behind the scenes
-* On-demand token refresh is available via **`refreshIamToken`** (see [On-Demand Refresh](#on-demand-refresh) below)
+* On-demand token refresh is available via <Var name="refreshIamToken" /> (see [On-Demand Refresh](#on-demand-refresh) below)
 
 ## Required Setup
 
@@ -30,15 +31,15 @@ For GLIDE versions below 2.2, see the [guide](/how-to/security/iam-integration-u
 3. **Required Information**:
 
 * **username**: Your ElastiCache/MemoryDB username
-* **cluster\_name**: Your cluster's name
+* <Var name="cluster_name" />: Your cluster's name
 * **service**: Either **ElastiCache** or **MemoryDB**
 * **region**: The AWS region where your cluster runs
-* **refresh\_interval\_seconds (Optional)**: How often to refresh the token. Default is **300 seconds (5 minutes)**
+* <Var name="refresh_interval_seconds" /> (Optional): How often to refresh the token. Default is **300 seconds (5 minutes)**
 
 The cluster name and region must not be blank, and the username must not be empty.
 
 :::note
-If `refreshIamToken` is called on a client that was not configured with `IamAuthConfig`, an error is raised at call time.
+If <Var name="refreshIamToken" /> is called on a client that was not configured with `IamAuthConfig`, an error is raised at call time.
 :::
 
 ## Examples
@@ -370,10 +371,10 @@ Custom IAM credential providers are not supported by client pools. Pool creation
 
 ## On-Demand Refresh
 
-You can call `refreshIamToken` (or language equivalent) at any time to immediately request a fresh token from AWS and update the internal token cache.
+You can call <Var name="refreshIamToken" /> (or language equivalent) at any time to immediately request a fresh token from AWS and update the internal token cache.
 
 :::note[What this does and does not do]
-`refreshIamToken` **generates a new token and caches it**. It does **not** immediately re-authenticate an ordinary established connection. New and reconnecting connections use the refreshed token, while pooled and isolated connections reconcile it before an eligible command.
+<Var name="refreshIamToken" /> **generates a new token and caches it**. It does **not** immediately re-authenticate an ordinary established connection. New and reconnecting connections use the refreshed token, while pooled and isolated connections reconcile it before an eligible command.
 
 A successful refresh returns `"OK"` (in C#, `RefreshIamTokenAsync` completes without a value). If the credential provider or token signing fails, the method returns the error to the caller and the previously cached token remains in use.
 :::

@@ -5,6 +5,7 @@ description: Run WATCH/MULTI/EXEC transactions on a dedicated connection with op
 
 import { Aside } from '@astrojs/starlight/components';
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
 <Aside type="caution" title="Preview Feature">
   Isolated Execution Scopes are a preview feature available in Python, Java, Node.js, and Go. The API may change in a future release without following normal semantic versioning guarantees. See [Limitations](#limitations) for behavior that is intentionally constrained in this release and for known issues planned for a future release.
@@ -213,7 +214,7 @@ When using isolated scopes with a cluster client, keep the following in mind:
 
 ### Routing Key
 
-Pass a `routing_key` when acquiring the scope. The key is used to determine which cluster node (via CRC16 slot hashing) the scope's dedicated connection targets. If you omit it, the scope connects to the primary that owns slot 0 and is pinned to the slot of its first keyed command — which is not the same as passing a key that hashes to slot 0, since that constrains the scope to slot 0 from the start.
+Pass a <Var name="routing_key" /> when acquiring the scope. The key is used to determine which cluster node (via CRC16 slot hashing) the scope's dedicated connection targets. If you omit it, the scope connects to the primary that owns slot 0 and is pinned to the slot of its first keyed command — which is not the same as passing a key that hashes to slot 0, since that constrains the scope to slot 0 from the start.
 
 <ClientTabs>
   <ClientTab slot="python">

@@ -4,6 +4,7 @@ description: Set up dynamic password rotation and authentication refresh mechani
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
 Valkey GLIDE introduces the ability to dynamically update the connection-configured password at runtime.
 This enhancement facilitates seamless password rotations, ensuring uninterrupted access and improved security for your applications.
@@ -277,7 +278,7 @@ In scenarios where a username is not required (e.g., IAM authentication), you ca
 
 ## Immediate Re-Auth
 
-For most scenarios, you can update the password without immediate re-authentication. However, for cases like IAM authentication where tokens need to be refreshed periodically (e.g., every 12 hours), you can utilize the `immediateAuth`/`immediate_auth` option to re-authenticate immediately.
+For most scenarios, you can update the password without immediate re-authentication. However, for cases like IAM authentication where tokens need to be refreshed periodically (e.g., every 12 hours), you can utilize the <Var name="immediate_auth" /> option to re-authenticate immediately.
 
 ## Integration with AWS and GCP Services
 

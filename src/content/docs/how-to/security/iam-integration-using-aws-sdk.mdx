@@ -4,6 +4,7 @@ description: Guide for integrating Valkey GLIDE with AWS IAM using AWS SDK for s
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
 :::note[Built-in IAM Support in GLIDE 2.2+]
 Starting with GLIDE 2.2+, built-in support for **AWS Identity and Access Management (IAM)** authentication is available when connecting to Amazon ElastiCache and MemoryDB clusters.
@@ -594,11 +595,11 @@ This capability is required when performing IAM authentication with AWS SDK beca
 * IAM tokens are only valid for 15 minutes.
 * Connections authenticated with IAM must be re-authenticated every 12 hours using the AUTH or HELLO command with a fresh IAM token. Otherwise, the connection will be terminated.
 
-To efficiently manage this, GLIDE provides the ability to update short-lived tokens using `updateConnectionPassword` (or `update_connection_password`) to periodically refresh the token without immediately re-authenticating. It also offers the option for immediate re-authentication using `immediateAuth` (or `immediate_auth`), which forces re-authentication and extends the connection for another 12 hours.
+To efficiently manage this, GLIDE provides the ability to update short-lived tokens using <Var name="updateConnectionPassword" /> to periodically refresh the token without immediately re-authenticating. It also offers the option for immediate re-authentication using <Var name="immediate_auth" />, which forces re-authentication and extends the connection for another 12 hours.
 
 :::tip[Best Practices]
 
-* Refresh the IAM token every 10 minutes using `updateConnectionPassword` without triggering immediate re-authentication.
+* Refresh the IAM token every 10 minutes using <Var name="updateConnectionPassword" /> without triggering immediate re-authentication.
 * Perform an immediate re-authentication every 10 hours to prolong the connection for another 12-hour window.
 
 This will ensure seamless token management and connection stability when using IAM authentication with GLIDE.
