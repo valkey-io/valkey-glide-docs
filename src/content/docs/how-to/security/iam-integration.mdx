@@ -20,7 +20,7 @@ For GLIDE versions below 2.2, see the [guide](/how-to/security/iam-integration-u
 * During reconnection, GLIDE **checks whether the cached token has expired** (age ≥ 15 minutes). If so, it generates a fresh token before attempting to reconnect, ensuring a valid credential is used even when connections have been idle
 * GLIDE handles **re-authentication** automatically when required, for example when ElastiCache or MemoryDB terminates a session after its maximum lifetime
 * GLIDE handles all **token management**, **refresh operations**, and **re-authentication** behind the scenes
-* On-demand token refresh is available via <Var name="refreshIamToken" /> (see [On-Demand Refresh](#on-demand-refresh) below)
+* On-demand token refresh is available via **<Var name="refreshIamToken" />** (see [On-Demand Refresh](#on-demand-refresh) below)
 
 ## Required Setup
 
@@ -31,10 +31,10 @@ For GLIDE versions below 2.2, see the [guide](/how-to/security/iam-integration-u
 3. **Required Information**:
 
 * **username**: Your ElastiCache/MemoryDB username
-* <Var name="cluster_name" />: Your cluster's name
+* **<Var name="cluster_name" />**: Your cluster's name
 * **service**: Either **ElastiCache** or **MemoryDB**
 * **region**: The AWS region where your cluster runs
-* <Var name="refresh_interval_seconds" /> (Optional): How often to refresh the token. Default is **300 seconds (5 minutes)**
+* **<Var name="refresh_interval_seconds" /> (Optional)**: How often to refresh the token. Default is **300 seconds (5 minutes)**
 
 The cluster name and region must not be blank, and the username must not be empty.
 
