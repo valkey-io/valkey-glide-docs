@@ -5,6 +5,8 @@ description: Understanding how GLIDE handles Lua scripting, caching, and atomici
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
+import Section from '@components/Section.astro';
+
 Valkey GLIDE provide a scripting interface through the `Script` class, allowing you to manage and execute
 custom logic directly on the server. This page will explain how GLIDE handles Valkey scripting and its features.
 
@@ -17,10 +19,19 @@ with GLIDE, see our [guide](/how-to/load-and-execute-functions/).
 To learn more about Valkey Functions, see the Valkey [documentations](https://valkey.io/topics/functions-intro/).
 :::
 
-:::caution[Clients Not Supported]
-The GLIDE PHP and Ruby clients do not support the `Script` interface or `invokeScript()` method.
-To execute custom scripts, use the Valkey command API methods: `eval()`, `evalsha()`, `eval_ro()`, and `evalsha_ro()`.
-:::
+<Section lang="php">
+  :::caution[Clients Not Supported]
+  The GLIDE PHP client does not support the `Script` interface or `invokeScript()` method.
+  To execute custom scripts, use the Valkey command API methods: `eval()`, `evalsha()`, `eval_ro()`, and `evalsha_ro()`.
+  :::
+</Section>
+
+<Section lang="ruby">
+  :::caution[Clients Not Supported]
+  The GLIDE Ruby client does not support the `Script` interface or `invokeScript()` method.
+  To execute custom scripts, use the Valkey command API methods: `eval()`, `evalsha()`, `eval_ro()`, and `evalsha_ro()`.
+  :::
+</Section>
 
 ## Key Benefits
 

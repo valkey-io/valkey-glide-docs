@@ -9,6 +9,8 @@ import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 import { Aside } from '@astrojs/starlight/components';
 
+import Section from '@components/Section.astro';
+
 Valkey GLIDE clients have a memory profile shaped by the [shared Rust core](/concepts/architecture/rust-core-design/)
 that sits underneath every language binding. This page describes where that memory
 lives, what is (and is not) configurable, and how to size your process and container
@@ -39,13 +41,23 @@ language-runtime heap.
 
 How many Rust runtimes a process runs depends on the client:
 
-* **Java**: one runtime shared by every client in the JVM, created lazily with the
-  first client. A second `GlideClient` adds connections, not runtime threads.
-* **Node.js**: a process-wide pool of single-threaded runtimes (one per CPU, up
-  to 8) shared by all clients.
+<Section lang="java">
+  * **Java**: one runtime shared by every client in the JVM, created lazily with the
+    first client. A second `GlideClient` adds connections, not runtime threads.
+</Section>
+
+<Section lang="node">
+  * **Node.js**: a process-wide pool of single-threaded runtimes (one per CPU, up
+    to 8) shared by all clients.
+</Section>
+
 * **Go and Python async**: one runtime per client, including each client in a
   [client pool](/how-to/client-pool/), so the cost grows with the number of clients.
-* **C#**: one 10-thread runtime per client.
+
+<Section lang="csharp">
+  - **C#**: one 10-thread runtime per client.
+</Section>
+
 * **Python sync, Ruby and PHP**: commands run on the calling thread, plus one
   background runtime thread per client.
 
@@ -173,9 +185,12 @@ rest.
 
 **From the client:** use
 [`getStatistics()`](/how-to/monitoring/tracking-resources/) to read the
-number of active connections and clients — useful in Java for confirming that
-multiple `GlideClient` instances in the same process are sharing the Rust runtime
-as expected.
+number of active connections and clients.
+
+<Section lang="java">
+  In Java, this is useful for confirming that multiple `GlideClient` instances in the
+  same process are sharing the Rust runtime as expected.
+</Section>
 
 **From the runtime:**
 
