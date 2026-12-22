@@ -35,12 +35,18 @@ On the Amazon corporate network, Go downloads must go through the approved Brazi
 BGO_PROXY_PORT=8700 brazil-build proxy
 ```
 
-Then pass it to Compose. Lima-based runtimes such as Colima can reach the host as `host.lima.internal` instead of `host.docker.internal`:
+Then pass it to Compose. Inside a Colima (Lima) container the host is `host.lima.internal`; Docker Desktop uses `host.docker.internal`. `--force-recreate` makes Compose pick up changed variables:
 
 ```bash
-export EXAMPLES_GOPROXY=http://host.docker.internal:8700
-export EXAMPLES_GOSUMDB="sum.golang.org http://host.docker.internal:8700/sumdb/sum.golang.org"
-docker compose up -d --build --wait
+export EXAMPLES_GOPROXY=http://host.lima.internal:8700
+export EXAMPLES_GOSUMDB="sum.golang.org http://host.lima.internal:8700/sumdb/sum.golang.org"
+docker compose up -d --build --wait --force-recreate
 ```
 
-The runner sets `GOPROXY`, `GOSUMDB`, and `GONOSUMDB` from `EXAMPLES_GOPROXY`, `EXAMPLES_GOSUMDB`, and `EXAMPLES_GONOSUMDB` only when they are set, so outside Amazon Go keeps its default settings. Do not use `GOPROXY=direct` or a public mirror on that network.
+The runner entrypoint writes `GOPROXY`, `GOSUMDB`, and `GONOSUMDB` into Go's settings from `EXAMPLES_GOPROXY`, `EXAMPLES_GOSUMDB`, and `EXAMPLES_GONOSUMDB` only when they are set, so outside Amazon Go keeps its default settings. Do not use `GOPROXY=direct` or a public mirror on that network.
+
+To regenerate `examples/go/go.sum` after changing the pinned version, run this inside the runner with the proxy configured:
+
+```bash
+docker compose exec -T examples-runner sh -c 'cd examples/go && GOFLAGS=-mod=mod go mod tidy'
+```
