@@ -1,0 +1,6 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+io.valkey:valkey-glide:2.5.3=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.apache.commons:commons-lang3:3.20.0=runtimeClasspath,testRuntimeClasspath
+empty=annotationProcessor,testAnnotationProcessor

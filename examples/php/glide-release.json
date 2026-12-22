@@ -1,0 +1,7 @@
+{
+  "package": "valkey-io/valkey-glide-php",
+  "version": "1.1.2",
+  "archive": "https://github.com/valkey-io/valkey-glide-php/releases/download/v1.1.2/valkey_glide-1.1.2.tgz",
+  "sha256": "7b12bdb6eb2e6c3351548f9b63af1e223eca2ee5db150740e4efc82881e7c7e6",
+  "php": ["8.2", "8.3"]
+}

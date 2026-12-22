@@ -1,0 +1,21 @@
+{
+  "name": "valkey-glide-docs-examples-node",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runnable Node.js examples shown in the Valkey GLIDE documentation",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@valkey/valkey-glide": "2.5.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
