@@ -106,7 +106,7 @@ jobs:
             for language in csharp go java node php python ruby; do
               mv ".cache/clients/client-${language}" ".cache/clients/${language}"
             done
-            read -r -a client_arguments < <(scripts/examples/prepare/client-arguments.sh .cache/clients | tr '\n' ' ')
+            read -r -a client_arguments <<< "$(scripts/examples/prepare/client-arguments.sh .cache/clients | tr '\n' ' ')"
           fi
           docker compose -f examples/compose.yaml exec -T examples-runner \
             node scripts/examples/check.mjs --mode "${MODE}" "${client_arguments[@]}"
