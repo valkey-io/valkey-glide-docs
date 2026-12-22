@@ -11,7 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Valkey.Glide" Version="1.1.0" />
+    <PackageReference Include="Valkey.Glide" Version="1.3.0" />
   </ItemGroup>
 
 </Project>

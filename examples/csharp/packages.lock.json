@@ -4,9 +4,9 @@
     "net8.0": {
       "Valkey.Glide": {
         "type": "Direct",
-        "requested": "[1.1.0, )",
-        "resolved": "1.1.0",
-        "contentHash": "2FGXxmgqDUQTfl/gegh+tVe2jvaXIHKShRDKK+WF11mJTlJmCSL4MdEpyt4Ujx0fjknqfATrfJnjAevFtAYwxA=="
+        "requested": "[1.3.0, )",
+        "resolved": "1.3.0",
+        "contentHash": "EBSG9W77rmEp6onv04dXuFx3BrF2GWYqY3+NmJ6FpI8WEcL5Te0tNvn/yEbbPsz9jgg90CKAIF63tDher3SKSw=="
       }
     }
   }

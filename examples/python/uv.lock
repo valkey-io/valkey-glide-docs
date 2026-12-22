@@ -208,7 +208,7 @@ wheels = [
 
 [[package]]
 name = "valkey-glide"
-version = "2.5.3"
+version = "2.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio", extra = ["trio"] },
@@ -216,12 +216,12 @@ dependencies = [
     { name = "protobuf" },
     { name = "sniffio" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b0/d8/ed10fa0fe319daf0651c69221372b8523cfa865df5b9b1040c9a9a41b518/valkey_glide-2.5.3.tar.gz", hash = "sha256:ce3da1a0a927631385d6bc0a1ac8ab4e8e2efa9f41404bf54bbcf82904f3ea98", size = 1012668, upload-time = "2026-09-25T02:10:19.611Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ee/60/0096e1003a484b8dd2794601a54130e60ab1f67ebf00119edeabf19cc746/valkey_glide-2.7.0.tar.gz", hash = "sha256:5e2c815297881648d4a482f403661de33f9bbe4ff8bafa11117bb1dffeb1fb7f", size = 1814613, upload-time = "2026-12-15T22:15:55.176Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/13/ce/5903458a93b0415421af30073cdea04ca5abce445bcdbf85677ee0abcce4/valkey_glide-2.5.3-cp313-cp313-macosx_10_7_x86_64.whl", hash = "sha256:d2f5b5424802b7bec8204302ccea82895c5f8814ec59fcdacf5ca25df8f56b3a", size = 14539996, upload-time = "2026-09-25T02:09:38.676Z" },
-    { url = "https://files.pythonhosted.org/packages/fd/2a/1cf2a392790a2defdd15690a188e6f4799e42cefbf2ef739ded1032695d2/valkey_glide-2.5.3-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:38bf21d6466936f5f37ef91d01ee65a3e0d3e6f76e49cc22df88a919f0ce4a2c", size = 13475787, upload-time = "2026-09-25T02:09:41.469Z" },
-    { url = "https://files.pythonhosted.org/packages/12/2f/faef92f856be2cb50d6e51ae99fccc2e53f5cf69265b0c6161a6696bd5c6/valkey_glide-2.5.3-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:720d59d2a4186173abe895a26eb99eb8d358b1ec11e4b61f7f972f631572f0c7", size = 14545171, upload-time = "2026-09-25T02:09:44.36Z" },
-    { url = "https://files.pythonhosted.org/packages/07/46/3fa827d32bdeae2ca98e0ca832f445181a4db730a2fe4d22a4f3192ef7de/valkey_glide-2.5.3-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:6249b0a814eff0cc382534b036e20d8c0b74439f3fae80e5f9108e8645f7bc07", size = 15358947, upload-time = "2026-09-25T02:09:46.946Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/0f/55b5e3c2452787ee0dba6c2c4819611bccb354d33c6fa571cdfb7ed5b986/valkey_glide-2.7.0-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:c64f768efa7a0d38a54bdede655dfd9a00d07b9f116d5b17024f3ff35155b5b8", size = 17686407, upload-time = "2026-12-15T22:15:04.817Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/81/e56540d6b34dbe7e9fd195ce14cedc63f7fd87c0aba3f2057e0f31749af7/valkey_glide-2.7.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:52304143bcdfb08f4c1ded4572a8f1b3a096e661c6a424d09813a5e9e17bef4f", size = 16051225, upload-time = "2026-12-15T22:15:07.205Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/3c/8304b25f76d3a11a2ce4478c62fc1b1cbaf9b0a80d7414dd682d81f851c9/valkey_glide-2.7.0-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:f54fe1f611d2ef575e612d97c8d388b5e00f8ef48d0a23c7d084bb304e3418bd", size = 17979202, upload-time = "2026-12-15T22:15:10.667Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/89/638f9dcbfc5ad28f9185dd23ea406140e1414cb730340acf68098225f6e8/valkey_glide-2.7.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:8833b96fe4501b40e34346c381d4868565e33ab031533edb14ab599502022e8a", size = 18681023, upload-time = "2026-12-15T22:15:13.467Z" },
 ]
 
 [[package]]
@@ -238,7 +238,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "valkey-glide", specifier = "==2.5.3" }]
+requires-dist = [{ name = "valkey-glide", specifier = "==2.7.0" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "mypy", specifier = "==1.19.1" }]

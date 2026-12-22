@@ -2,4 +2,4 @@
 
 source "https://rubygems.org"
 
-gem "valkey-glide-rb", "1.0.0"
+gem "valkey-glide-rb", "1.2.0"

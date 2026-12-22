@@ -3,7 +3,7 @@ name = "valkey-glide-docs-examples"
 version = "0.1.0"
 description = "Python code examples shown in the Valkey GLIDE documentation."
 requires-python = ">=3.13,<3.14"
-dependencies = ["valkey-glide==2.5.3"]
+dependencies = ["valkey-glide==2.7.0"]
 
 [dependency-groups]
 dev = ["mypy==1.19.1"]

@@ -5,7 +5,7 @@ GEM
     ffi (1.17.4-aarch64-linux-gnu)
     ffi (1.17.4-arm64-darwin)
     ffi (1.17.4-x86_64-linux-gnu)
-    valkey-glide-rb (1.0.0)
+    valkey-glide-rb (1.2.0)
       ffi (~> 1.17.0)
 
 PLATFORMS
@@ -15,14 +15,15 @@ PLATFORMS
   x86_64-linux
 
 DEPENDENCIES
-  valkey-glide-rb (= 1.0.0)
+  valkey-glide-rb (= 1.2.0)
 
 CHECKSUMS
+  bundler (4.0.11) sha256=5bcec0fb78302e48d02ee46f10ee6e6942be647ba5b44a6d1ddfda9a240ce785
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
   ffi (1.17.4-aarch64-linux-gnu) sha256=b208f06f91ffd8f5e1193da3cae3d2ccfc27fc36fba577baf698d26d91c080df
   ffi (1.17.4-arm64-darwin) sha256=19071aaf1419251b0a46852abf960e77330a3b334d13a4ab51d58b31a937001b
   ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
-  valkey-glide-rb (1.0.0) sha256=67e3a4c1a6e2618e4f03f60e6e81d52737fc010c59af1af211969a42ce9179ca
+  valkey-glide-rb (1.2.0) sha256=1460f85a356117d388865f3d3683edcdc9e307ac7575dbd64cbe9fca97df78a7
 
 BUNDLED WITH
   4.0.11
