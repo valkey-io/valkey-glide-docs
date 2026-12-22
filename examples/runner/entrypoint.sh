@@ -27,9 +27,6 @@ export_when_set GOPROXY EXAMPLES_GOPROXY
 export_when_set GOSUMDB EXAMPLES_GOSUMDB
 export_when_set GONOSUMDB EXAMPLES_GONOSUMDB
 
-# The workspace is a bind mount owned by the host user.
-git config --global --add safe.directory '*'
-
 forward_port 6379 "${VALKEY_STANDALONE_SERVICE:-standalone}" 6379
 forward_port 7000 "${VALKEY_CLUSTER_SERVICE:-cluster}" "${VALKEY_UPSTREAM_CLUSTER_PORT:-7000}"
 

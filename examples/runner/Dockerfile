@@ -4,7 +4,7 @@ ARG PYTHON_IMAGE=python:3.13-bookworm
 ARG NODE_IMAGE=node:24-bookworm
 ARG GO_IMAGE=golang:1.24-bookworm
 ARG DOTNET_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0-noble
-ARG RUST_IMAGE=rust:1.91-bookworm
+ARG RUST_IMAGE=rust:1.94-bookworm
 
 FROM ${PYTHON_IMAGE} AS python
 FROM ${NODE_IMAGE} AS node
