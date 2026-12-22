@@ -1,3 +1,12 @@
 {
-  "quickstart_simple_ping.php": "Connected! Server responded: 1"
+  "basic_operations_multiple_keys.php": [
+    "✓ Retrieved values: alice, bob, charlie",
+    "✓ Deleted 3 keys"
+  ],
+  "basic_operations_update_keys.php": "✓ Retrieved value: john_doe",
+  "quickstart_simple_ping.php": "Connected! Server responded: 1",
+  "send_batch_commands_atomic_cluster.php": "Atomic Cluster Transaction: Array",
+  "send_batch_commands_atomic_standalone.php": "Atomic Transaction Results: Array",
+  "send_batch_commands_pipeline_cluster.php": "Pipeline Cluster Results: Array",
+  "send_batch_commands_pipeline_standalone.php": "Pipeline Results: Array"
 }

@@ -1,3 +1,12 @@
 {
-  "runConnectionTest": "Connected! Server responded: PONG"
+  "runAtomicBatchCluster": "Atomic Cluster Batch: [OK, 6, 6]",
+  "runAtomicBatchStandalone": "Atomic Batch Results: [OK, OK, 50, 50, 50]",
+  "runConnectionTest": "Connected! Server responded: PONG",
+  "runMultipleKeyOperations": [
+    "Retrieved values: [alice, bob, charlie]",
+    "Deleted 3 keys"
+  ],
+  "runPipelineCluster": "Pipeline Cluster Results: [OK, 125, 125, 1, 2, [user2, user1]]",
+  "runPipelineStandalone": "Pipeline Results: [OK, OK, value1, value2]",
+  "runStringOperations": "Retrieved value: john_doe"
 }
