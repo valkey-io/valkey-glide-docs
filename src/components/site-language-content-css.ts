@@ -6,7 +6,7 @@ import {
 } from "./client-languages";
 
 /**
- * Builds the CSS that shows Section blocks and Var spellings for the
+ * Builds the CSS that shows the Var spellings for the
  * language in `html[data-client-lang]`. An absent attribute behaves as the
  * default language.
  */
@@ -17,12 +17,10 @@ export function buildSiteLanguageContentCss(
 ): string {
   const perLanguage = languages.map(
     (language) => `
-html[${attribute}="${language}"] [data-client-section]:not([data-client-section="${language}"]) { display: none; }
 html[${attribute}="${language}"] [data-client-var] > [data-languages~="${language}"] { display: inline; }`,
   );
   return `
 [data-client-var] > span { display: none; }
-html:not([${attribute}]) [data-client-section]:not([data-client-section="${defaultLanguage}"]) { display: none; }
 html:not([${attribute}]) [data-client-var] > [data-languages~="${defaultLanguage}"] { display: inline; }
 ${perLanguage.join("\n")}
 `;
