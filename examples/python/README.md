@@ -9,3 +9,16 @@ Start the environment as described in [examples/README.md](../README.md), then r
 ```bash
 docker compose exec -T examples-runner node scripts/examples/check.mjs --mode release --language python
 ```
+
+## Dev mode
+
+Dev mode checks these scenarios against a client prepared from the client repository's `main` branch. The input is a built async-client `.whl`, installed in place of the locked client. `scripts/examples/prepare/python.sh` builds it with `python3 dev.py build --client async --mode release --wheel` from `valkey-glide/python`.
+
+```bash
+cd examples
+docker compose run --rm --no-deps examples-runner scripts/examples/prepare/python.sh
+docker compose exec -T examples-runner sh -c \
+  'node scripts/examples/check.mjs --mode dev --language python $(scripts/examples/prepare/client-arguments.sh .cache/clients python)'
+```
+
+See [Release mode and dev mode](../README.md#release-mode-and-dev-mode) for the input rules.

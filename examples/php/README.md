@@ -9,3 +9,16 @@ Start the environment as described in [examples/README.md](../README.md), then r
 ```bash
 docker compose exec -T examples-runner node scripts/examples/check.mjs --mode release --language php
 ```
+
+## Dev mode
+
+Dev mode checks these scenarios against a client prepared from the client repository's `main` branch. The input is a compiled `valkey_glide.so`, loaded with `php -d extension=`. `scripts/examples/prepare/php.sh` builds it with the FFI build, `phpize`, `./configure --enable-valkey-glide`, and `make` from `valkey-glide-php`.
+
+```bash
+cd examples
+docker compose run --rm --no-deps examples-runner scripts/examples/prepare/php.sh
+docker compose exec -T examples-runner sh -c \
+  'node scripts/examples/check.mjs --mode dev --language php $(scripts/examples/prepare/client-arguments.sh .cache/clients php)'
+```
+
+See [Release mode and dev mode](../README.md#release-mode-and-dev-mode) for the input rules.
