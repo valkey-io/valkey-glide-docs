@@ -11,6 +11,8 @@ import { Aside } from '@astrojs/starlight/components';
 
 import { Tabs, TabItem, Steps, LinkCard } from '@astrojs/starlight/components';
 
+import Section from '@components/Section.astro';
+
 Valkey GLIDE is the open-source client library for Valkey. Designed for performance and consistency between supported languages.
 This guide will show how to quickly install and set up a simple development environment for Valkey GLIDE.
 
@@ -49,7 +51,12 @@ For this guide, we will use a standalone client to connect to a Valkey Docker in
 ### Linux
 
 * Ubuntu 20 (x86\_64/amd64 and arm64/aarch64)
-* Amazon Linux 2 (AL2) and 2023 (AL2023) (x86\_64). The Node.js client does not support AL2; see [Known Issues](/reference/known-issues).
+* Amazon Linux 2 (AL2) and 2023 (AL2023) (x86\_64).
+
+<Section lang="node">
+  The Node.js client does not support AL2; see [Known Issues](/reference/known-issues).
+</Section>
+
 * Alpine Linux are not supported for Python and C# clients. See [Installation Guide](/how-to/installation/#alpine-linux) for more details.
 
 ### MacOS
@@ -62,7 +69,10 @@ For this guide, we will use a standalone client to connect to a Valkey Docker in
 Windows support is currently available for Valkey GLIDE Java, Node.js, and C#.
 
 * Windows (x86\_64)
-* Windows (arm64) — C# only
+
+<Section lang="csharp">
+  - Windows (arm64)
+</Section>
 
 ## Install Valkey GLIDE
 

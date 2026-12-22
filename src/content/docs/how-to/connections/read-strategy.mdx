@@ -4,6 +4,7 @@ description: Guide for configuring read strategies to route read commands to pri
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 By default, Valkey GLIDE directs read commands to the primary node that owns a specific slot. For applications that prioritize read throughput and can tolerate possibly stale data, Valkey GLIDE provides the flexibility to route reads to replica nodes.
 
@@ -716,21 +717,23 @@ Standalone clients use the same local-first, all-node rotation. However, includi
   </ClientTab>
 </ClientTabs>
 
-### PHPRedis cluster failover option
+<Section lang="php">
+  **PHPRedis cluster failover option**
 
-`ValkeyGlideCluster` uses primary reads by default for PHPRedis-style construction. `OPT_SLAVE_FAILOVER` maps PHPRedis failover modes to GLIDE read strategies:
+  `ValkeyGlideCluster` uses primary reads by default for PHPRedis-style construction. `OPT_SLAVE_FAILOVER` maps PHPRedis failover modes to GLIDE read strategies:
 
-| PHP option | GLIDE read strategy |
-| --- | --- |
-| `FAILOVER_NONE` or `FAILOVER_ERROR` | Primary |
-| `FAILOVER_DISTRIBUTE` | All Nodes |
-| `FAILOVER_DISTRIBUTE_SLAVES` | Prefer Replica |
+  | PHP option | GLIDE read strategy |
+  | --- | --- |
+  | `FAILOVER_NONE` or `FAILOVER_ERROR` | Primary |
+  | `FAILOVER_DISTRIBUTE` | All Nodes |
+  | `FAILOVER_DISTRIBUTE_SLAVES` | Prefer Replica |
 
-```php
-$cluster->setOption(
-    ValkeyGlideCluster::OPT_SLAVE_FAILOVER,
-    ValkeyGlideCluster::FAILOVER_DISTRIBUTE_SLAVES
-);
-```
+  ```php
+  $cluster->setOption(
+      ValkeyGlideCluster::OPT_SLAVE_FAILOVER,
+      ValkeyGlideCluster::FAILOVER_DISTRIBUTE_SLAVES
+  );
+  ```
 
-Changing this option recreates the underlying client. It returns `false` while keys are watched, inside `MULTI` or a pipeline, while subscribed, or for a persistent client. Call `getLastError()` for the reason.
+  Changing this option recreates the underlying client. It returns `false` while keys are watched, inside `MULTI` or a pipeline, while subscribed, or for a persistent client. Call `getLastError()` for the reason.
+</Section>

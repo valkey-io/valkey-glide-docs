@@ -3,14 +3,18 @@ title: Pubsub Model
 description: Unified Pub/Sub interface across standalone, cluster, and sharded configurations
 ---
 
+import Section from '@components/Section.astro';
+
 The design of the PubSub support in GLIDE aims to unify various nuances into a coherent interface, minimizing differences between Sharded, Cluster, and Standalone configurations.
 GLIDE is also responsible for tracking topology changes in real time, ensuring the client remains subscribed regardless of any connectivity issues.
 
 Conceptually, the PubSub functionality can be divided into four actions: Subscribing, Publishing, Receiving, and Unsubscribing.
 
-:::note[PHP PubSub Model]
-PHP GLIDE uses a different PubSub model based on the PHPRedis API. Instead of config-based subscriptions, PHP uses blocking method calls like `subscribe()` and `psubscribe()` that enter a message loop with a callback. Unsubscribing is done from within the callback via `unsubscribe()` / `punsubscribe()`. PHP does not have a lazy/blocking distinction — all subscribe calls are blocking.
-:::
+<Section lang="php">
+  :::note[PHP PubSub Model]
+  PHP GLIDE uses a different PubSub model based on the PHPRedis API. Instead of config-based subscriptions, PHP uses blocking method calls like `subscribe()` and `psubscribe()` that enter a message loop with a callback. Unsubscribing is done from within the callback via `unsubscribe()` / `punsubscribe()`. PHP does not have a lazy/blocking distinction — all subscribe calls are blocking.
+  :::
+</Section>
 
 GLIDE supports two subscription models:
 
@@ -97,10 +101,12 @@ There are three methods for receiving messages:
 * **Async:** An asynchronous method, returning a CompletableFuture, typically named `getMessage`.
 * **Callback:** A user-provided callback function that receives the incoming message along with the user-provided context. Note that the callback code must be thread-safe for applicable languages.
 
-:::caution
-GLIDE Php does not yet support polling/async message retrieval.
-Only callback-based PubSub is available. See the [how-to guide](/how-to/publish-and-subscribe-messages/#dynamic-subscriptions-glide-23) for usage.
-:::
+<Section lang="php">
+  :::caution
+  GLIDE Php does not yet support polling/async message retrieval.
+  Only callback-based PubSub is available. See the [how-to guide](/how-to/publish-and-subscribe-messages/#dynamic-subscriptions-glide-23) for usage.
+  :::
+</Section>
 
 The intended method is selected during client creation with the subscription configuration.
 When the configuration includes a callback (and an optional context), incoming messages will be passed to that callback as they arrive.
@@ -116,11 +122,15 @@ Messages have three kinds based on how they were subscribed:
 
 ## Unsubscribing
 
-**Prior to GLIDE 2.3:** The subscription configuration is immutable and applied upon client creation, so no methods for runtime unsubscribing are provided. Additionally, issuing commands such as `UNSUBSCRIBE`/`PUNSUBSCRIBE`/`SUNSUBSCRIBE` via the custom commands interface may lead to unpredictable behavior. Subscriptions are removed from servers upon client closure, typically as a result of the client's object destructor. Note that some languages, such as Python, might require an explicit call to a cleanup method, e.g.:
+**Prior to GLIDE 2.3:** The subscription configuration is immutable and applied upon client creation, so no methods for runtime unsubscribing are provided. Additionally, issuing commands such as `UNSUBSCRIBE`/`PUNSUBSCRIBE`/`SUNSUBSCRIBE` via the custom commands interface may lead to unpredictable behavior. Subscriptions are removed from servers upon client closure, typically as a result of the client's object destructor. Note that some languages might require an explicit call to a cleanup method.
 
-```python
-client.close()
-```
+<Section lang="python">
+  In Python, call `close()` explicitly:
+
+  ```python
+  client.close()
+  ```
+</Section>
 
 **GLIDE 2.3+:** Use the `unsubscribe` / `punsubscribe` / `sunsubscribe` methods (blocking or lazy variants) described in the [Dynamic Subscriptions](#dynamic-subscriptions-glide-23) section above. To unsubscribe from all channels/patterns of a given type, pass `None`/`null`/empty, or use the provided constants (`ALL_CHANNELS`, `ALL_PATTERNS`, `ALL_SHARDED_CHANNELS`). This works for both statically and dynamically subscribed channels. Remaining subscriptions are still cleaned up on client closure.
 
