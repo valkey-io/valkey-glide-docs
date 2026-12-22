@@ -57,7 +57,9 @@ To update keys in Valkey, clients can send [SET](https://valkey.io/commands/set/
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
 
-    var config = new StandaloneClientConfigurationBuilder().Build();
+    var config = new StandaloneClientConfigurationBuilder()
+        .WithAddress("localhost", 6379)
+        .Build();
     await using var client = await GlideClient.CreateClient(config);
 
     // Set a key-value pair
