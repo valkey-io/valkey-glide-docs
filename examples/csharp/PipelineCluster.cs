@@ -38,8 +38,8 @@ internal static class PipelineCluster
             .ListRange("recent:logins", 0, 1);
 
         var results = await client.Exec(pipeline, raiseOnError: false, options);
-        Console.WriteLine($"Pipeline Cluster Results: {string.Join(", ", results!)}");
-        // Pipeline Cluster Results: True, 125, 125, 1, 2, Valkey.Glide.ValkeyValue[]
+        Console.WriteLine($"Pipeline Cluster Results: {string.Join(", ", results!.Select(result => result is ValkeyValue[] items ? $"[{string.Join(", ", items)}]" : result))}");
+        // Pipeline Cluster Results: True, 125, 125, 1, 2, [user2, user1]
         // snippet-end:[pipeline-cluster]
     }
 }

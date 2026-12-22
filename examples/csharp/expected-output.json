@@ -5,7 +5,7 @@
     "✓ Retrieved values: alice, bob, charlie",
     "✓ Deleted 3 keys"
   ],
-  "pipeline-cluster": "Pipeline Cluster Results: True, 125, 125, 1, 2,",
+  "pipeline-cluster": "Pipeline Cluster Results: True, 125, 125, 1, 2, [user2, user1]",
   "pipeline-standalone": "Pipeline Results: True, True, value1, value2",
   "simple-ping": "Connected! Server responded: PONG",
   "update-keys": "✓ Retrieved value: john_doe"

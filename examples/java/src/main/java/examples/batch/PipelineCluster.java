@@ -7,8 +7,8 @@ import glide.api.models.commands.batch.ClusterBatchRetryStrategy;
 import glide.api.models.configuration.GlideClusterClientConfiguration;
 import glide.api.models.configuration.NodeAddress;
 import glide.api.GlideClusterClient;
-// snippet-end:[pipeline-cluster-imports]
 import java.util.Arrays;
+// snippet-end:[pipeline-cluster-imports]
 
 /** Runs the pipeline-cluster example from the batch commands page. */
 public final class PipelineCluster {
@@ -54,8 +54,8 @@ public final class PipelineCluster {
 
         // Execute with raiseOnError = false
         Object[] pipelineResults = glideClusterClient.exec(pipelineCluster, false, pipelineOptions).get();
-        System.out.println("Pipeline Cluster Results: " + Arrays.toString(pipelineResults));
-        // Pipeline Cluster Results: [OK, 125, 125, 1, 2, [Ljava.lang.Object;@<hash>]
+        System.out.println("Pipeline Cluster Results: " + Arrays.deepToString(pipelineResults));
+        // Pipeline Cluster Results: [OK, 125, 125, 1, 2, [user2, user1]]
         // snippet-end:[pipeline-cluster]
 
         glideClusterClient.close();
