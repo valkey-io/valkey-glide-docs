@@ -4,6 +4,7 @@ description: Guide for configuring TLS connections with Valkey GLIDE.
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 Valkey GLIDE supports secure TLS connections to a data store.
 
@@ -997,7 +998,10 @@ In-memory PEM bytes must come from a secret store, not from source.
 
 mTLS still requires TLS to be enabled on the top-level client configuration (`use_tls=True` in Python, `.useTLS(true)` in Java, `useTLS: true` in Node.js, `.WithUseTLS(true)` in Go, or `use_tls: true` in PHP).
 The advanced TLS configuration only supplies the client-side material; it does not enable TLS on its own.
-In PHP, configure mTLS through `advanced_config['tls_config']`; client certificates and keys in a PHP stream context are not used for mTLS.
+
+<Section lang="php">
+  In PHP, configure mTLS through `advanced_config['tls_config']`; client certificates and keys in a PHP stream context are not used for mTLS.
+</Section>
 
 Reload behavior applies to path-based modes only.
 The GLIDE core reads the certificate and key from disk at connect time and re-reads them on a schedule so a rotated certificate is picked up on the next reconnect.
@@ -1011,28 +1015,30 @@ Supplying both is rejected at configuration time in every SDK.
 A custom reload interval must be a positive whole number of seconds no greater than 4,294,967,295 (the maximum value of an unsigned 32-bit integer, roughly 136 years).
 Sub-second, zero, negative, and oversized values are rejected at configuration time.
 
-#### Java KeyStore client identity (static)
+<Section lang="java">
+  **Java KeyStore client identity (static)**
 
-Java can load the client private key and certificate chain directly from a JKS or PKCS12 keystore. The keystore must contain exactly one private-key entry with a certificate chain. This mode loads the identity once and does not reload it; use path-based PEM when automatic certificate rotation is required.
+  Java can load the client private key and certificate chain directly from a JKS or PKCS12 keystore. The keystore must contain exactly one private-key entry with a certificate chain. This mode loads the identity once and does not reload it; use path-based PEM when automatic certificate rotation is required.
 
-```java
-import glide.api.models.configuration.TlsAdvancedConfiguration;
+  ```java
+  import glide.api.models.configuration.TlsAdvancedConfiguration;
 
-char[] password = System.getenv("GLIDE_KEYSTORE_PASSWORD").toCharArray();
+  char[] password = System.getenv("GLIDE_KEYSTORE_PASSWORD").toCharArray();
 
-TlsAdvancedConfiguration trustStore =
-    TlsAdvancedConfiguration.fromKeyStore(
-        "/etc/glide/truststore.p12", password, "PKCS12");
+  TlsAdvancedConfiguration trustStore =
+      TlsAdvancedConfiguration.fromKeyStore(
+          "/etc/glide/truststore.p12", password, "PKCS12");
 
-TlsAdvancedConfiguration tlsConfig =
-    TlsAdvancedConfiguration.builder()
-        .rootCertificates(trustStore.getRootCertificates())
-        .useMutualTlsFromKeyStore(
-            "/etc/glide/client-identity.p12", password, "PKCS12")
-        .build();
-```
+  TlsAdvancedConfiguration tlsConfig =
+      TlsAdvancedConfiguration.builder()
+          .rootCertificates(trustStore.getRootCertificates())
+          .useMutualTlsFromKeyStore(
+              "/etc/glide/client-identity.p12", password, "PKCS12")
+          .build();
+  ```
 
-Pass `tlsConfig` through the client's advanced configuration and enable TLS on the top-level configuration. `fromKeyStore()` loads trusted roots; `useMutualTlsFromKeyStore()` loads the client identity.
+  Pass `tlsConfig` through the client's advanced configuration and enable TLS on the top-level configuration. `fromKeyStore()` loads trusted roots; `useMutualTlsFromKeyStore()` loads the client identity.
+</Section>
 
 #### In-memory PEM (static)
 

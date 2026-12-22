@@ -4,6 +4,7 @@ description: Configure logging in Valkey GLIDE clients with custom log levels, f
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 This guide will go over how the GLIDE clients logger works and how to configure it.
 
@@ -176,18 +177,20 @@ If the file name is a relative path `./client_logs`, the logs will be written in
 
 To prevent large files, log files are rotated hourly.
 
-:::note[PHP]
-`valkey_glide_logger_set_config()` and `valkey_glide_logger_init()` check the log file path before applying it. `valkey_glide_logger_init()` checks the path only when it initializes the logger for the first time. If the logger is already initialized, it returns `true` without checking the path. If the path can't be used, they return `false` and write `Failed to initialize logger: <reason>: <filename>` to `stderr`. The path is rejected when:
+<Section lang="php">
+  :::note
+  `valkey_glide_logger_set_config()` and `valkey_glide_logger_init()` check the log file path before applying it. `valkey_glide_logger_init()` checks the path only when it initializes the logger for the first time. If the logger is already initialized, it returns `true` without checking the path. If the path can't be used, they return `false` and write `Failed to initialize logger: <reason>: <filename>` to `stderr`. The path is rejected when:
 
-* The file name is empty or ends with `/`.
-* The directory can't be created, or a path component isn't a directory.
-* The directory isn't writable.
-* The current UTC hour's log file exists but can't be opened for writing.
+  * The file name is empty or ends with `/`.
+  * The directory can't be created, or a path component isn't a directory.
+  * The directory isn't writable.
+  * The current UTC hour's log file exists but can't be opened for writing.
 
-A missing directory is created when the path is checked. Relative file names resolve under `$GLIDE_LOG_DIR` if it is set and can be created, otherwise under `glide-logs`; absolute paths are used as given. If `set_config()` fails, the previous logger configuration (level and file) stays in effect.
+  A missing directory is created when the path is checked. Relative file names resolve under `$GLIDE_LOG_DIR` if it is set and can be created, otherwise under `glide-logs`; absolute paths are used as given. If `set_config()` fails, the previous logger configuration (level and file) stays in effect.
 
-The check happens only at configuration time, so later permission changes aren't detected. When running as root, read-only directories and files pass the check.
-:::
+  The check happens only at configuration time, so later permission changes aren't detected. When running as root, read-only directories and files pass the check.
+  :::
+</Section>
 
 ## Cleanup Outputs
 

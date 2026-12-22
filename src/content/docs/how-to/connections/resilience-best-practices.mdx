@@ -4,6 +4,7 @@ description: Guidance for configuring Valkey GLIDE for resilient operation under
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 This guide covers configuration and operational practices that help Valkey GLIDE clients remain responsive during server outages, failovers, and high-load scenarios.
 
@@ -166,19 +167,25 @@ The `inflightRequestsLimit` controls how many concurrent requests a single clien
 
 * The inflight limit should accommodate your expected concurrency: at throughput `T` ops/s with average latency `L` seconds, you need roughly `T × L` inflight slots (e.g., 50k ops/s at 1ms = ~50 slots, 50k ops/s at 10ms = ~500 slots).
 * When the limit is reached, new requests block until a slot frees up. The circuit breaker (if enabled) rejects before this blocking occurs.
-* If using Java with `ForkJoinPool.managedBlock()` (common in Akka, Play, or reactive frameworks), set the limit to 2-3x your thread pool size. This prevents thread explosion where `managedBlock()` spawns compensating threads faster than requests complete.
+
+<Section lang="java">
+  - If using Java with `ForkJoinPool.managedBlock()` (common in Akka, Play, or reactive frameworks), set the limit to 2-3x your thread pool size. This prevents thread explosion where `managedBlock()` spawns compensating threads faster than requests complete.
+</Section>
+
 * If you see "inflight requests limit reached" warnings in logs, either increase the limit or reduce concurrency at the application level.
 * Setting the limit too high risks memory pressure under sustained backpressure. The default of 1000 is appropriate for most workloads.
 
-## Thread Pool Sizing (Java)
+<Section lang="java">
+  **Thread pool sizing**
 
-For Java applications using `ForkJoinPool`:
+  For Java applications using `ForkJoinPool`:
 
-* `ForkJoinPool` parallelism, inflight limit, and request timeout are interconnected under load.
-* Calling `.get()` on a `CompletableFuture` inside a `ForkJoinPool` triggers `managedBlock()` (a JVM mechanism that creates additional threads to compensate for blocked ones).
-* If `requestTimeout` is long (e.g., 1s) and inflight is high (e.g., 1000), a stalled server can cause up to 1000 blocked threads before timeouts fire.
-* Where possible, use `.thenApply()` / `.thenAccept()` to chain async continuations instead of blocking with `.get()`.
-* Mitigation: use the circuit breaker (rejects before threads block) and keep request timeouts tight.
+  * `ForkJoinPool` parallelism, inflight limit, and request timeout are interconnected under load.
+  * Calling `.get()` on a `CompletableFuture` inside a `ForkJoinPool` triggers `managedBlock()` (a JVM mechanism that creates additional threads to compensate for blocked ones).
+  * If `requestTimeout` is long (e.g., 1s) and inflight is high (e.g., 1000), a stalled server can cause up to 1000 blocked threads before timeouts fire.
+  * Where possible, use `.thenApply()` / `.thenAccept()` to chain async continuations instead of blocking with `.get()`.
+  * Mitigation: use the circuit breaker (rejects before threads block) and keep request timeouts tight.
+</Section>
 
 ## Enhanced Logging
 

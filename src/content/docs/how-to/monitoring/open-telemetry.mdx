@@ -4,6 +4,7 @@ description: A guide on integrating OpenTelemetry observability with Valkey GLID
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 Valkey GLIDE 2.0 introduces support for [OpenTelemetry (OTel)](https://opentelemetry.io/), enabling developers to gain deep insights into client-side performance and behavior in distributed systems.
 
@@ -240,83 +241,85 @@ If using `file://` as the endpoint:
 
 ## Trace Context Propagation
 
-### Python
+How GLIDE attaches its spans to your application's active trace depends on the client language. The steps are shown for the selected language.
 
-Set `enable_trace_context_propagation=True` on `OpenTelemetryTracesConfig` to attach sampled GLIDE command, batch, and script spans to the active application span. Propagation is disabled by default. If `opentelemetry-api` is not installed or the active context cannot be read, commands continue normally and GLIDE emits an independent root span.
+<Section lang="python">
+  Set `enable_trace_context_propagation=True` on `OpenTelemetryTracesConfig` to attach sampled GLIDE command, batch, and script spans to the active application span. Propagation is disabled by default. If `opentelemetry-api` is not installed or the active context cannot be read, commands continue normally and GLIDE emits an independent root span.
 
-```python
-from opentelemetry import trace
+  ```python
+  from opentelemetry import trace
 
-tracer = trace.get_tracer(__name__)
+  tracer = trace.get_tracer(__name__)
 
-with tracer.start_as_current_span("process-order"):
-    await client.set("order:42", "processing")
-```
+  with tracer.start_as_current_span("process-order"):
+      await client.set("order:42", "processing")
+  ```
 
-GLIDE's sampling setting still applies. An active application span does not force GLIDE to sample a command.
+  GLIDE's sampling setting still applies. An active application span does not force GLIDE to sample a command.
+</Section>
 
-### Go
+<Section lang="go">
+  GLIDE can attach its command spans as children of your application's existing OpenTelemetry trace, giving end-to-end visibility from your application code through to Valkey operations—without GLIDE depending on `go.opentelemetry.io/otel`.
 
-GLIDE can attach its command spans as children of your application's existing OpenTelemetry trace, giving end-to-end visibility from your application code through to Valkey operations—without GLIDE depending on `go.opentelemetry.io/otel`.
+  This is achieved by registering a **span context extractor** function that bridges your application's trace context into GLIDE's internal tracing.
 
-This is achieved by registering a **span context extractor** function that bridges your application's trace context into GLIDE's internal tracing.
+  ```go
+  import (
+  	"context"
+  	"log"
 
-```go
-import (
-	"context"
-	"log"
+  	"github.com/valkey-io/valkey-glide/go/v2"
+  	"go.opentelemetry.io/otel/trace"
+  )
 
-	"github.com/valkey-io/valkey-glide/go/v2"
-	"go.opentelemetry.io/otel/trace"
-)
+  // Initialize OpenTelemetry tracing first
+  config := glide.OpenTelemetryConfig{
+  	Traces: &glide.OpenTelemetryTracesConfig{
+  		Endpoint: "http://localhost:4318/v1/traces",
+  	},
+  }
+  if err := glide.GetOtelInstance().Init(config); err != nil {
+  	log.Fatalf("Failed to initialize OpenTelemetry: %v", err)
+  }
 
-// Initialize OpenTelemetry tracing first
-config := glide.OpenTelemetryConfig{
-	Traces: &glide.OpenTelemetryTracesConfig{
-		Endpoint: "http://localhost:4318/v1/traces",
-	},
-}
-if err := glide.GetOtelInstance().Init(config); err != nil {
-	log.Fatalf("Failed to initialize OpenTelemetry: %v", err)
-}
+  // Register a thread-safe span context extractor
+  glide.GetOtelInstance().SetSpanContextExtractor(func(ctx context.Context) (glide.SpanContext, bool) {
+  	spanContext := trace.SpanContextFromContext(ctx)
+  	if !spanContext.IsValid() {
+  		return glide.SpanContext{}, false
+  	}
 
-// Register a thread-safe span context extractor
-glide.GetOtelInstance().SetSpanContextExtractor(func(ctx context.Context) (glide.SpanContext, bool) {
-	spanContext := trace.SpanContextFromContext(ctx)
-	if !spanContext.IsValid() {
-		return glide.SpanContext{}, false
-	}
+  	return glide.SpanContext{
+  		TraceID:    spanContext.TraceID().String(),
+  		SpanID:     spanContext.SpanID().String(),
+  		TraceFlags: byte(spanContext.TraceFlags()),
+  		TraceState: spanContext.TraceState().String(),
+  	}, true
+  })
+  ```
 
-	return glide.SpanContext{
-		TraceID:    spanContext.TraceID().String(),
-		SpanID:     spanContext.SpanID().String(),
-		TraceFlags: byte(spanContext.TraceFlags()),
-		TraceState: spanContext.TraceState().String(),
-	}, true
-})
-```
+  :::tip[Notes]
 
-:::tip[Notes]
+  * The extractor is called synchronously before each sampled command/batch span
+  * Pass `nil` to `SetSpanContextExtractor` to clear the extractor
+    :::
 
-* The extractor is called synchronously before each sampled command/batch span
-* Pass `nil` to `SetSpanContextExtractor` to clear the extractor
-  :::
+  **`SpanContext`**
 
-### `SpanContext`
+  The `SpanContext` struct is a dependency-free representation of an OTel span context with the following fields:
 
-The `SpanContext` struct is a dependency-free representation of an OTel span context with the following fields:
+  * `TraceID` (32 hex chars)
+  * `SpanID` (16 hex chars)
+  * `TraceFlags` (byte)
+  * `TraceState` (string)
 
-* `TraceID` (32 hex chars)
-* `SpanID` (16 hex chars)
-* `TraceFlags` (byte)
-* `TraceState` (string)
+  The `TraceState` field, if non-empty, is validated against [W3C Trace Context rules](https://www.w3.org/TR/trace-context/#tracestate-header). If the extractor returns `true` but the `SpanContext` fails validation (e.g., invalid hex length, all-zero IDs, or malformed TraceState), GLIDE silently falls back to the next resolution option.
 
-The `TraceState` field, if non-empty, is validated against [W3C Trace Context rules](https://www.w3.org/TR/trace-context/#tracestate-header). If the extractor returns `true` but the `SpanContext` fails validation (e.g., invalid hex length, all-zero IDs, or malformed TraceState), GLIDE silently falls back to the next resolution option.
+  **Parent span resolution**
 
-### Parent span resolution
+  When creating a command span, GLIDE selects the parent using this fallback order:
 
-When creating a command span, GLIDE selects the parent using this fallback order:
-
-1. **Span context extractor** — if registered via `SetSpanContextExtractor` and returns a valid context (can be set/cleared at runtime)
-2. **`SpanFromContext`** — the span-pointer configured via `OpenTelemetryConfig.SpanFromContext` at `Init()` time (fixed for client lifetime)
-3. **No parent** — standalone span
+  1. **Span context extractor** — if registered via `SetSpanContextExtractor` and returns a valid context (can be set/cleared at runtime)
+  2. **`SpanFromContext`** — the span-pointer configured via `OpenTelemetryConfig.SpanFromContext` at `Init()` time (fixed for client lifetime)
+  3. **No parent** — standalone span
+</Section>

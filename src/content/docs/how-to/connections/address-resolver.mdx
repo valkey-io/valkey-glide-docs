@@ -4,12 +4,17 @@ description: Intercept host/port resolution at connection time using a custom ca
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 The **address resolver** is a callback that intercepts host/port resolution when a GLIDE client connects to Valkey. It's useful for DNS overrides, service mesh scenarios, or testing with fake addresses.
 
 :::note
-The address resolver is available in the Node.js, Python, Java, Go, C#, and PHP clients. In Python it is provided by the async client.
+The address resolver is available in the Node.js, Python, Java, Go, C#, and PHP clients.
 :::
+
+<Section lang="python">
+  In Python it is provided by the async client.
+</Section>
 
 ## Basic Usage
 
@@ -394,8 +399,23 @@ The cluster client supports the same resolver signature.
 * Each client instance maintains its own resolver — multiple clients can use different resolvers without interfering with each other.
 * The resolver is called synchronously during connection establishment and during cluster topology refreshes, so it must be fast and avoid blocking operations.
 * **Node.js / Python / Java**: If the resolver throws, the client falls back to the original address.
-* **Python**: Returning `None` or an otherwise invalid value triggers fallback to the original address. Address resolver support is provided by the async client.
-* **Java**: The resolver must be thread-safe.
-* **Go**: The resolver may be called from multiple goroutines and must be safe for concurrent use. Returning an empty host, a port outside the range 1–65535, or panicking triggers fallback to the original address.
-* **PHP**: Resolver state is cleared on PHP module shutdown (MSHUTDOWN) and request shutdown (RSHUTDOWN).
-* **C#**: The resolver delegate must be thread-safe. The maximum resolved hostname length is 1024 bytes — if exceeded, the client falls back to the original address. The delegate's GC pin is handled internally by the client.
+
+<Section lang="python">
+  - Returning `None` or an otherwise invalid value triggers fallback to the original address. Address resolver support is provided by the async client.
+</Section>
+
+<Section lang="java">
+  * The resolver must be thread-safe.
+</Section>
+
+<Section lang="go">
+  * The resolver may be called from multiple goroutines and must be safe for concurrent use. Returning an empty host, a port outside the range 1–65535, or panicking triggers fallback to the original address.
+</Section>
+
+<Section lang="php">
+  * Resolver state is cleared on PHP module shutdown (MSHUTDOWN) and request shutdown (RSHUTDOWN).
+</Section>
+
+<Section lang="csharp">
+  * The resolver delegate must be thread-safe. The maximum resolved hostname length is 1024 bytes — if exceeded, the client falls back to the original address. The delegate's GC pin is handled internally by the client.
+</Section>
