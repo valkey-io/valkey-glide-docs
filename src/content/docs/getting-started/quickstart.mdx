@@ -7,6 +7,8 @@ sidebar:
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
+import CodeSnippet from '@components/CodeSnippet.astro';
+
 import { Aside } from '@astrojs/starlight/components';
 
 import { Tabs, TabItem, Steps, LinkCard } from '@astrojs/starlight/components';
@@ -200,210 +202,31 @@ For testing against a live instance, update the `GlideClient` configurations.
 
 <ClientTabs>
   <ClientTab slot="python">
-    ```python
-    import asyncio
-    from glide import GlideClient, GlideClientConfiguration, NodeAddress
-
-    async def main():
-        # Create client configuration
-        config = GlideClientConfiguration(
-            addresses=[NodeAddress("localhost", 6379)]
-        )
-        client = None
-        
-        try:
-            client = await GlideClient.create(config)
-
-            # Test the connection
-            response = await client.ping()
-
-            # Valkey responds with PONG
-            print(f"Connected! Server responded: {response.decode()}")
-            
-        except Exception as e:
-            print(f"Connection failed: {e}")
-        
-        finally:
-            if client is not None:
-                await client.close()
-
-    # Run the async function
-    if __name__ == "__main__":
-        asyncio.run(main())
-    ```
+    <CodeSnippet file="/examples/python/quickstart_simple_ping.py" region="simple-ping" />
   </ClientTab>
 
   <ClientTab slot="java">
-    ```java
-    import glide.api.GlideClient;
-    import glide.api.models.configuration.GlideClientConfiguration;
-    import glide.api.models.configuration.NodeAddress;
-
-    public class ConnectionTest {
-        public static void main(String[] args) {
-            // Create client configuration
-            GlideClientConfiguration config = GlideClientConfiguration.builder()
-                .address(NodeAddress.builder()
-                    .host("localhost")
-                    .port(6379)
-                    .build())
-                .build();
-            
-            try (GlideClient client = GlideClient.createClient(config).get()) {
-                // Test the connection
-                String response = client.ping().get();
-
-                // Valkey responds with PONG
-                System.out.println("Connected! Server responded: " + response);
-                
-            } catch (Exception e) {
-                System.err.println("Connection failed: " + e.getMessage());
-            }
-        }
-    }
-    ```
+    <CodeSnippet file="/examples/java/src/main/java/examples/quickstart/ConnectionTest.java" region="simple-ping" />
   </ClientTab>
 
   <ClientTab slot="node">
-    ```javascript
-    const { GlideClient } = require('@valkey/valkey-glide');
-
-    async function main() {
-        let client;
-        
-        try {
-            // Create client configuration
-            client = await GlideClient.createClient({
-                addresses: [{ host: 'localhost', port: 6379 }]
-            });
-
-            // Test the connection
-            const response = await client.ping();
-
-            // Valkey responds with PONG
-            console.log(`Connected! Server responded: ${response}`);
-            
-        } catch (error) {
-            console.error(`Connection failed: ${error.message}`);
-        } finally {
-            if (client) {
-                client.close();
-            }
-        }
-    }
-
-    // Run the function
-    main().catch(console.error);
-    ```
+    <CodeSnippet file="/examples/node/src/quickstart.cjs" region="simple-ping" lang="javascript" />
   </ClientTab>
 
   <ClientTab slot="go">
-    ```go
-    package main
-    import (
-        "context"
-        "fmt"
-        glide "github.com/valkey-io/valkey-glide/go/v2"
-        "github.com/valkey-io/valkey-glide/go/v2/config"
-    )
-
-    func main() {
-        host := "localhost"
-        port := 6379
-
-        cfg := config.NewClientConfiguration().
-            WithAddress(&config.NodeAddress{Host: host, Port: port})
-
-        client, err := glide.NewClient(cfg)
-        if err != nil {
-            fmt.Println("There was an error: ", err)
-            return
-        }
-        defer client.Close()
-
-        res, err := client.Ping(context.Background())
-        if err != nil {
-            fmt.Println("There was an error: ", err)
-            return
-        }
-        // Valkey responds with PONG
-        fmt.Printf("Connected! Server responded: %s\n", res)
-    }
-    ```
+    <CodeSnippet file="/examples/go/cmd/simple-ping/main.go" region="simple-ping" />
   </ClientTab>
 
   <ClientTab slot="php">
-    ```php
-    // Create ValkeyGlide client
-    $client = new ValkeyGlide();
-
-    try {
-        // Connect to Valkey server
-        $client->connect(
-            addresses: [['host' => 'localhost', 'port' => 6379]]
-        );
-        
-        // Test the connection
-        $response = $client->ping();
-        
-        // Valkey responds with PONG
-        echo "Connected! Server responded: {$response}\n";
-        
-    } catch (ValkeyGlideException $e) {
-        echo "Connection failed: {$e->getMessage()}\n";
-    } finally {
-        // Always close the client
-        $client->close();
-    }
-    ```
+    <CodeSnippet file="/examples/php/quickstart_simple_ping.php" region="simple-ping" />
   </ClientTab>
 
   <ClientTab slot="csharp">
-    ```csharp
-    using Valkey.Glide;
-    using static Valkey.Glide.ConnectionConfiguration;
-
-    // Create client configuration
-    var config = new StandaloneClientConfigurationBuilder()
-        .WithAddress("localhost", 6379)
-        .Build();
-
-    try
-    {
-        await using var client = await GlideClient.CreateClient(config);
-
-        // Test the connection
-        var result = await client.PingAsync();
-
-        // Valkey responds with PONG
-        Console.WriteLine($"Connected! Server responded: {result}");
-    }
-    catch (Exception e)
-    {
-        Console.WriteLine($"Connection failed: {e.Message}");
-    }
-    ```
+    <CodeSnippet file="/examples/csharp/SimplePing.cs" region="usings,simple-ping" />
   </ClientTab>
 
   <ClientTab slot="ruby">
-    ```ruby
-    require "valkey"
-
-    begin
-      # Create the client
-      client = Valkey.new(host: "localhost", port: 6379)
-
-      # Test the connection
-      response = client.ping
-
-      # Valkey responds with PONG
-      puts "Connected! Server responded: #{response}"
-    rescue StandardError => e
-      puts "Connection failed: #{e.message}"
-    ensure
-      client&.close
-    end
-    ```
+    <CodeSnippet file="/examples/ruby/quickstart_simple_ping.rb" region="simple-ping" />
   </ClientTab>
 </ClientTabs>
 
@@ -424,120 +247,31 @@ These options, and other interfaces, stay consistent between languages.
 
 <ClientTabs>
   <ClientTab slot="python">
-    ```python
-    # Setting up connection configuration
-    config = GlideClientConfiguration(
-        addresses=[NodeAddress("localhost", 6379)],
-        # Request timeout (milliseconds)
-        request_timeout=5000,
-        # TLS configuration (if needed)
-        use_tls=False,
-        # Database selection
-        database_id=0
-    )
-    ```
+    <CodeSnippet file="/examples/python/quickstart_connection_configuration.py" region="connection-configuration" />
   </ClientTab>
 
   <ClientTab slot="java">
-    ```java
-    // Setting up connection configuration
-    GlideClientConfiguration config = GlideClientConfiguration.builder()
-        .address(NodeAddress.builder()
-            .host("localhost")
-            .port(6379)
-            .build())
-        // Request timeout (milliseconds)
-        .requestTimeout(5000)
-        // TLS configuration (if needed)
-        .useTLS(false)
-        // Database selection
-        .databaseId(0)
-        .build();
-    ```
+    <CodeSnippet file="/examples/java/src/main/java/examples/quickstart/ConnectionConfiguration.java" region="connection-configuration" />
   </ClientTab>
 
   <ClientTab slot="node">
-    ```javascript
-    // Setting up connection configuration
-    const configs = {
-        addresses: [{ host: 'localhost', port: 6379 }],
-        // Request timeout (milliseconds)
-        requestTimeout: 5000,
-        // TLS configuration (if needed)
-        useTLS: false,
-        // Database selection
-        databaseId: 0
-    }
-    ```
+    <CodeSnippet file="/examples/node/src/quickstart.cjs" region="connection-configuration" lang="javascript" />
   </ClientTab>
 
   <ClientTab slot="go">
-    ```go
-    // Setting up connection configuration
-    host := "localhost"
-    port := 6379
-
-    cfg := config.NewClientConfiguration().
-        WithAddress(&config.NodeAddress{Host: host, Port: port}).
-        WithRequestTimeout(5 * time.Second).
-        WithUseTLS(false).
-        WithDatabaseId(0)
-
-    client, err := glide.NewClient(cfg)
-    if err != nil {
-        fmt.Println("There was an error: ", err)
-        return
-    }
-    defer client.Close()
-    ```
+    <CodeSnippet file="/examples/go/cmd/connection-configuration/main.go" region="connection-configuration" />
   </ClientTab>
 
   <ClientTab slot="php">
-    ```php
-    // Setting up connection configuration
-    $client = new ValkeyGlide();
-    $client->connect(
-        addresses: [['host' => 'localhost', 'port' => 6379]],
-        // Request timeout (milliseconds)
-        request_timeout: 5000,
-        // TLS configuration (if needed)
-        use_tls: false,
-        // Database selection
-        database_id: 0
-    );
-    ```
+    <CodeSnippet file="/examples/php/quickstart_connection_configuration.php" region="connection-configuration" />
   </ClientTab>
 
   <ClientTab slot="csharp">
-    ```csharp
-    using Valkey.Glide;
-    using static Valkey.Glide.ConnectionConfiguration;
-
-    // Setting up connection configuration
-    var config = new StandaloneClientConfigurationBuilder()
-        .WithAddress("localhost", 6379)
-        .WithRequestTimeout(TimeSpan.FromMilliseconds(5000))
-        .WithDatabaseId(0)
-        .Build();
-
-    await using var client = await GlideClient.CreateClient(config);
-    ```
+    <CodeSnippet file="/examples/csharp/ConnectionConfiguration.cs" region="usings,connection-configuration" />
   </ClientTab>
 
   <ClientTab slot="ruby">
-    ```ruby
-    # Setting up connection configuration
-    client = Valkey.new(
-      host: "localhost",
-      port: 6379,
-      # Request timeout (seconds)
-      timeout: 5.0,
-      # TLS configuration (if needed)
-      ssl: false,
-      # Database selection (0-15 for Redis/Valkey)
-      db: 0
-    )
-    ```
+    <CodeSnippet file="/examples/ruby/quickstart_connection_configuration.rb" region="connection-configuration" />
   </ClientTab>
 </ClientTabs>
 
