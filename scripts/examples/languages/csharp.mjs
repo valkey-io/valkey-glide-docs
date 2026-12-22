@@ -32,11 +32,16 @@ function restoredClientVersion(context) {
   return library ? library.split("/")[1] : "unknown";
 }
 
-async function restoreAndBuild(context) {
+/**
+ * Restores and builds the example project. `properties` are extra MSBuild
+ * properties; the release restore also locks to the checked-in lock file.
+ */
+async function restoreAndBuild(context, properties = []) {
   const artifacts = ["--artifacts-path", artifactsDirectory(context)];
+  const lockMode = properties.length === 0 ? ["--locked-mode"] : [];
   await context.run(
     "dotnet",
-    ["restore", projectFile, "--locked-mode", ...artifacts],
+    ["restore", projectFile, ...lockMode, ...properties, ...artifacts],
     infrastructure,
   );
   await context.run("dotnet", [
@@ -46,6 +51,7 @@ async function restoreAndBuild(context) {
     "--configuration",
     configuration,
     "--nologo",
+    ...properties,
     ...artifacts,
   ]);
 }
@@ -63,9 +69,7 @@ async function discoverExamples(context) {
     .filter(Boolean);
 }
 
-async function release(context) {
-  await restoreAndBuild(context);
-  context.reportVersion("Valkey.Glide", restoredClientVersion(context));
+async function runAllExamples(context) {
   const names = await discoverExamples(context);
   await context.runExamples(
     names.map((name) => ({
@@ -76,8 +80,32 @@ async function release(context) {
   );
 }
 
-/** Validates examples/csharp with the locked NuGet release of the client. */
+async function release(context) {
+  await restoreAndBuild(context);
+  context.reportVersion("Valkey.Glide", restoredClientVersion(context));
+  await runAllExamples(context);
+}
+
+/** References the prepared Valkey.Glide.dll and native library instead of the NuGet package. */
+async function dev(context) {
+  await restoreAndBuild(context, [
+    `-p:GlideClientDirectory=${context.clientPath}`,
+  ]);
+  const version = await context.run(
+    "dotnet",
+    [exampleAssembly(context), "--client-version"],
+    { capture: true },
+  );
+  context.reportVersion("Valkey.Glide", version);
+  await runAllExamples(context);
+}
+
+/**
+ * Validates examples/csharp with the locked NuGet release of the client, or in
+ * dev mode with a prepared Valkey.Glide build output directory.
+ */
 export default {
   language: "csharp",
   release,
+  dev,
 };

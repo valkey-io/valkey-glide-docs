@@ -151,11 +151,8 @@ async function loadedExtensionVersion(context, extensionPath) {
   });
 }
 
-async function release(context) {
-  const pin = readReleasePin(context.projectDirectory);
-  const phpVersion = await assertSupportedPhp(context, pin.php);
-  const extensionPath = await buildReleaseExtension(context, pin, phpVersion);
-
+/** Lints, loads the extension, and runs every example against it. */
+async function validate(context, extensionPath) {
   await lint(context);
   const version = await loadedExtensionVersion(context, extensionPath);
   context.reportVersion("valkey_glide", version);
@@ -169,8 +166,27 @@ async function release(context) {
   );
 }
 
-/** PHP adapter: builds the pinned valkey_glide release, loads it with `php -d extension=`, and runs every example. */
+async function release(context) {
+  const pin = readReleasePin(context.projectDirectory);
+  const phpVersion = await assertSupportedPhp(context, pin.php);
+  await validate(
+    context,
+    await buildReleaseExtension(context, pin, phpVersion),
+  );
+}
+
+/** Loads the prepared valkey_glide.so in place of the pinned release build. */
+async function dev(context) {
+  await validate(context, context.clientPath);
+}
+
+/**
+ * PHP adapter: loads valkey_glide with `php -d extension=` and runs every
+ * example. Release mode builds the pinned archive; dev mode loads the prepared
+ * extension.
+ */
 export default {
   language: "php",
   release,
+  dev,
 };
