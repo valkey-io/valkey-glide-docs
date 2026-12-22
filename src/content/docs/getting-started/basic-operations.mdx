@@ -53,23 +53,7 @@ To update keys in Valkey, clients can send [SET](https://valkey.io/commands/set/
   </ClientTab>
 
   <ClientTab slot="csharp">
-    ```csharp
-    using Valkey.Glide;
-    using static Valkey.Glide.ConnectionConfiguration;
-
-    var config = new StandaloneClientConfigurationBuilder()
-        .WithAddress("localhost", 6379)
-        .Build();
-    await using var client = await GlideClient.CreateClient(config);
-
-    // Set a key-value pair
-    await client.SetAsync("user:1000", "john_doe");
-    Console.WriteLine("✓ Key set successfully");
-
-    // Get the value
-    ValkeyValue value = await client.GetAsync("user:1000");
-    Console.WriteLine($"✓ Retrieved value: {value}");
-    ```
+    <CodeSnippet file="/examples/csharp/UpdateKeys.cs" region="usings,update-keys" />
   </ClientTab>
 
   <ClientTab slot="ruby">

@@ -1,10 +1,12 @@
 {
+  "atomic-batch-cluster": "Atomic Cluster Batch: [OK 6 6]",
   "atomic-batch-standalone": "Atomic Batch Results: [OK OK 50 50 50]",
   "connection-configuration": "Configured client responded: PONG",
   "multiple-keys": [
     "✓ Multiple keys set",
     "✓ Deleted 3 keys"
   ],
+  "pipeline-cluster": "Pipeline Cluster Results: [OK 125 125 1 2 [user2 user1]]",
   "pipeline-standalone": "Pipeline Results: [OK OK value1 value2]",
   "simple-ping": "Connected! Server responded: PONG",
   "update-keys": "✓ Retrieved value: john_doe"
