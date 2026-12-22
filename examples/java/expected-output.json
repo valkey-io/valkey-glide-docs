@@ -1,3 +1,8 @@
 {
-  "runConnectionTest": "Connected! Server responded: PONG"
+  "runConnectionTest": "Connected! Server responded: PONG",
+  "runMultipleKeyOperations": [
+    "Retrieved values: [alice, bob, charlie]",
+    "Deleted 3 keys"
+  ],
+  "runStringOperations": "Retrieved value: john_doe"
 }

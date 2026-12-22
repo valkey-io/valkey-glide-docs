@@ -1,3 +1,10 @@
 {
-  "quickstart_simple_ping.rb": "Connected! Server responded: PONG"
+  "basic_operations_multiple_keys.rb": [
+    "✓ Retrieved values: [\"alice\", \"bob\", \"charlie\"]",
+    "✓ Deleted 3 keys"
+  ],
+  "basic_operations_update_keys.rb": "✓ Retrieved value: john_doe",
+  "quickstart_simple_ping.rb": "Connected! Server responded: PONG",
+  "send_batch_commands_atomic_standalone.rb": "Atomic Transaction Results: [\"OK\", \"OK\", 50, 50, \"50\"]",
+  "send_batch_commands_pipeline_standalone.rb": "Pipeline Results: [\"OK\", \"OK\", \"value1\", \"value2\"]"
 }

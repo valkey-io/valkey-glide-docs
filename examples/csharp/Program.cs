@@ -11,6 +11,8 @@ internal static class Program
     {
         ["simple-ping"] = SimplePing.RunAsync,
         ["connection-configuration"] = ConnectionConfiguration.RunAsync,
+        ["multiple-keys"] = MultipleKeys.RunAsync,
+        ["pipeline-standalone"] = PipelineStandalone.RunAsync,
     };
 
     /// <summary>Runs the example named by the only argument, or prints every name for <c>--list</c>.</summary>

@@ -1,3 +1,9 @@
 {
-  "quickstart_simple_ping.py": "Connected! Server responded: PONG"
+  "basic_operations_multiple_keys.py": [
+    "✓ Retrieved values: ['alice', 'bob', 'charlie']",
+    "✓ Deleted 3 keys"
+  ],
+  "basic_operations_update_keys.py": "✓ Retrieved value: john_doe",
+  "quickstart_simple_ping.py": "Connected! Server responded: PONG",
+  "send_batch_commands_pipeline_standalone.py": "Pipeline Results: ['OK', 'OK', b'value1', b'value2']"
 }

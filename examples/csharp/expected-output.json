@@ -1,3 +1,8 @@
 {
+  "multiple-keys": [
+    "✓ Retrieved values: alice, bob, charlie",
+    "✓ Deleted 3 keys"
+  ],
+  "pipeline-standalone": "Pipeline Results: True, True, value1, value2",
   "simple-ping": "Connected! Server responded: PONG"
 }

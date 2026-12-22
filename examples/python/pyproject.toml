@@ -15,6 +15,7 @@ package = false
 python_version = "3.13"
 check_untyped_defs = true
 warn_unused_ignores = true
-# The pages print bytes replies with f-strings; that is valid Python.
-disable_error_code = ["str-bytes-safe"]
+# The pages print bytes replies with f-strings, and call .decode() on a GET
+# reply that is None only when the key is missing; both are valid as shown.
+disable_error_code = ["str-bytes-safe", "union-attr"]
 files = ["*.py"]

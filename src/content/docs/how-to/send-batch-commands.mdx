@@ -5,6 +5,8 @@ description: Learn how to send batch commands with GLIDE clients.
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
+import CodeSnippet from '@components/CodeSnippet.astro';
+
 import { LinkCard } from '@astrojs/starlight/components';
 
 With GLIDE 2.0, `Batch` API replaces the previous `Transaction` API to support both atomic and non-atomic execution of commands in batches.
@@ -104,100 +106,15 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
   </ClientTab>
 
   <ClientTab slot="node">
-    ```typescript
-    import { GlideClient, Batch, BatchOptions } from "@valkey/valkey-glide";
-
-    // Create client configuration
-    const addresses = [
-        {
-            host: "localhost",
-            port: 6379,
-        },
-    ];
-
-    // Initialize client
-    const client = await GlideClient.createClient({ addresses: addresses });
-
-    // Configure batch options
-    const options : BatchOptions = {
-        timeout: 2000  // 2-second timeout
-    };
-
-    // Create atomic batch (true indicates atomic/transaction mode)
-    const atomicBatch = new Batch(true)
-        .set("account:source", "100")
-        .set("account:dest", "0")
-        .incrBy("account:dest", 50)
-        .decrBy("account:source", 50)
-        .get("account:source");
-
-    try {
-        // Execute with raiseOnError = true
-        const results = await client.exec(atomicBatch, true, options);
-        console.log("Atomic Batch Results:", results);
-        // Atomic Batch Results: ["OK", "OK", 50, 50, "50"]
-    } catch (e) {
-        console.error("Batch failed:", e.message);
-    }
-    ```
+    <CodeSnippet file="/examples/node/src/send-batch-commands/atomic-batch-standalone.ts" region="atomic-batch-standalone" lang="typescript" />
   </ClientTab>
 
   <ClientTab slot="go">
-    ```go
-    import (
-    	glide "github.com/valkey-io/valkey-glide/go/v2"
-    	"github.com/valkey-io/valkey-glide/go/v2/config"
-    	"github.com/valkey-io/valkey-glide/go/v2/pipeline"
-    )
-
-    // Create client configuration
-    clientConf := config.NewClientConfiguration().
-    		WithAddress(&config.NodeAddress{Host: "localhost", Port: 6379})
-
-    // Initialize client
-    client, _ := glide.NewClient(clientConf)
-
-    // Configure batch options
-    options := pipeline.NewStandaloneBatchOptions().
-    	WithTimeout(2 * time.Second)  // 2-second timeout
-
-    // Create atomic batch
-    transaction := pipeline.NewStandaloneBatch(true).
-        Set("account:source", "100").
-        Set("account:dest", "0").
-        IncrBy("account:dest", 50).
-        DecrBy("account:source", 50).
-        Get("account:source")
-
-    // Execute with raiseOnError = true
-    res, err := client.ExecWithOptions(ctx, *transaction, true, *options)
-    if err != nil {
-        fmt.Printf("Batch failed: %v\n", err)
-    } else {
-        fmt.Printf("Atomic Batch Results: %+v\n", res)
-        // Atomic Batch Results: [OK OK 50 50 50]
-    }
-    ```
+    <CodeSnippet file="/examples/go/cmd/atomic-batch-standalone/main.go" region="atomic-batch-standalone-imports,atomic-batch-standalone" />
   </ClientTab>
 
   <ClientTab slot="php">
-    ```php
-    // Create client configuration
-    $client = new ValkeyGlide();
-    $client->connect(addresses: [['host' => 'localhost', 'port' => 6379]]);
-
-    // Create atomic transaction using multi()
-    $results = $client->multi(ValkeyGlide::MULTI)
-        ->set('account:source', '100')
-        ->set('account:dest', '0')
-        ->incrby('account:dest', 50)
-        ->decrby('account:source', 50)
-        ->get('account:source')
-        ->exec();
-
-    echo "Atomic Transaction Results: " . print_r($results, true);
-    // Atomic Transaction Results: [true, true, 50, 50, "50"]
-    ```
+    <CodeSnippet file="/examples/php/send_batch_commands_atomic_standalone.php" region="atomic-batch-standalone" />
   </ClientTab>
 
   <ClientTab slot="csharp">
@@ -230,24 +147,7 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
   </ClientTab>
 
   <ClientTab slot="ruby">
-    ```ruby
-    require "valkey"
-
-    # Initialize client
-    client = Valkey.new(host: "localhost", port: 6379)
-
-    # Create an atomic transaction using multi
-    results = client.multi do |tx|
-      tx.set("account:source", "100")
-      tx.set("account:dest", "0")
-      tx.incrby("account:dest", 50)
-      tx.decrby("account:source", 50)
-      tx.get("account:source")
-    end
-
-    puts "Atomic Transaction Results: #{results.inspect}"
-    # Atomic Transaction Results: ["OK", "OK", 50, 50, "50"]
-    ```
+    <CodeSnippet file="/examples/ruby/send_batch_commands_atomic_standalone.rb" region="atomic-batch-standalone" />
 
     Use `watch` / `unwatch` for optimistic locking around a transaction:
 
@@ -523,39 +423,7 @@ For details about read routing, see [Read routing for non-atomic batches](/conce
 
 <ClientTabs>
   <ClientTab slot="python">
-    ```python
-    from glide import (
-        GlideClientConfiguration,
-        NodeAddress,
-        GlideClient,
-        Batch,
-        BatchOptions
-    )
-
-    # Create client configuration
-    addresses = [
-        NodeAddress("localhost", 6379)
-    ]
-    config = GlideClientConfiguration(addresses)
-
-    # Initialize client
-    client = await GlideClient.create(config)
-
-    # Configure batch options
-    options = BatchOptions(timeout=2000)  # 2-second timeout
-
-    # Create non-atomic batch (False indicates pipeline mode)
-    pipeline = Batch(False)
-    pipeline.set("temp:key1", "value1")
-    pipeline.set("temp:key2", "value2")
-    pipeline.get("temp:key1")
-    pipeline.get("temp:key2")
-
-    # Execute with raise_on_error = False
-    results = await client.exec(pipeline, raise_on_error=False, options=options)
-    print("Pipeline Results:", results)
-    # Expected output: Pipeline Results: ['OK', 'OK', 'value1', 'value2']
-    ```
+    <CodeSnippet file="/examples/python/send_batch_commands_pipeline_standalone.py" region="pipeline-standalone" />
   </ClientTab>
 
   <ClientTab slot="java">
@@ -590,140 +458,23 @@ For details about read routing, see [Read routing for non-atomic batches](/conce
   </ClientTab>
 
   <ClientTab slot="node">
-    ```typescript
-    import { GlideClient, Batch, BatchOptions} from "@valkey/valkey-glide";
-
-    // Create client configuration
-    const addresses = [
-      {
-        host: "localhost",
-        port: 6379,
-      },
-    ];
-
-    // Initialize client
-    const client = await GlideClient.createClient({ addresses: addresses });
-
-    // Configure batch options
-    const options : BatchOptions = {
-      timeout: 2000  // 2-second timeout
-    };
-
-    // Create non-atomic batch (false indicates pipeline mode)
-    const pipeline = new Batch(false)
-      .set("temp:key1", "value1")
-      .set("temp:key2", "value2")
-      .get("temp:key1")
-      .get("temp:key2");
-
-    // Execute with raiseOnError = false
-    const results = await client.exec(pipeline, false, options);
-    console.log("Pipeline Results:", results);
-    // Pipeline Results: ["OK", "OK", "value1", "value2"]
-    ```
+    <CodeSnippet file="/examples/node/src/send-batch-commands/pipeline-standalone.ts" region="pipeline-standalone" lang="typescript" />
   </ClientTab>
 
   <ClientTab slot="go">
-    ```go
-    import (
-    	glide "github.com/valkey-io/valkey-glide/go/v2"
-    	"github.com/valkey-io/valkey-glide/go/v2/config"
-    	"github.com/valkey-io/valkey-glide/go/v2/pipeline"
-    )
-
-    // Create client configuration
-    clientConf := config.NewClientConfiguration().
-    		WithAddress(&config.NodeAddress{Host: "localhost", Port: 6379})
-
-    // Initialize client
-    client, _ := glide.NewClient(clientConf)
-
-    // Configure batch options
-    options := pipeline.NewStandaloneBatchOptions().
-    	WithTimeout(2 * time.Second)  // 2-second timeout
-
-    // Create non-atomic batch
-    pipeline := pipeline.NewStandaloneBatch(false).
-        Set("temp:key1", "value1").
-        Set("temp:key2", "value2").
-        Get("temp:key1").
-        Get("temp:key2")
-
-    res, err := client.ExecWithOptions(ctx, *pipeline, false, *options)
-    fmt.Printf("Pipeline Results: %+v\n", res)
-    // Pipeline Results: [OK OK value1 value2]
-    ```
+    <CodeSnippet file="/examples/go/cmd/pipeline-standalone/main.go" region="pipeline-standalone-imports,pipeline-standalone" />
   </ClientTab>
 
   <ClientTab slot="php">
-    ```php
-    // Create client configuration
-    $client = new ValkeyGlide();
-    $client->connect(addresses: [['host' => 'localhost', 'port' => 6379]]);
-
-    // Create pipeline using multi() with PIPELINE mode
-    $results = $client->multi(ValkeyGlide::PIPELINE)
-        ->set('temp:key1', 'value1')
-        ->set('temp:key2', 'value2')
-        ->get('temp:key1')
-        ->get('temp:key2')
-        ->exec();
-
-    echo "Pipeline Results: " . print_r($results, true);
-    // Pipeline Results: [true, true, "value1", "value2"]
-    ```
+    <CodeSnippet file="/examples/php/send_batch_commands_pipeline_standalone.php" region="pipeline-standalone" />
   </ClientTab>
 
   <ClientTab slot="csharp">
-    ```csharp
-    using Valkey.Glide;
-    using Valkey.Glide.Pipeline;
-    using static Valkey.Glide.ConnectionConfiguration;
-    using static Valkey.Glide.Pipeline.Options;
-
-    // Create client configuration
-    var config = new StandaloneClientConfigurationBuilder()
-        .WithAddress("localhost", 6379)
-        .Build();
-
-    await using var client = await GlideClient.CreateClient(config);
-
-    // Configure batch options
-    var options = new BatchOptions(timeout: 2000);
-
-    // Create non-atomic batch (false indicates pipeline mode)
-    var pipeline = new Batch(isAtomic: false)
-        .SetAsync("temp:key1", "value1")
-        .SetAsync("temp:key2", "value2")
-        .GetAsync("temp:key1")
-        .GetAsync("temp:key2");
-
-    var results = await client.Exec(pipeline, raiseOnError: false, options);
-    Console.WriteLine($"Pipeline Results: {string.Join(", ", results!)}");
-    // Pipeline Results: OK, OK, value1, value2
-    ```
+    <CodeSnippet file="/examples/csharp/PipelineStandalone.cs" region="usings,pipeline-standalone" />
   </ClientTab>
 
   <ClientTab slot="ruby">
-    ```ruby
-    require "valkey"
-
-    # Initialize client
-    client = Valkey.new(host: "localhost", port: 6379)
-
-    # Create non-atomic pipeline using pipelined
-    first_value = nil
-    results = client.pipelined do |pipe|
-      pipe.set("temp:key1", "value1")
-      pipe.set("temp:key2", "value2")
-      first_value = pipe.get("temp:key1")
-      pipe.get("temp:key2")
-    end
-
-    puts "Pipeline Results: #{results.inspect}"
-    # Pipeline Results: ["OK", "OK", "value1", "value2"]
-    puts first_value.value # value1
-    ```
+    <CodeSnippet file="/examples/ruby/send_batch_commands_pipeline_standalone.rb" region="pipeline-standalone" />
   </ClientTab>
 </ClientTabs>
 
