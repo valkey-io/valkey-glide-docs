@@ -4,6 +4,7 @@ description: See how to use the Cluster Scan API from GLIDE.
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 GLIDE Cluster Scan API is built on top of the `SCAN` command, making it easier to setup and use in a cluster.
 It also adds support for slot migration, failovers, and cluster rebalancing.
@@ -125,11 +126,13 @@ For a detailed explanation of Cluster Scan, see our [article](/concepts/client-f
 Starting with GLIDE 2.7, each scan call in Python, Java, Node.js, and Go is bounded by the client's [request timeout](/how-to/connections/timeouts-and-reconnect-strategy). After a timeout, call scan again with the same cursor to resume. In Go, restart from `models.NewClusterScanCursor()` instead. If scans keep timing out, use a smaller `COUNT` or a longer request timeout.
 :::
 
-:::note[PHP: Handle Scan Errors]
-In PHP, `scan()` returns `false` when a page fails, for example on a request timeout. `getLastError()` returns the error message. `getNextCursor()` returns the cursor of the failed page, which is not finished, so you can retry with `new ClusterScanCursor($cursor->getNextCursor())`. If the first page fails, `getNextCursor()` returns an empty string; passing that value to the constructor retries the first page.
+<Section lang="php">
+  :::note[PHP: Handle Scan Errors]
+  In PHP, `scan()` returns `false` when a page fails, for example on a request timeout. `getLastError()` returns the error message. `getNextCursor()` returns the cursor of the failed page, which is not finished, so you can retry with `new ClusterScanCursor($cursor->getNextCursor())`. If the first page fails, `getNextCursor()` returns an empty string; passing that value to the constructor retries the first page.
 
-The single-page PHP examples on this page omit the `false` check for brevity. Use the same pattern in production code.
-:::
+  The single-page PHP examples on this page omit the `false` check for brevity. Use the same pattern in production code.
+  :::
+</Section>
 
 ## Scan Using Patterns
 

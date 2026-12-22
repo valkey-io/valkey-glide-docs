@@ -5,6 +5,7 @@ description: Manage a pool of reusable GLIDE client connections for high-concurr
 
 import { Aside } from '@astrojs/starlight/components';
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 <Aside type="caution" title="Preview Feature">
   Client Pool is a preview feature available in Python, Java, Node.js, and Go. The API may change in a future release without following normal semantic versioning guarantees. See [Limitations](#limitations) for behavior that is intentionally constrained in this release and for known issues planned for a future release.
@@ -357,7 +358,11 @@ These are intentional constraints for this release. Design your application arou
 * **No automatic pool sharing:** Each call that creates a pool produces an independent pool. Two pools built from the same configuration are not deduplicated or shared. Hold and reuse the pool you created wherever you need it.
 * **Scopes do not outlive the pool:** Closing the pool invalidates any isolated scope still open on a borrowed client. Commands on such a scope fail rather than continuing to run on a connection the pool no longer owns.
 * **Release a client after its commands finish:** A command still running on a borrowed client, such as one on another thread, can complete after the client is released, and a blocking command keeps its connection until it returns. Wait for your commands to finish before releasing the client.
-* **Create pools after `fork()`:** A pool or scope created in a forked child process works. In Python, a pool created before the fork raises `ClosingError` in the child, so create the pool after forking.
+* **Create pools after `fork()`:** A pool or scope created in a forked child process works.
+
+<Section lang="python">
+  In Python, a pool created before the fork raises `ClosingError` in the child, so create the pool after forking.
+</Section>
 
 ### Known issues
 

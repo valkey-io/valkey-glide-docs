@@ -4,6 +4,7 @@ description: Guide for initializing Valkey GLIDE clients in cluster and standalo
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 
 Valkey GLIDE provides support for both [Cluster](#cluster) and [Standalone](#standalone) configurations. Please refer to the relevant section based on your specific setup.
 
@@ -342,7 +343,9 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
 
 ### Connect through a Unix domain socket
 
-Unix domain socket connections are currently available only in the Python standalone client.
+<Section lang="python">
+  Unix domain socket connections are currently available only in the Python standalone client.
+</Section>
 
 <ClientTabs>
   <ClientTab slot="java">
