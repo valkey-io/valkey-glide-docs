@@ -23,7 +23,7 @@ docker compose exec -T examples-runner node scripts/examples/check.mjs --mode re
 
 The first run downloads packages into named volumes, which `docker compose down` keeps. Add `--volumes` to delete them. Before every scenario the checker flushes both Valkey servers. It does so only because the runner marks them disposable with `EXAMPLES_VALKEY_DISPOSABLE=1`, and it refuses to flush anything else.
 
-The checker fails if a run creates, changes, or deletes a file under `examples/` that git does not ignore. Run it from a normal clone: in a linked git worktree, `.git` points outside the mounted directory and the checker cannot see the repository.
+The checker fails if a run creates, changes, or deletes a file under `examples/` outside build and dependency output such as `node_modules`, `dist`, and `build`.
 
 Only release mode exists. It validates against the public client releases pinned in each project.
 

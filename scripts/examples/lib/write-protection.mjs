@@ -1,39 +1,76 @@
 /**
  * Detects files that a validation run created, changed, or deleted under
- * `examples/` and that git does not ignore.
+ * `examples/`, outside the build and dependency output that the repository's
+ * gitignore rules already exclude. It reads the filesystem only, so it works
+ * in a linked git worktree where `.git` is not mounted.
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { CommandError, FailureKind, runCommand } from "./process.mjs";
+import { CommandError, FailureKind } from "./process.mjs";
 
-/**
- * Hashes every file under `examples/` that git does not ignore, tracked or not.
- *
- * @param {string} repositoryRoot
- * @returns {Promise<Map<string, string>>} SHA-256 digest, or "missing", per relative path.
- */
-export async function snapshotExampleFiles(repositoryRoot) {
-  const listing = await runCommand(
-    "git",
-    ["ls-files", "--cached", "--others", "--exclude-standard", "--", "examples"],
-    { cwd: repositoryRoot, capture: true, kind: FailureKind.infrastructure },
+/** Directory names that hold build or dependency output. */
+export const ignoredDirectoryNames = new Set([
+  ".bundle",
+  ".gradle",
+  ".mypy_cache",
+  ".venv",
+  "__pycache__",
+  "artifacts",
+  "bin",
+  "build",
+  "dist",
+  "node_modules",
+  "obj",
+  "vendor",
+]);
+
+/** Generated file names and extensions that the example projects gitignore. */
+export const ignoredFileNames = new Set(["go.work", "go.work.sum"]);
+export const ignoredFileExtensions = new Set([".pyc", ".so"]);
+
+function isIgnoredFile(name) {
+  return (
+    ignoredFileNames.has(name) || ignoredFileExtensions.has(path.extname(name))
   );
-  const snapshot = new Map();
-  for (const relativePath of new Set(listing.split("\n").filter(Boolean))) {
-    snapshot.set(
-      relativePath,
-      hashFile(path.join(repositoryRoot, relativePath)),
-    );
-  }
-  return snapshot;
 }
 
-function hashFile(filePath) {
-  if (!existsSync(filePath)) {
-    return "missing";
+/**
+ * Lists every checked file under `directory`, pruning ignored directories.
+ *
+ * @param {string} directory Absolute directory to walk.
+ * @returns {string[]} Absolute file paths.
+ */
+export function listCheckedFiles(directory) {
+  const files = [];
+  const pending = [directory];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const entryPath = path.join(current, entry.name);
+      if (entry.isDirectory() && !ignoredDirectoryNames.has(entry.name)) {
+        pending.push(entryPath);
+      } else if (entry.isFile() && !isIgnoredFile(entry.name)) {
+        files.push(entryPath);
+      }
+    }
   }
-  return createHash("sha256").update(readFileSync(filePath)).digest("hex");
+  return files;
+}
+
+/**
+ * Hashes every checked file under `examples/`.
+ *
+ * @param {string} repositoryRoot
+ * @returns {Promise<Map<string, string>>} SHA-256 digest per relative path.
+ */
+export async function snapshotExampleFiles(repositoryRoot) {
+  const snapshot = new Map();
+  for (const filePath of listCheckedFiles(path.join(repositoryRoot, "examples"))) {
+    const digest = createHash("sha256").update(readFileSync(filePath));
+    snapshot.set(path.relative(repositoryRoot, filePath), digest.digest("hex"));
+  }
+  return snapshot;
 }
 
 /**
@@ -66,7 +103,7 @@ export async function assertExamplesUnchanged(repositoryRoot, snapshotBefore) {
     return;
   }
   throw new CommandError(
-    `Validation created, changed, or deleted files under examples/ that git does not ignore:\n  ${changed.join("\n  ")}`,
+    `Validation created, changed, or deleted files under examples/ outside ignored build output:\n  ${changed.join("\n  ")}`,
     FailureKind.validation,
   );
 }
