@@ -17,6 +17,10 @@ FROM ${DOTNET_IMAGE}
 ARG BUNDLER_VERSION=4.0.11
 ARG PNPM_VERSION=10.28.2
 ARG UV_VERSION=0.9.18
+ARG PROTOC_VERSION=29.1
+ARG PROTOC_SHA256_AMD64=00c83fe9722d85e96c81b941b29f17a744b33b4ce66e0f18009fd8937de22c60
+ARG PROTOC_SHA256_ARM64=1f74a3f3355de7c0666bc125611c13532c2598f853521d0d3e621a5b09f24799
+ARG TARGETARCH
 
 ENV DEBIAN_FRONTEND=noninteractive \
     DOTNET_ROOT=/usr/share/dotnet \
@@ -76,6 +80,19 @@ COPY --from=go /usr/local/go/ /usr/local/go/
 COPY --from=ruby /usr/local/ /usr/local/
 COPY --from=rust /usr/local/cargo/ /usr/local/cargo/
 COPY --from=rust /usr/local/rustup/ /usr/local/rustup/
+
+# GLIDE Java requires protoc >= 29.1; Debian ships 3.21. /usr/local/bin precedes /usr/bin.
+RUN case "${TARGETARCH}" in \
+        amd64) protoc_arch=linux-x86_64; protoc_sha256="${PROTOC_SHA256_AMD64}" ;; \
+        arm64) protoc_arch=linux-aarch_64; protoc_sha256="${PROTOC_SHA256_ARM64}" ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && protoc_zip="protoc-${PROTOC_VERSION}-${protoc_arch}.zip" \
+    && curl --fail --silent --show-error --location --output "/tmp/${protoc_zip}" \
+        "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/${protoc_zip}" \
+    && echo "${protoc_sha256}  /tmp/${protoc_zip}" | sha256sum --check - \
+    && unzip -q "/tmp/${protoc_zip}" -d /usr/local bin/protoc 'include/*' \
+    && rm "/tmp/${protoc_zip}"
 
 RUN gem install bundler --version "${BUNDLER_VERSION}" --no-document \
     && npm install --global "pnpm@${PNPM_VERSION}" \
