@@ -43,11 +43,13 @@ RUN apt-get update \
         git \
         libbz2-1.0 \
         libexpat1 \
+        libffi-dev \
         libffi8 \
         libgdbm-compat4 \
         libgmp10 \
         liblzma5 \
         libncursesw6 \
+        libprotobuf-c-dev \
         libreadline8 \
         libsqlite3-0 \
         libssl-dev \
@@ -58,6 +60,7 @@ RUN apt-get update \
         php-cli \
         php-dev \
         pkg-config \
+        protobuf-c-compiler \
         protobuf-compiler \
         socat \
         unzip \
@@ -77,7 +80,7 @@ COPY --from=rust /usr/local/rustup/ /usr/local/rustup/
 RUN gem install bundler --version "${BUNDLER_VERSION}" --no-document \
     && npm install --global "pnpm@${PNPM_VERSION}" \
     && python -m pip install --no-cache-dir "uv==${UV_VERSION}" ziglang \
-    && cargo install --locked cargo-zigbuild \
+    && cargo install --locked cargo-zigbuild cbindgen \
     && mkdir -p /root/.cache /workspace
 
 RUN python --version \
