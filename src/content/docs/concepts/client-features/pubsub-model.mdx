@@ -3,6 +3,8 @@ title: Pubsub Model
 description: Unified Pub/Sub interface across standalone, cluster, and sharded configurations
 ---
 
+import Var from '@components/Var.astro';
+
 The design of the PubSub support in GLIDE aims to unify various nuances into a coherent interface, minimizing differences between Sharded, Cluster, and Standalone configurations.
 GLIDE is also responsible for tracking topology changes in real time, ensuring the client remains subscribed regardless of any connectivity issues.
 
@@ -41,7 +43,7 @@ This architecture provides several benefits:
 * **Subscription load balancing:** In cluster mode, subscriptions are distributed across nodes using sharded semantics — each subscription is routed to the node that owns its slot. This spreads the PubSub load across the cluster rather than concentrating it on a single node.
 * **Consistent model:** Both static and dynamic subscriptions flow through the same reconciliation logic, so they benefit equally from automatic recovery.
 
-You can inspect the synchronizer's state at any time using `get_subscriptions()`, which returns both the desired and actual subscription maps.
+You can inspect the synchronizer's state at any time using <Var name="get_subscriptions" />(), which returns both the desired and actual subscription maps.
 
 ## Subscribing
 
@@ -58,7 +60,7 @@ Static subscriptions are defined during client creation as part of the client co
 
 Dynamic subscriptions allow you to subscribe and unsubscribe at runtime without creating a new client. They come in two variants:
 
-* **Blocking (with timeout):** Waits for server confirmation before returning. Accepts a `timeout_ms` parameter (0 = wait indefinitely).
+* **Blocking (with timeout):** Waits for server confirmation before returning. Accepts a <Var name="timeout_ms" /> parameter (0 = wait indefinitely).
 * **Non-blocking (lazy):** Updates the client's desired subscription state and returns immediately. The actual subscription happens asynchronously in the background via the synchronizer's reconciliation process.
 
 | Operation | Blocking | Non-blocking (Lazy) |
@@ -131,7 +133,7 @@ Unsubscribe commands are routed as follows:
 
 ## Subscription State Introspection (GLIDE 2.3+)
 
-Use `get_subscriptions()` to inspect the current subscription state. It returns both the **desired** subscriptions (what you've requested) and the **actual** subscriptions (what the server has confirmed). This is useful for verifying that dynamic subscriptions have been fully applied, especially when using non-blocking (lazy) operations.
+Use <Var name="get_subscriptions" />() to inspect the current subscription state. It returns both the **desired** subscriptions (what you've requested) and the **actual** subscriptions (what the server has confirmed). This is useful for verifying that dynamic subscriptions have been fully applied, especially when using non-blocking (lazy) operations.
 
 ## What's Next
 

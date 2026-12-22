@@ -8,6 +8,7 @@ sidebar:
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 import { Aside } from '@astrojs/starlight/components';
+import Var from '@components/Var.astro';
 
 Valkey GLIDE clients have a memory profile shaped by the [shared Rust core](/concepts/architecture/rust-core-design/)
 that sits underneath every language binding. This page describes where that memory
@@ -172,7 +173,7 @@ GLIDE exposes one in-process statistic and relies on your runtime / OS for the
 rest.
 
 **From the client:** use
-[`getStatistics()`](/how-to/monitoring/tracking-resources/) to read the
+[<Var name="getStatistics" />()](/how-to/monitoring/tracking-resources/) to read the
 number of active connections and clients — useful in Java for confirming that
 multiple `GlideClient` instances in the same process are sharing the Rust runtime
 as expected.
@@ -277,6 +278,6 @@ heap limit too high starves the Rust core; setting it too low wastes capacity.
 * [Limit In-Flight Requests](/how-to/connections/limit-inflight-requests/) —
   the primary knob for bounding queued memory.
 * [Tracking Resources](/how-to/monitoring/tracking-resources/) — the
-  `getStatistics()` API.
+  <Var name="getStatistics" />() API.
 * [The Rust Core](/concepts/architecture/rust-core-design/) — architectural
   context for the regions described above.
