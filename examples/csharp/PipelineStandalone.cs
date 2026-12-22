@@ -33,7 +33,7 @@ internal static class PipelineStandalone
 
         var results = await client.Exec(pipeline, raiseOnError: false, options);
         Console.WriteLine($"Pipeline Results: {string.Join(", ", results!)}");
-        // Pipeline Results: OK, OK, value1, value2
+        // Pipeline Results: True, True, value1, value2
         // snippet-end:[pipeline-standalone]
     }
 }

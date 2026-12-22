@@ -17,7 +17,7 @@ $results = $client->multi(ValkeyGlide::MULTI)
     ->exec();
 
 echo "Atomic Transaction Results: " . print_r($results, true);
-// Atomic Transaction Results: [true, true, 50, 50, "50"]
+// Atomic Transaction Results: Array ( [0] => 1 [1] => 1 [2] => 50 [3] => 50 [4] => 50 )
 // snippet-end:[atomic-batch-standalone]
 
 $client->close();

@@ -16,7 +16,7 @@ $results = $client->multi(ValkeyGlide::PIPELINE)
     ->exec();
 
 echo "Pipeline Results: " . print_r($results, true);
-// Pipeline Results: [true, true, "value1", "value2"]
+// Pipeline Results: Array ( [0] => 1 [1] => 1 [2] => value1 [3] => value2 )
 // snippet-end:[pipeline-standalone]
 
 $client->close();

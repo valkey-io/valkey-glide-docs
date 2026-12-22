@@ -33,7 +33,7 @@ async def pipeline_standalone() -> None:
     # Execute with raise_on_error = False
     results = await client.exec(pipeline, raise_on_error=False, options=options)
     print("Pipeline Results:", results)
-    # Expected output: Pipeline Results: ['OK', 'OK', 'value1', 'value2']
+    # Expected output: Pipeline Results: ['OK', 'OK', b'value1', b'value2']
     # snippet-end:[pipeline-standalone]
 
     await client.close()
