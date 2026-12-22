@@ -9,6 +9,34 @@ import Section from '@components/Section.astro';
 This guide will go over common Valkey GLIDE issues.
 If your issues persist, please feel free to reach out to [Valkey GLIDE community](https://join.slack.com/t/valkey-oss-developer/shared_invite/zt-3dc87ixyd-NeW4o5esNIDvD05bHyQeMQ) for help.
 
+<Section lang="php">
+  **Extension not loaded (PHP).** If you receive an error that the `valkey_glide` extension is not loaded, verify the extension is properly installed and enabled.
+
+  **Check if extension is loaded:**
+
+  ```php
+  if (!extension_loaded('valkey_glide')) {
+      echo "Valkey GLIDE extension is not loaded!\n";
+      exit(1);
+  }
+  ```
+
+  **Verify installation:**
+
+  ```bash
+  php -m | grep valkey_glide
+  php -r "if (extension_loaded('valkey_glide')) echo 'SUCCESS'; else echo 'ERROR';"
+  ```
+
+  **Fix:** Ensure the extension is added to your `php.ini`:
+
+  ```ini
+  extension=valkey_glide
+  ```
+
+  Find your `php.ini` location with `php --ini` and restart your PHP service after making changes.
+</Section>
+
 ## Enable Client Logging
 
 To help diagnose issues, you will need to enable client logging to DEBUG mode.
@@ -209,31 +237,3 @@ This happens when the default 2000 ms connection timeout is too short for VPNs, 
     ```
   </ClientTab>
 </ClientTabs>
-
-<Section lang="php">
-  **Extension not loaded (PHP).** If you receive an error that the `valkey_glide` extension is not loaded, verify the extension is properly installed and enabled.
-
-  **Check if extension is loaded:**
-
-  ```php
-  if (!extension_loaded('valkey_glide')) {
-      echo "Valkey GLIDE extension is not loaded!\n";
-      exit(1);
-  }
-  ```
-
-  **Verify installation:**
-
-  ```bash
-  php -m | grep valkey_glide
-  php -r "if (extension_loaded('valkey_glide')) echo 'SUCCESS'; else echo 'ERROR';"
-  ```
-
-  **Fix:** Ensure the extension is added to your `php.ini`:
-
-  ```ini
-  extension=valkey_glide
-  ```
-
-  Find your `php.ini` location with `php --ini` and restart your PHP service after making changes.
-</Section>

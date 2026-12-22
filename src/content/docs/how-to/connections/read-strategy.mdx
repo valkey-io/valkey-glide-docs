@@ -31,6 +31,27 @@ Strategies that include replicas can return stale data. The `set`/`get` examples
 All AZ strategies require the application's AZ. The value must match the node AZ information reported by the server. An incorrect nonempty AZ can match no nodes and cause cross-AZ fallback. AZ strategies are incompatible with standalone `readOnly` mode.
 :::
 
+<Section lang="php">
+  **PHPRedis cluster failover option**
+
+  `ValkeyGlideCluster` uses primary reads by default for PHPRedis-style construction. `OPT_SLAVE_FAILOVER` maps PHPRedis failover modes to GLIDE read strategies:
+
+  | PHP option | GLIDE read strategy |
+  | --- | --- |
+  | `FAILOVER_NONE` or `FAILOVER_ERROR` | Primary |
+  | `FAILOVER_DISTRIBUTE` | All Nodes |
+  | `FAILOVER_DISTRIBUTE_SLAVES` | Prefer Replica |
+
+  ```php
+  $cluster->setOption(
+      ValkeyGlideCluster::OPT_SLAVE_FAILOVER,
+      ValkeyGlideCluster::FAILOVER_DISTRIBUTE_SLAVES
+  );
+  ```
+
+  Changing this option recreates the underlying client. It returns `false` while keys are watched, inside `MULTI` or a pipeline, while subscribed, or for a persistent client. Call `getLastError()` for the reason.
+</Section>
+
 ### All Nodes
 
 Use All Nodes to share reads between the primary and replicas without preferring an AZ. It does not require a client AZ.
@@ -716,24 +737,3 @@ Standalone clients use the same local-first, all-node rotation. However, includi
     ```
   </ClientTab>
 </ClientTabs>
-
-<Section lang="php">
-  **PHPRedis cluster failover option**
-
-  `ValkeyGlideCluster` uses primary reads by default for PHPRedis-style construction. `OPT_SLAVE_FAILOVER` maps PHPRedis failover modes to GLIDE read strategies:
-
-  | PHP option | GLIDE read strategy |
-  | --- | --- |
-  | `FAILOVER_NONE` or `FAILOVER_ERROR` | Primary |
-  | `FAILOVER_DISTRIBUTE` | All Nodes |
-  | `FAILOVER_DISTRIBUTE_SLAVES` | Prefer Replica |
-
-  ```php
-  $cluster->setOption(
-      ValkeyGlideCluster::OPT_SLAVE_FAILOVER,
-      ValkeyGlideCluster::FAILOVER_DISTRIBUTE_SLAVES
-  );
-  ```
-
-  Changing this option recreates the underlying client. It returns `false` while keys are watched, inside `MULTI` or a pipeline, while subscribed, or for a persistent client. Call `getLastError()` for the reason.
-</Section>

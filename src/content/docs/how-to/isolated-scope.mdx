@@ -81,6 +81,14 @@ If you need an atomic `MULTI`/`EXEC` without `WATCH`, use an atomic [batch](/how
   </ClientTab>
 </ClientTabs>
 
+<Section lang="java">
+  **Custom commands in Java.** Java scopes expose `command(String command, String... args)` for commands without a dedicated scope method. The returned object is decoded using the same response model as ordinary GLIDE commands, including strings, arrays, and maps. Responses larger than 16 KiB are decoded normally.
+
+  ```java
+  Object reply = scope.command("COMMAND", "DOCS", "GET").get();
+  ```
+</Section>
+
 ## Optimistic Locking with WATCH/MULTI/EXEC
 
 The classic optimistic concurrency control pattern works as follows:
@@ -189,14 +197,6 @@ The classic optimistic concurrency control pattern works as follows:
 Blocking commands honor their own blocking timeout rather than the client's request timeout, so `BLPOP key 0` blocks until an element arrives instead of failing when the request timeout elapses.
 
 If a blocking command times out or its caller cancels it, the scope's connection is discarded instead of being returned to the pool. Releasing the scope or closing its parent client closes that socket, so a blocked server-side waiter cannot consume a later push.
-
-<Section lang="java">
-  **Custom commands in Java.** Java scopes expose `command(String command, String... args)` for commands without a dedicated scope method. The returned object is decoded using the same response model as ordinary GLIDE commands, including strings, arrays, and maps. Responses larger than 16 KiB are decoded normally.
-
-  ```java
-  Object reply = scope.command("COMMAND", "DOCS", "GET").get();
-  ```
-</Section>
 
 ## Concurrent Scopes
 
