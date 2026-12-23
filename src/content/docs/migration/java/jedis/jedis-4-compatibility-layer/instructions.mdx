@@ -6,7 +6,8 @@ sidebar:
 
 ---
 
-import { Aside, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
+import { Aside, Code, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
+import { javaGlideLatest } from '@data/versions';
 
 This section outlines the steps and strategies for migrating from Jedis 4.x to Valkey GLIDE using the Jedis 4.x Compatibility Layer.
 
@@ -14,42 +15,35 @@ This section outlines the steps and strategies for migrating from Jedis 4.x to V
 
 The migration can be done by replacing the `jedis` 4.x dependency with `valkey-glide-jedis-4-compatibility`.
 
-<Aside type="caution" title="Platform classifier required">
-  Unlike the Jedis 5.x compatibility layer, the Jedis 4.x compatibility layer currently requires a platform classifier. Choose the classifier matching your deployment platform.
+<Aside type="tip" title="No classifier needed">
+  `valkey-glide-jedis-4-compatibility` is a pure-Java JAR, so you do not need a platform classifier. The native libraries are resolved transitively through the `valkey-glide` uber JAR dependency in the POM.
+
+  Platform-specific classifier JARs are also published. They contain the same pure-Java code as the no-classifier JAR.
 </Aside>
-
-**Available platform classifiers:**
-
-| Platform | Classifier |
-|---|---|
-| macOS ARM64 (Apple Silicon) | `osx-aarch_64` |
-| macOS x86_64 (Intel) | `osx-x86_64` |
-| Linux ARM64 | `linux-aarch_64` |
-| Linux x86_64 | `linux-x86_64` |
-| Windows x86_64 | `win32-x86-64` |
 
 <Tabs>
   <TabItem label="Gradle">
     ```diff lang="groovy"
     dependencies {
     -    implementation 'redis.clients:jedis:4.4.8'
-    +    implementation group: 'io.valkey', name: 'valkey-glide-jedis-4-compatibility', version: '2.1.0', classifier: 'linux-x86_64'
+    +    implementation group: 'io.valkey', name: 'valkey-glide-jedis-4-compatibility', version: '2.+'
     }
     ```
   </TabItem>
 
   <TabItem label="Maven">
-    ```diff lang="xml"
-    <dependency>
-    -    <groupId>redis.clients</groupId>
-    -    <artifactId>jedis</artifactId>
-    -    <version>4.4.8</version>
-    +    <groupId>io.valkey</groupId>
-    +    <artifactId>valkey-glide-jedis-4-compatibility</artifactId>
-    +    <version>2.1.0</version>
-    +    <classifier>linux-x86_64</classifier>
-    </dependency>
-    ```
+    <Code
+      lang="diff"
+      meta="lang=&#x22;xml&#x22;"
+      code={`<dependency>
+-    <groupId>redis.clients</groupId>
+-    <artifactId>jedis</artifactId>
+-    <version>4.4.8</version>
++    <groupId>io.valkey</groupId>
++    <artifactId>valkey-glide-jedis-4-compatibility</artifactId>
++    <version>${javaGlideLatest}</version>
+</dependency>`}
+    />
   </TabItem>
 </Tabs>
 
@@ -161,7 +155,7 @@ After migration, it is crucial to thoroughly evaluate your application to ensure
 
 1. **Check your Jedis version** — ensure you are on Jedis 4.0.x through 4.4.x. If on Jedis 5.x, use the [Jedis Compatibility Layer](/migration/java/jedis/jedis-compatibility-layer/) instead.
 2. **Audit your codebase** for unsupported features. See the <a href={`/migration/java/jedis/jedis-4-compatibility-layer/supported-features/`}>Supported Features</a> section for details.
-3. **Replace the dependency** with `valkey-glide-jedis-4-compatibility` and the correct platform classifier.
+3. **Replace the dependency** with `valkey-glide-jedis-4-compatibility`.
 4. **Test thoroughly** in a development environment.
 5. **Review connection configurations** for compatibility. See the <a href={`/migration/java/jedis/jedis-4-compatibility-layer/configurations-mapping/`}>Configuration Mapping</a> page.
 6. **Plan for feature gaps** that may require code changes (especially custom SSL/TLS, AuthXManager, custom credential providers).
@@ -189,10 +183,10 @@ After migration, it is crucial to thoroughly evaluate your application to ensure
   <TabItem label="Gradle">
     ```groovy
     // Change from:
-    implementation 'io.valkey:valkey-glide-jedis-compatibility:2.1.0'
+    implementation 'io.valkey:valkey-glide-jedis-compatibility:2.+'
 
     // To:
-    implementation group: 'io.valkey', name: 'valkey-glide-jedis-4-compatibility', version: '2.1.0', classifier: 'linux-x86_64'
+    implementation 'io.valkey:valkey-glide-jedis-4-compatibility:2.+'
     ```
   </TabItem>
 
@@ -203,7 +197,6 @@ After migration, it is crucial to thoroughly evaluate your application to ensure
 
     <!-- To: -->
     <artifactId>valkey-glide-jedis-4-compatibility</artifactId>
-    <classifier>linux-x86_64</classifier>
     ```
   </TabItem>
 </Tabs>

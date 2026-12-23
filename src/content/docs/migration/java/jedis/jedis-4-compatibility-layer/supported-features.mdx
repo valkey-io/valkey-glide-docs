@@ -57,7 +57,7 @@ import { Aside } from '@astrojs/starlight/components';
 | Protocol | RESP2 only | RESP2 (default) or RESP3 |
 | `.protocol()` / `getRedisProtocol()` | Present for source compatibility; **ignored** | Honored |
 | Target Jedis version | 4.0.x – 4.4.x | 5.0.x – 5.2.x |
-| Platform classifier | Required | Not required (since 2.4.0) |
+| Platform classifier | Not required | Not required (since 2.4.0) |
 
 ## Unsupported Features
 
@@ -104,15 +104,3 @@ import { Aside } from '@astrojs/starlight/components';
 | Standalone | ✅ |
 | Cluster | ✅ |
 | Sentinel | ⚠️ Limited |
-
-## Platform Support
-
-The Jedis 4.x compatibility layer requires a platform-specific classifier:
-
-| Platform | Classifier |
-|---|---|
-| macOS ARM64 (Apple Silicon) | `osx-aarch_64` |
-| macOS x86_64 (Intel) | `osx-x86_64` |
-| Linux ARM64 | `linux-aarch_64` |
-| Linux x86_64 | `linux-x86_64` |
-| Windows x86_64 | `win32-x86-64` |
