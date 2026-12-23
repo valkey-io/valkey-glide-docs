@@ -1031,7 +1031,7 @@ Starting with GLIDE 2.8, custom decoding of incoming messages is available in th
     }
     ```
 
-    The decoder for a message is the one passed to `tryGetPubSubMessage()`, then the subscription `decoder`, then the client's `defaultDecoder`.
+    See [Receiving](/concepts/client-features/pubsub-model/#receiving) for how the decoder is chosen.
 
     :::note
     `getPubSubMessage()` takes no decoder argument. A waiting call uses the subscription `decoder`, then `defaultDecoder`. The `decoder` option of `subscribe()`, `psubscribe()`, and `ssubscribe()` applies only to the reply of the subscribe command.
