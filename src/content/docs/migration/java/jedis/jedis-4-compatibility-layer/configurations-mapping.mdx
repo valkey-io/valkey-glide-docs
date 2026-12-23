@@ -1,0 +1,104 @@
+---
+title: Configuration Mapping
+description: Configuration mapping between Jedis 4.x and the GLIDE Jedis 4.x Compatibility Layer.
+sidebar:
+  order: 4
+
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This page describes how Jedis 4.x configuration parameters map to Valkey GLIDE configuration when using the Jedis 4.x Compatibility Layer.
+
+## Configuration Overview
+
+The following Jedis 4.x configuration parameters are:
+
+* **Successfully Mapped**: user, password, clientName, ssl, connectionTimeoutMillis, socketTimeoutMillis, database.
+* **Accepted but Ignored**: redisProtocol (always RESP2), blockingSocketTimeoutMillis (logs a warning), pool configuration for `JedisPooled` and `JedisCluster`.
+* **Not Supported**: Custom SSLSocketFactory, HostnameVerifier, keystore/truststore, cipher suites, TLS protocol versions, client-auth, AuthXManager, custom RedisCredentialsProvider.
+
+## Parameter Mappings
+
+### `DefaultJedisClientConfig` Parameters
+
+| Jedis 4.x Parameter | GLIDE Mapping | Notes |
+|---|---|---|
+| `user` | `ServerCredentials.username` | Fully supported |
+| `password` | `ServerCredentials.password` | Fully supported |
+| `clientName` | `BaseClientConfiguration.clientName` | Fully supported |
+| `ssl` | `BaseClientConfiguration.useTLS` | System trust store only |
+| `connectionTimeoutMillis` | `AdvancedBaseClientConfiguration.connectionTimeout` | Fully supported |
+| `socketTimeoutMillis` | `BaseClientConfiguration.requestTimeout` | Fully supported |
+| `database` | Handled via SELECT command after connection | Fully supported |
+| `redisProtocol` / `getRedisProtocol()` | Ignored | Always RESP2; exists for source compatibility |
+| `blockingSocketTimeoutMillis` | Ignored | Logs a warning; blocking commands use the same timeout as other commands (`socketTimeoutMillis`) |
+
+### Pool Configuration Parameters
+
+<Aside type="note" title="Pool config depends on the client">
+  `JedisPool` builds an Apache Commons Pool 2 pool of `Jedis` clients from its `GenericObjectPoolConfig<Jedis>`, so its pool settings work as they do in Jedis. `JedisPooled` and `JedisCluster` accept pool configuration for compatibility but ignore it, because GLIDE manages their connections internally.
+</Aside>
+
+| Jedis 4.x Pool Parameter | `JedisPool` | `JedisPooled` and `JedisCluster` |
+|---|---|---|
+| `maxTotal` | Honored: maximum number of pooled `Jedis` clients | Ignored |
+| `maxIdle` | Honored | Ignored |
+| `minIdle` | Honored | Ignored |
+| `maxWaitMillis` | Honored | Ignored |
+| `testOnBorrow` | Honored: validates with `PING` | Ignored |
+| `testOnReturn` | Honored: validates with `PING` | Ignored |
+| `testWhileIdle` | Honored: validates with `PING` | Ignored |
+| `timeBetweenEvictionRunsMillis` | Honored | Ignored |
+| `numTestsPerEvictionRun` | Honored | Ignored |
+| `minEvictableIdleTimeMillis` | Honored | Ignored |
+| `blockWhenExhausted` | Honored | Ignored |
+
+### Pool Type Differences
+
+| Client | Jedis 4.x and This Layer | GLIDE Jedis 5.x Layer |
+|---|---|---|
+| `JedisPool` | `GenericObjectPoolConfig<Jedis>` | `GenericObjectPoolConfig<Jedis>` |
+| `JedisPooled` | `GenericObjectPoolConfig<Connection>` | `GenericObjectPoolConfig<Object>` |
+
+`JedisPool` honors its pool config. `JedisPooled` accepts `GenericObjectPoolConfig<Connection>` and ignores it.
+
+## SSL/TLS Configuration
+
+### Supported
+
+| Configuration | Example |
+|---|---|
+| Enable TLS (system trust store) | `DefaultJedisClientConfig.builder().ssl(true).build()` |
+| `rediss://` URI scheme | `new JedisPooled("rediss://localhost:6380")` |
+| Insecure mode (testing only) | `SslOptions.builder().sslVerifyMode(SslVerifyMode.INSECURE).build()` |
+
+### Not Supported (fails with a `JedisException` on first connect)
+
+| Configuration | Alternative |
+|---|---|
+| Custom `SSLSocketFactory` | Use system trust store or native GLIDE config |
+| Custom `HostnameVerifier` | Use system trust store or `SslVerifyMode.INSECURE` for testing |
+| Keystore / truststore on `SslOptions` | Install certificates in the system trust store |
+| Custom cipher suites | GLIDE auto-selects secure ciphers |
+| TLS protocol version selection | GLIDE auto-selects TLS 1.2+ |
+| Client-auth flags on `SSLParameters` | Use username/password authentication |
+
+## Cluster Configuration
+
+### `JedisCluster` Constructor Parameters
+
+| Parameter | GLIDE Mapping | Notes |
+|---|---|---|
+| `Set<HostAndPort> nodes` or `HostAndPort node` | Cluster node addresses | Fully supported |
+| `int timeout` | `BaseClientConfiguration.requestTimeout` | Sets only the socket timeout; the connection timeout keeps its default |
+| `JedisClientConfig clientConfig` | Same as the `DefaultJedisClientConfig` table above | Use it for `password`, `user`, `clientName`, `ssl` and separate connection and socket timeouts |
+| `maxAttempts` | Ignored | GLIDE handles retries and reconnection internally |
+| `GenericObjectPoolConfig<Connection> poolConfig` | Ignored | GLIDE manages cluster connections internally |
+
+## Key Migration Insights
+
+1. **Pool configuration depends on the client**: `JedisPool` honors its pool settings. `JedisPooled` and `JedisCluster` ignore them, because GLIDE manages their connections internally.
+2. **Protocol is always RESP2**: The `.protocol()` method exists for source compatibility with shared config types, but GLIDE always negotiates RESP2 in this layer. For RESP3, use the Jedis 5.x layer.
+3. **SSL simplified**: GLIDE uses system certificate stores with secure defaults (TLS 1.2+, modern cipher suites). Custom SSL configuration must be migrated to system-level trust or to native GLIDE APIs.
+4. **Timeouts map directly**: Connection and socket timeouts are mapped to GLIDE's equivalent timeout settings with the same semantics.
