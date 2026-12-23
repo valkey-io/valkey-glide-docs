@@ -540,7 +540,7 @@ Multiple clients can share the same cache instance by passing the same `ClientSi
   * Clients connected to **different databases** should not share the same cache (keys may collide).
   * Clients using **different ACL users** with different permissions should not share the same cache.
   * Metrics (hit rate, miss rate, etc.) are shared across all clients using the same cache instance.
-  * Changing the database with [`SELECT`](https://valkey.io/commands/select/) or running [`RESET`](https://valkey.io/commands/reset/) empties the client's cache. If several clients share that cache, for example a client pool, they all lose their cached entries.
+  * Running [`SELECT`](https://valkey.io/commands/select/) or [`RESET`](https://valkey.io/commands/reset/) empties the client's cache, even when the database stays the same. If several clients share that cache, for example the clients of a [client pool](/how-to/client-pool/), they all lose their cached entries.
 </Aside>
 
 ## Server-Assisted Invalidation
