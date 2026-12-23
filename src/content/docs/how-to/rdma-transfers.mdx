@@ -19,6 +19,7 @@ For how this works and when it helps, see [RDMA Transfers](/concepts/client-feat
 * A Valkey server with the [valkey-large-object module](https://github.com/valkey-io/valkey-large-object) that serves the `BLOB.*` RDMA commands.
   * Note: the module's `max-object-size` (default 512 MiB) caps what `rdma_set` can store, so increase it if you need to store larger values.
 * Check `ulimit -l` (or `LimitMEMLOCK=` in the systemd unit) is at least the total you will register with RDMA. Registration pins pages, so `RLIMIT_MEMLOCK` must cover every open region.
+* Only to register GPU memory: the CUDA driver on the client machine, and a libfabric built with CUDA support.
 
 ## Check that RDMA can run
 
@@ -107,8 +108,67 @@ else:
     value = region.window(4096, receipt.bytes_written).memoryview()
 ```
 
-The value is in the window by the time `rdma_get` returns, already checked against the checksum the server sent.
+The value is in the window by the time `rdma_get` returns. For host memory, GLIDE has already checked it against the checksum the server sent. For GPU memory, see [Register GPU memory](/how-to/rdma-transfers/#register-gpu-memory).
 A value larger than the window raises `RdmaError` without writing anything.
+
+## Register GPU memory
+
+GPU memory support was added in Valkey GLIDE 2.7.0.
+
+To have the server read and write GPU memory directly, with no copy through host memory, create the client with `device_memory=True`:
+
+```python
+import torch
+from glide_sync import (
+    GlideClient,
+    GlideClientConfiguration,
+    NodeAddress,
+    RdmaConfiguration,
+    RdmaProvider,
+)
+
+config = GlideClientConfiguration(
+    addresses=[NodeAddress("localhost", 6379)],
+    rdma=RdmaConfiguration(provider=RdmaProvider.EfaDirect(), device_memory=True),
+)
+client = GlideClient.create(config)
+
+tensor = torch.empty(64 << 20, dtype=torch.uint8, device="cuda")
+region = client.register_rdma_region(tensor)
+
+n = 1 << 20
+tensor[:n].fill_(7)        # GPU work that writes the window
+torch.cuda.synchronize()   # finish it before rdma_set
+
+client.rdma_set(b"weights", region.window(0, n))
+
+receipt = client.rdma_get(b"weights", region.window(n, n))
+if receipt is None:
+    ...  # the key does not exist; nothing was written
+else:
+    # The bytes are in tensor[n : n + receipt.bytes_written].
+    # GLIDE does not check them; compare your own CRC-32c with receipt.checksum.
+    ...
+```
+
+To have the server check the bytes it read, compute the window's CRC-32c on the GPU and pass it as `checksum=RdmaSetChecksum.Known(crc)`, with `RdmaSetChecksum` imported from `glide_sync`.
+
+* `register_rdma_region` accepts a CUDA `torch.Tensor`, a CuPy array, or any object whose `__dlpack_device__` names a CUDA device and that offers `__cuda_array_interface__`. For a tensor whose dtype `__cuda_array_interface__` can't describe, such as float8, GLIDE uses `data_ptr()`. The memory must be writable and C-contiguous. Host memory registers the same way with or without `device_memory`.
+* A GPU region has no host view: `region.memoryview()` and `window.memoryview()` raise `RdmaError`. Read and write the data through the tensor or array.
+* `rdma_set` on a GPU window takes `RdmaSetChecksum.Skip()` (the default) or `RdmaSetChecksum.Known(crc)`. `Compute()` raises `RdmaError` before anything is sent, and the region stays usable.
+* `rdma_get` returns the server's CRC-32c in `receipt.checksum` without checking the landed bytes against it.
+* Order GPU work around each transfer. Finish GPU work that writes a window before `rdma_set`, for example with `torch.cuda.synchronize()`. Don't touch a window with GPU work while a transfer of it runs. Submit GPU work that reads a window only after `rdma_get` returns. Some devices also need a flush call before that work, see [GPU memory](/concepts/client-features/rdma/#gpu-memory).
+* A tensor that requires grad can be registered. Don't `rdma_get` into storage that a pending backward pass saved.
+* If the tensor's address range changes after registration, or the tensor stops being C-contiguous (for example through `resize_()`, `set_()` or `transpose_()`), the next transfer raises `RdmaError` before anything is sent. Close the region before changing the tensor's storage, then register the new allocation.
+
+Failures to expect:
+
+* Registering GPU memory that isn't CUDA device memory, such as CUDA managed memory, raises `TypeError` before anything is registered.
+* Registering GPU memory without `device_memory=True` raises `RdmaError`, and so does a first GPU registration that can't load the CUDA driver.
+* Registering a tensor from PyTorch's expandable segments (`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`) that spans more than one mapping raises `RdmaError` on libfabric 2.6.0. It needs libfabric 2.7.0 or later.
+* Creating a client whose provider doesn't offer GPU memory raises `ClosingError` with a message naming `FI_HMEM`, libfabric's capability for memory that belongs to a device such as a GPU.
+
+For why GPU memory works this way, and for the full list of requirements, see [GPU memory](/concepts/client-features/rdma/#gpu-memory) and [Requirements and limitations](/concepts/client-features/rdma/#requirements-and-limitations).
 
 ## Transfer from several threads
 
