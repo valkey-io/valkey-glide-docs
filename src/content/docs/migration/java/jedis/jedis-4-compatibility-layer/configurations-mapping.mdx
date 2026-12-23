@@ -15,7 +15,7 @@ This page describes how Jedis 4.x configuration parameters map to Valkey GLIDE c
 The following Jedis 4.x configuration parameters are:
 
 * **Successfully Mapped**: user, password, clientName, ssl, connectionTimeoutMillis, socketTimeoutMillis, database.
-* **Accepted but Ignored**: redisProtocol (always RESP2), pool configuration for `JedisPooled` and `JedisCluster`.
+* **Accepted but Ignored**: redisProtocol (always RESP2), blockingSocketTimeoutMillis (logs a warning), pool configuration for `JedisPooled` and `JedisCluster`.
 * **Not Supported**: Custom SSLSocketFactory, HostnameVerifier, keystore/truststore, cipher suites, TLS protocol versions, client-auth, AuthXManager, custom RedisCredentialsProvider.
 
 ## Parameter Mappings
@@ -32,6 +32,7 @@ The following Jedis 4.x configuration parameters are:
 | `socketTimeoutMillis` | `BaseClientConfiguration.requestTimeout` | Fully supported |
 | `database` | Handled via SELECT command after connection | Fully supported |
 | `redisProtocol` / `getRedisProtocol()` | Ignored | Always RESP2; exists for source compatibility |
+| `blockingSocketTimeoutMillis` | Ignored | Logs a warning; blocking commands use the same timeout as other commands (`socketTimeoutMillis`) |
 
 ### Pool Configuration Parameters
 

@@ -68,7 +68,7 @@ import { Aside } from '@astrojs/starlight/components';
 * ❌ Custom cipher suites
 * ❌ TLS protocol version selection
 * ❌ Client-auth flags on `SSLParameters`
-* ❌ Endpoint identification algorithms (custom)
+* ❌ Disabling endpoint identification (empty algorithm)
 
 <Aside type="caution" title="Unsupported SSL fails on first connect">
   If your Jedis 4.x app sets any of the unsupported SSL/TLS options above, the client fails with a `JedisException` when it first connects. Migrate those call sites to system-truststore TLS or to native GLIDE client configuration before swapping the dependency.
