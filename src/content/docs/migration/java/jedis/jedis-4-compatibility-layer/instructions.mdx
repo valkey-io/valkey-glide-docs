@@ -159,7 +159,7 @@ After migration, it is crucial to thoroughly evaluate your application to ensure
 4. **Test thoroughly** in a development environment.
 5. **Review connection configurations** for compatibility. See the <a href={`/migration/java/jedis/jedis-4-compatibility-layer/configurations-mapping/`}>Configuration Mapping</a> page.
 6. **Plan for feature gaps** that may require code changes (especially custom SSL/TLS, AuthXManager, custom credential providers).
-7. **Expect pool config to be ignored** — GLIDE manages pooling internally.
+7. **Check your pool settings**: `JedisPool` honors its pool configuration, while `JedisPooled` and `JedisCluster` ignore it.
 8. **Verify protocol behavior** — `.protocol()` and `getRedisProtocol()` exist for source compatibility but are ignored (always RESP2).
 
 ## Migration Strategies

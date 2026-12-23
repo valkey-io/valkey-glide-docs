@@ -15,7 +15,7 @@ This page describes how Jedis 4.x configuration parameters map to Valkey GLIDE c
 The following Jedis 4.x configuration parameters are:
 
 * **Successfully Mapped**: user, password, clientName, ssl, connectionTimeoutMillis, socketTimeoutMillis, database.
-* **Accepted but Ignored**: redisProtocol (always RESP2), pool configuration values.
+* **Accepted but Ignored**: redisProtocol (always RESP2), pool configuration for `JedisPooled` and `JedisCluster`.
 * **Not Supported**: Custom SSLSocketFactory, HostnameVerifier, keystore/truststore, cipher suites, TLS protocol versions, client-auth, AuthXManager, custom RedisCredentialsProvider.
 
 ## Parameter Mappings
@@ -35,23 +35,23 @@ The following Jedis 4.x configuration parameters are:
 
 ### Pool Configuration Parameters
 
-<Aside type="note" title="Pool config is accepted but ignored">
-  GLIDE manages connection pooling internally. Apache Commons Pool settings are accepted at the API level for compatibility but have no effect on GLIDE's behavior.
+<Aside type="note" title="Pool config depends on the client">
+  `JedisPool` builds an Apache Commons Pool 2 pool of `Jedis` clients from its `GenericObjectPoolConfig<Jedis>`, so its pool settings work as they do in Jedis. `JedisPooled` and `JedisCluster` accept pool configuration for compatibility but ignore it, because GLIDE manages their connections internally.
 </Aside>
 
-| Jedis 4.x Pool Parameter | GLIDE Behavior |
-|---|---|
-| `maxTotal` | Ignored — GLIDE manages pool size internally |
-| `maxIdle` | Ignored |
-| `minIdle` | Ignored |
-| `maxWaitMillis` | Ignored |
-| `testOnBorrow` | Ignored |
-| `testOnReturn` | Ignored |
-| `testWhileIdle` | Ignored |
-| `timeBetweenEvictionRunsMillis` | Ignored |
-| `numTestsPerEvictionRun` | Ignored |
-| `minEvictableIdleTimeMillis` | Ignored |
-| `blockWhenExhausted` | Ignored |
+| Jedis 4.x Pool Parameter | `JedisPool` | `JedisPooled` and `JedisCluster` |
+|---|---|---|
+| `maxTotal` | Honored: maximum number of pooled `Jedis` clients | Ignored |
+| `maxIdle` | Honored | Ignored |
+| `minIdle` | Honored | Ignored |
+| `maxWaitMillis` | Honored | Ignored |
+| `testOnBorrow` | Honored: validates with `PING` | Ignored |
+| `testOnReturn` | Honored: validates with `PING` | Ignored |
+| `testWhileIdle` | Honored: validates with `PING` | Ignored |
+| `timeBetweenEvictionRunsMillis` | Honored | Ignored |
+| `numTestsPerEvictionRun` | Honored | Ignored |
+| `minEvictableIdleTimeMillis` | Honored | Ignored |
+| `blockWhenExhausted` | Honored | Ignored |
 
 ### Pool Type Differences
 
@@ -60,7 +60,7 @@ The following Jedis 4.x configuration parameters are:
 | `JedisPool` | `GenericObjectPoolConfig<Jedis>` | `GenericObjectPoolConfig<Jedis>` |
 | `JedisPooled` | `GenericObjectPoolConfig<Connection>` | `GenericObjectPoolConfig<Object>` |
 
-Both types are accepted by this compatibility layer and both are ignored internally.
+`JedisPool` honors its pool config. `JedisPooled` accepts `GenericObjectPoolConfig<Connection>` and ignores it.
 
 ## SSL/TLS Configuration
 
@@ -98,7 +98,7 @@ Both types are accepted by this compatibility layer and both are ignored interna
 
 ## Key Migration Insights
 
-1. **Pool configuration doesn't matter**: GLIDE's internal connection management is optimized and ignores pool settings. This is usually an improvement over manually tuned pools.
+1. **Pool configuration depends on the client**: `JedisPool` honors its pool settings. `JedisPooled` and `JedisCluster` ignore them, because GLIDE manages their connections internally.
 2. **Protocol is always RESP2**: The `.protocol()` method exists for source compatibility with shared config types, but GLIDE always negotiates RESP2 in this layer. For RESP3, use the Jedis 5.x layer.
 3. **SSL simplified**: GLIDE uses system certificate stores with secure defaults (TLS 1.2+, modern cipher suites). Custom SSL configuration must be migrated to system-level trust or to native GLIDE APIs.
 4. **Timeouts map directly**: Connection and socket timeouts are mapped to GLIDE's equivalent timeout settings with the same semantics.

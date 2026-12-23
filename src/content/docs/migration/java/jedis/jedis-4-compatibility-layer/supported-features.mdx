@@ -45,7 +45,7 @@ import { Aside } from '@astrojs/starlight/components';
 * ✅ SSL/TLS via `ssl(true)` and `rediss://` URIs (system trust store)
 
 <Aside type="note" title="Pool configuration">
-  Connection pool settings (`maxTotal`, `maxIdle`, `minIdle`, eviction policies, etc.) are accepted for API compatibility but **ignored at runtime**. GLIDE manages connection pooling internally with its own optimized strategy.
+  `JedisPool` uses Apache Commons Pool 2 and honors its `GenericObjectPoolConfig<Jedis>` settings (`maxTotal`, `maxIdle`, `minIdle`, `maxWait`, eviction policies, validation and so on). `JedisPooled` and `JedisCluster` accept pool configuration for API compatibility but **ignore it**, because GLIDE manages their connections internally.
 </Aside>
 
 ## Key Differences from Jedis 5.x Compatibility Layer
@@ -81,9 +81,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 ### Connection Management
 
-* ⚠️ Pool configuration values are accepted but **ignored** (GLIDE manages pooling internally)
+* ⚠️ `JedisPooled` and `JedisCluster` accept pool configuration but **ignore** it (GLIDE manages their connections internally)
 * ❌ `JedisSocketFactory` is not available; code that uses it does not compile
-* ❌ Connection validation / health checks (Jedis-style)
+* ⚠️ Connection validation: `JedisPool` checks connections with `PING` when Commons Pool validation (for example, `testOnBorrow`) is enabled; `JedisPooled` and `JedisCluster` have no Jedis-style health checks
 
 ### Protocol Limitations
 
