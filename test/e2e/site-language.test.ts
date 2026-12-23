@@ -354,3 +354,123 @@ test.describe("URL precedence with Python saved", () => {
     expect(await storageMutations(page)).toEqual([]);
   });
 });
+
+test.describe("language picker", () => {
+  const headerPicker = (page: Page) => page.locator("#header-picker select");
+  const menuPicker = (page: Page) => page.locator("#menu-picker select");
+
+  test("lists the catalog languages and no empty option", async ({ page }) => {
+    await saveLabel(page, null);
+    await page.goto("/");
+
+    const options = await headerPicker(page)
+      .locator("option")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => [
+          (node as HTMLOptionElement).value,
+          node.textContent?.trim(),
+        ]),
+      );
+
+    expect(options.map(([value]) => value)).toEqual([
+      "java",
+      "python",
+      "node",
+      "go",
+      "php",
+      "csharp",
+      "ruby",
+    ]);
+    expect(options.map(([, label]) => label)).toContain("C#");
+    await expect(headerPicker(page)).toBeEnabled();
+    await expect(page.getByLabel("Client language").first()).toBeAttached();
+  });
+
+  test("shows the saved language before the picker script loads", async ({
+    page,
+  }) => {
+    await saveLabel(page, "Go");
+    await page.route(/LanguagePicker\.astro.*type=script/, (route) =>
+      route.abort(),
+    );
+    await page.goto("/");
+
+    await expect(headerPicker(page)).toHaveValue("go");
+    await expect(menuPicker(page)).toHaveValue("go");
+    await expect(headerPicker(page)).toBeDisabled();
+  });
+
+  test("a code tab change updates both pickers", async ({ page }) => {
+    await saveLabel(page, null);
+    await page.goto("/");
+    await expect(headerPicker(page)).toHaveValue("java");
+    await expect(menuPicker(page)).toHaveValue("java");
+
+    await javaPythonGroup(page).getByRole("tab", { name: "Python" }).click();
+
+    await expect(headerPicker(page)).toHaveValue("python");
+    await expect(menuPicker(page)).toHaveValue("python");
+  });
+
+  test("each picker updates panels and the other picker", async ({ page }) => {
+    await saveLabel(page, null);
+    await page.goto("/");
+
+    await headerPicker(page).selectOption("python");
+    await expect(activeTabLabel(javaPythonGroup(page))).toHaveText("Python");
+    await expect(menuPicker(page)).toHaveValue("python");
+
+    await menuPicker(page).selectOption("csharp");
+    await expect(activeTabLabel(nodeCsharpGroup(page))).toHaveText("C#");
+    await expect(headerPicker(page)).toHaveValue("csharp");
+    expect(await siteLanguage(page)).toBe("csharp");
+    expect(await savedLabel(page)).toBe("C#");
+
+    await headerPicker(page).selectOption("java");
+    await expect(activeTabLabel(javaPythonGroup(page))).toHaveText("Java");
+    await expect(menuPicker(page)).toHaveValue("java");
+  });
+
+  test("a picker change keeps focus and scroll position", async ({ page }) => {
+    await saveLabel(page, null);
+    await page.goto("/");
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await headerPicker(page).focus();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+
+    await headerPicker(page).selectOption("python");
+    await expect(activeTabLabel(javaPythonGroup(page))).toHaveText("Python");
+
+    await expect(headerPicker(page)).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  });
+
+  test("initializes from a saved language", async ({ page }) => {
+    await saveLabel(page, "Go");
+    await page.goto("/");
+
+    await expect(headerPicker(page)).toHaveValue("go");
+    await expect(menuPicker(page)).toHaveValue("go");
+  });
+
+  test("initializes from ?lang=", async ({ page }) => {
+    await saveLabel(page, "Python");
+    await page.goto("/?lang=ruby");
+
+    await expect(headerPicker(page)).toHaveValue("ruby");
+    await expect(menuPicker(page)).toHaveValue("ruby");
+  });
+
+  test("another browser tab updates the pickers", async ({ context, page }) => {
+    await saveLabel(page, null);
+    await page.goto("/");
+    const otherTab = await context.newPage();
+    await otherTab.goto("/other");
+
+    await otherTab.evaluate(() => window.SiteLanguage.set("php"));
+
+    await expect(headerPicker(page)).toHaveValue("php");
+    await expect(menuPicker(page)).toHaveValue("php");
+    await otherTab.evaluate(() => window.SiteLanguage.set(null));
+  });
+});

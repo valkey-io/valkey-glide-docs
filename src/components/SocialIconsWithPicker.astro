@@ -1,0 +1,11 @@
+---
+import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
+import LanguagePicker from "./LanguagePicker.astro";
+---
+
+<!--
+  Starlight renders `SocialIcons` in both the desktop header and the mobile
+  menu footer, so overriding it mounts the language picker in both places.
+-->
+<LanguagePicker />
+<SocialIcons />
