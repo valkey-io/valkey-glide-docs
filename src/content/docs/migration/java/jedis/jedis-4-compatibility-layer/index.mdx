@@ -13,12 +13,12 @@ The Valkey GLIDE Jedis 4.x Compatibility Layer is a **drop-in replacement** that
 It implements the Jedis 4.x API while using the high-performance Valkey GLIDE client underneath. This allows existing Jedis 4.x applications to benefit from GLIDE's modern architecture without a complete rewrite.
 
 <Aside type="note" title="Which compatibility layer do I need?">
-  This layer targets **Jedis 4.0.x through 4.4.x** applications. If your application already uses **Jedis 5.x** APIs (e.g., `GenericObjectPoolConfig<Object>` for `JedisPooled`, RESP3 support), use the [Jedis Compatibility Layer](/migration/java/jedis/jedis-compatibility-layer/) instead.
+  This layer targets **Jedis 4.0.x through 4.4.x** applications. If your application uses **Jedis 5.x**, use the [Jedis Compatibility Layer](/migration/java/jedis/jedis-compatibility-layer/) instead.
 </Aside>
 
 ## Why a Separate Jedis 4.x Layer?
 
-Jedis 5.x introduced breaking changes to several public types — notably `JedisPooled` pool generics changed from `GenericObjectPoolConfig<Connection>` to `GenericObjectPoolConfig<Object>`, and optional RESP3 / `RedisProtocol` APIs were added.
+GLIDE's Jedis 5.x compatibility layer takes `GenericObjectPoolConfig<Object>` in its `JedisPooled` constructors, while Jedis 4.x code passes `GenericObjectPoolConfig<Connection>`, so that code does not compile against the 5.x layer. The 5.x layer also supports RESP3, while this layer always uses RESP2.
 
 Applications compiled against Jedis 4.x signatures need this module. You pick **one** GLIDE compatibility artifact that matches your existing API:
 

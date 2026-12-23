@@ -74,7 +74,7 @@ try (JedisPool pool = new JedisPool(poolConfig, "localhost", 6379)) {
 
 ### JedisPooled (Jedis 4.x Style)
 
-The key difference between Jedis 4.x and 5.x is the `JedisPooled` generic type. Jedis 4.x uses `GenericObjectPoolConfig<Connection>`:
+Jedis 4.x passes a `GenericObjectPoolConfig<Connection>` to `JedisPooled`. This layer accepts it, while GLIDE's Jedis 5.x layer takes `GenericObjectPoolConfig<Object>`:
 
 ```java
 import redis.clients.jedis.Connection;
