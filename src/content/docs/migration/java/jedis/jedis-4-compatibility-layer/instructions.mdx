@@ -96,6 +96,7 @@ This code works **unchanged** with the Jedis 4.x compatibility layer.
 ### JedisCluster
 
 ```java
+import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.JedisCluster;
 import redis.clients.jedis.HostAndPort;
 import java.util.HashSet;
@@ -106,7 +107,15 @@ nodes.add(new HostAndPort("localhost", 7000));
 nodes.add(new HostAndPort("localhost", 7001));
 nodes.add(new HostAndPort("localhost", 7002));
 
-JedisCluster jedisCluster = new JedisCluster(nodes, 2000, 2000, 5, "password", "default");
+JedisCluster jedisCluster = new JedisCluster(
+    nodes,
+    DefaultJedisClientConfig.builder()
+        .connectionTimeoutMillis(2000)
+        .socketTimeoutMillis(2000)
+        .password("password")
+        .clientName("default")
+        .build(),
+    5);
 
 jedisCluster.set("key", "value");
 String value = jedisCluster.get("key");
@@ -115,9 +124,10 @@ String value = jedisCluster.get("key");
 ### UnifiedJedis
 
 ```java
+import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.UnifiedJedis;
 
-try (UnifiedJedis jedis = new UnifiedJedis("localhost", 6379)) {
+try (UnifiedJedis jedis = new UnifiedJedis(new HostAndPort("localhost", 6379))) {
     jedis.set("key", "value");
     String value = jedis.get("key");
 }
