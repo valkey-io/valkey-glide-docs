@@ -4,6 +4,7 @@ description: Guide on using Valkey GLIDE built-in IAM support for secure authent
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 import Var from '@components/Var.astro';
 
 GLIDE 2.2+ provides built-in support for **AWS Identity and Access Management (IAM)** authentication when connecting to **Amazon ElastiCache** and **MemoryDB** clusters. This feature automatically handles token generation and rotation, making it simple to maintain secure connections.
@@ -376,8 +377,12 @@ You can call <Var name="refreshIamToken" /> (or language equivalent) at any time
 :::note[What this does and does not do]
 <Var name="refreshIamToken" /> **generates a new token and caches it**. It does **not** immediately re-authenticate an ordinary established connection. New and reconnecting connections use the refreshed token, while pooled and isolated connections reconcile it before an eligible command.
 
-A successful refresh returns `"OK"` (in C#, `RefreshIamTokenAsync` completes without a value). If the credential provider or token signing fails, the method returns the error to the caller and the previously cached token remains in use.
+A successful refresh returns `"OK"`. If the credential provider or token signing fails, the method returns the error to the caller and the previously cached token remains in use.
 :::
+
+<Section lang="csharp">
+  In C#, `RefreshIamTokenAsync` completes without a value.
+</Section>
 
 <ClientTabs>
   <ClientTab slot="python">

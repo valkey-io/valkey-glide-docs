@@ -6,65 +6,81 @@ description: Feature comparison between Valkey GLIDE and other Valkey/Redis clie
 
 import { Aside } from '@astrojs/starlight/components';
 
-## Java: Jedis vs Valkey GLIDE
+import Section from '@components/Section.astro';
 
-| Feature | Jedis | Valkey GLIDE |
-|---------|-------|--------------|
-| **Multi-language consistency** | Java-only | Consistent across all languages |
-| **Connection pooling** | Basic | Advanced with automatic failover |
-| **Cluster support** | Limited | Full cluster topology awareness |
-| **Built-in monitoring** | None | OpenTelemetry + metrics |
-| **Request throttling** | Manual implementation | Built-in with configurable limits |
-| **Async support** | Limited | Full async/await support |
-| **Production reliability** | Requires additional tooling | Enterprise-ready out of the box |
+Comparisons with the most widely used client are available for Java, C#, Python, Node.js, Go, and Ruby. Select one of these languages in the language picker to see its comparison.
 
-## C#: StackExchange.Redis vs Valkey GLIDE
+<Section lang="java">
+  **Java: Jedis vs Valkey GLIDE**
 
-| Feature | StackExchange.Redis | Valkey GLIDE |
-|---------|---------------------|--------------|
-| **Cross-language consistency** | C#-only | Consistent behavior across languages |
-| **Cluster failover** | Basic | Intelligent with slot migration handling |
-| **Monitoring integration** | Custom implementation needed | Built-in OpenTelemetry support |
-| **Connection management** | Good | Superior with AZ awareness |
+  | Feature | Jedis | Valkey GLIDE |
+  |---------|-------|--------------|
+  | **Multi-language consistency** | Java-only | Consistent across all languages |
+  | **Connection pooling** | Basic | Advanced with automatic failover |
+  | **Cluster support** | Limited | Full cluster topology awareness |
+  | **Built-in monitoring** | None | OpenTelemetry + metrics |
+  | **Request throttling** | Manual implementation | Built-in with configurable limits |
+  | **Async support** | Limited | Full async/await support |
+  | **Production reliability** | Requires additional tooling | Enterprise-ready out of the box |
+</Section>
 
-## Python: redis-py vs Valkey GLIDE
+<Section lang="csharp">
+  **C#: StackExchange.Redis vs Valkey GLIDE**
 
-| Feature | redis-py | Valkey GLIDE |
-|---------|----------|--------------|
-| **Performance** | Pure Python overhead | Rust core performance |
-| **Cluster operations** | Basic | Advanced with intelligent routing |
-| **Connection reliability** | Manual retry logic | Automatic with exponential backoff |
-| **Monitoring** | Third-party tools required | Built-in metrics and tracing |
-| **Multi-language projects** | Inconsistent with other clients | Identical behavior across languages |
-| **PubSub reliability** | Connection issues common | Robust with automatic reconnection |
+  | Feature | StackExchange.Redis | Valkey GLIDE |
+  |---------|---------------------|--------------|
+  | **Cross-language consistency** | C#-only | Consistent behavior across languages |
+  | **Cluster failover** | Basic | Intelligent with slot migration handling |
+  | **Monitoring integration** | Custom implementation needed | Built-in OpenTelemetry support |
+  | **Connection management** | Good | Superior with AZ awareness |
+</Section>
 
-## Node.js: node\_redis vs Valkey GLIDE
+<Section lang="python">
+  **Python: redis-py vs Valkey GLIDE**
 
-| Feature | node\_redis | Valkey GLIDE |
-|---------|------------|--------------|
-| **TypeScript support** | Good | Excellent with full type safety |
-| **Cluster management** | Manual topology updates | Automatic topology awareness |
-| **Error handling** | Inconsistent patterns | Unified error handling across languages |
-| **Performance** | JavaScript overhead | Native Rust performance |
-| **Production features** | Requires additional libraries | Enterprise features built-in |
+  | Feature | redis-py | Valkey GLIDE |
+  |---------|----------|--------------|
+  | **Performance** | Pure Python overhead | Rust core performance |
+  | **Cluster operations** | Basic | Advanced with intelligent routing |
+  | **Connection reliability** | Manual retry logic | Automatic with exponential backoff |
+  | **Monitoring** | Third-party tools required | Built-in metrics and tracing |
+  | **Multi-language projects** | Inconsistent with other clients | Identical behavior across languages |
+  | **PubSub reliability** | Connection issues common | Robust with automatic reconnection |
+</Section>
 
-## Go: go-redis vs Valkey GLIDE
+<Section lang="node">
+  **Node.js: node\_redis vs Valkey GLIDE**
 
-| Feature | go-redis | Valkey GLIDE |
-|---------|----------|--------------|
-| **Consistency with other languages** | Go-specific patterns | Unified API design |
-| **Cluster support** | Good | Superior with advanced features |
-| **Built-in observability** | Limited | Comprehensive monitoring |
-| **Connection pooling** | Standard | Advanced with AZ awareness |
+  | Feature | node\_redis | Valkey GLIDE |
+  |---------|------------|--------------|
+  | **TypeScript support** | Good | Excellent with full type safety |
+  | **Cluster management** | Manual topology updates | Automatic topology awareness |
+  | **Error handling** | Inconsistent patterns | Unified error handling across languages |
+  | **Performance** | JavaScript overhead | Native Rust performance |
+  | **Production features** | Requires additional libraries | Enterprise features built-in |
+</Section>
 
-## Ruby: redis-rb vs Valkey GLIDE
+<Section lang="go">
+  **Go: go-redis vs Valkey GLIDE**
 
-| Feature | redis-rb | Valkey GLIDE |
-|---------|----------|--------------|
-| **Migration effort** | N/A | Designed as a drop-in replacement for redis-rb |
-| **Performance** | Pure Ruby; needs a connection pool for concurrent use | Rust core; one shared client handles concurrent threads |
-| **Cluster operations** | Requires separate `redis-clustering` gem | Built in, enabled with the `cluster_mode` option |
-| **Connection reliability** | Configurable `reconnect_attempts` | Reconnection handled by the GLIDE core |
-| **Multi-language projects** | Ruby-specific behavior | Consistent behavior across languages |
+  | Feature | go-redis | Valkey GLIDE |
+  |---------|----------|--------------|
+  | **Consistency with other languages** | Go-specific patterns | Unified API design |
+  | **Cluster support** | Good | Superior with advanced features |
+  | **Built-in observability** | Limited | Comprehensive monitoring |
+  | **Connection pooling** | Standard | Advanced with AZ awareness |
+</Section>
+
+<Section lang="ruby">
+  **Ruby: redis-rb vs Valkey GLIDE**
+
+  | Feature | redis-rb | Valkey GLIDE |
+  |---------|----------|--------------|
+  | **Migration effort** | N/A | Designed as a drop-in replacement for redis-rb |
+  | **Performance** | Pure Ruby; needs a connection pool for concurrent use | Rust core; one shared client handles concurrent threads |
+  | **Cluster operations** | Requires separate `redis-clustering` gem | Built in, enabled with the `cluster_mode` option |
+  | **Connection reliability** | Configurable `reconnect_attempts` | Reconnection handled by the GLIDE core |
+  | **Multi-language projects** | Ruby-specific behavior | Consistent behavior across languages |
+</Section>
 
 ***

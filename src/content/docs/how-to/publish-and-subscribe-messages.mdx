@@ -4,6 +4,7 @@ description: Learn how to publish, subscribe, and manage Pub/Sub with Valkey GLI
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Section from '@components/Section.astro';
 import Var from '@components/Var.astro';
 
 Valkey GLIDE PubSub aims to unify various nuances into a coherent interface, minimizing differences between Sharded, Cluster, and Standalone configurations.
@@ -1045,7 +1046,11 @@ Starting with GLIDE 2.8, custom decoding of incoming messages is available in th
 Starting with GLIDE 2.3, you can unsubscribe from channels and patterns at runtime. Like subscribing, unsubscribing comes in blocking and non-blocking (lazy) variants.
 This works for both config-based and dynamically subscribed channels.
 
-To unsubscribe from **all** channels/patterns of a given type, pass `None`/`null`/empty, or use the provided constants: `ALL_CHANNELS`, `ALL_PATTERNS`, `ALL_SHARDED_CHANNELS`. Ruby has no such constants. Call the method with no channels instead.
+To unsubscribe from **all** channels/patterns of a given type, pass `None`/`null`/empty, or use the provided constants: `ALL_CHANNELS`, `ALL_PATTERNS`, `ALL_SHARDED_CHANNELS`.
+
+<Section lang="ruby">
+  Ruby has no such constants. Call the method with no channels instead.
+</Section>
 
 :::note
 Prior to GLIDE 2.3, runtime unsubscribing is not available. Subscriptions are removed automatically when the client is closed.

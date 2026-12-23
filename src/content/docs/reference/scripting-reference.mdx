@@ -5,12 +5,23 @@ description: Reference guide for working with custom Lua scripting in Valkey GLI
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
+import Section from '@components/Section.astro';
+
 This page contains code references for working with custom Lua scripts in Valkey GLIDE.
 
-:::caution[Clients Not Supported]
-The GLIDE PHP and Ruby clients do not support the `Script` interface or `invokeScript()` method.
-To execute custom scripts, use the Valkey command API methods: `eval()`, `evalsha()`, `eval_ro()`, and `evalsha_ro()`.
-:::
+<Section lang="php">
+  :::caution[Clients Not Supported]
+  The GLIDE PHP client does not support the `Script` interface or `invokeScript()` method.
+  To execute custom scripts, use the Valkey command API methods: `eval()`, `evalsha()`, `eval_ro()`, and `evalsha_ro()`.
+  :::
+</Section>
+
+<Section lang="ruby">
+  :::caution[Clients Not Supported]
+  The GLIDE Ruby client does not support the `Script` interface or `invokeScript()` method.
+  To execute custom scripts, use the Valkey command API methods: `eval()`, `evalsha()`, `eval_ro()`, and `evalsha_ro()`.
+  :::
+</Section>
 
 ## Migration from Direct EVAL
 

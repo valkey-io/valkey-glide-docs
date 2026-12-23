@@ -1,6 +1,7 @@
 ---
 import Layout from "../components/Layout.astro";
 import Pickers from "../components/Pickers.astro";
+import Section from "@components/Section.astro";
 import Var from "@components/Var.astro";
 import ClientTabs from "@components/ClientTabs.astro";
 import { siteLanguageContentCss } from "@components/site-language-content-css";
@@ -15,4 +16,6 @@ import { siteLanguageContentCss } from "@components/site-language-content-css";
     </ClientTabs>
     <p>Set <Var name="request_timeout" /> before connecting.</p>
     <p>Shared <Var name="timeout" /> name.</p>
+    <Section lang="java">Java section body</Section>
+    <Section lang="python">Python section body</Section>
 </Layout>

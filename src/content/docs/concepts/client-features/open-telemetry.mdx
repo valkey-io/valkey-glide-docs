@@ -3,6 +3,8 @@ title: OpenTelemetry Support
 description: Learn how GLIDE clients integrates with OpenTelemetry
 ---
 
+import Section from '@components/Section.astro';
+
 Valkey GLIDE 2.0 introduces native support for OpenTelemetry (OTel), providing powerful observability capabilities directly from the client layer.
 
 With simple configuration, GLIDE can automatically emit both **distributed traces** and **metrics**, giving full visibility into client-side behavior, retries, failures, and latency. This enables teams to diagnose performance issues, monitor system health, and analyze trends without requiring additional instrumentation.
@@ -41,7 +43,11 @@ This distinction helps developers separate client-side queuing latency from serv
 Some advanced commands have limited or no tracing instrumentation:
 
 * The SCAN family of commands (SCAN, SSCAN, HSCAN, ZSCAN) — not yet traced in any client.
-* Lua scripting commands — EVALSHA is now traced in the **Python client**.
+* Lua scripting commands — not traced in most clients.
+
+<Section lang="python">
+  EVALSHA is now traced in the **Python client**.
+</Section>
 
 Support for SCAN family tracing will be added in a future version as we continue to expand coverage.
 :::
