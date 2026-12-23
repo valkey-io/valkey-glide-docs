@@ -1,0 +1,30 @@
+name: Check Examples
+
+on:
+  pull_request:
+    branches: [main, public]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout valkey-glide-docs
+        uses: actions/checkout@v4
+
+      - name: Start the examples environment
+        run: docker compose -f examples/compose.yaml up -d --build --wait
+
+      - name: Check the examples against the released clients
+        run: >-
+          docker compose -f examples/compose.yaml exec -T examples-runner
+          node scripts/examples/check.mjs --mode release
+
+      - name: Stop the examples environment
+        if: always()
+        run: docker compose -f examples/compose.yaml down --volumes

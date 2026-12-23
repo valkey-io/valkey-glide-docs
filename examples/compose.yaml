@@ -1,0 +1,79 @@
+# Disposable Valkey servers and the toolchain container that checks the examples.
+# Ports bind to localhost only.
+#
+#   docker compose -f examples/compose.yaml up -d --build --wait
+#
+# VALKEY_PORT and VALKEY_CLUSTER_PORT override the host ports.
+# EXAMPLES_GOPROXY, EXAMPLES_GOSUMDB, and EXAMPLES_GONOSUMDB reach Go only when set.
+name: glide-examples
+
+services:
+  standalone:
+    image: valkey/valkey:9.0
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${VALKEY_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 1s
+      retries: 30
+
+  # A single-node cluster that owns every slot. It announces 127.0.0.1 and
+  # listens on the host port so cluster clients can follow CLUSTER SLOTS.
+  cluster:
+    image: valkey/valkey:9.0
+    environment:
+      PORT: "${VALKEY_CLUSTER_PORT:-7000}"
+    command:
+      - sh
+      - -c
+      - >-
+        valkey-server --port $$PORT --cluster-enabled yes
+        --cluster-announce-ip 127.0.0.1 --cluster-config-file /tmp/nodes.conf
+        --save "" --appendonly no &
+        until valkey-cli -p $$PORT ping; do sleep 0.2; done;
+        valkey-cli -p $$PORT cluster addslotsrange 0 16383;
+        wait
+    ports:
+      - "127.0.0.1:${VALKEY_CLUSTER_PORT:-7000}:${VALKEY_CLUSTER_PORT:-7000}"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "valkey-cli -p $$PORT cluster info | grep -q cluster_state:ok",
+        ]
+      interval: 1s
+      retries: 30
+
+  examples-runner:
+    build:
+      context: ./runner
+    command: ["sleep", "infinity"]
+    depends_on:
+      standalone:
+        condition: service_healthy
+      cluster:
+        condition: service_healthy
+    environment:
+      - EXAMPLES_GOPROXY
+      - EXAMPLES_GOSUMDB
+      - EXAMPLES_GONOSUMDB
+      - EXAMPLES_VALKEY_DISPOSABLE=1
+      - VALKEY_HOST=127.0.0.1
+      - VALKEY_PORT=6379
+      - VALKEY_CLUSTER_HOST=127.0.0.1
+      - VALKEY_CLUSTER_PORT=7000
+      - VALKEY_STANDALONE_SERVICE=standalone
+      - VALKEY_CLUSTER_SERVICE=cluster
+      - VALKEY_UPSTREAM_CLUSTER_PORT=${VALKEY_CLUSTER_PORT:-7000}
+    init: true
+    stdin_open: true
+    tty: true
+    volumes:
+      - ..:/workspace
+      - examples-runner-cache:/root/.cache
+      - examples-runner-work:/workspace/.cache/examples
+
+volumes:
+  examples-runner-cache:
+  examples-runner-work:

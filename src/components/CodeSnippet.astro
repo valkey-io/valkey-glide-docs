@@ -27,6 +27,9 @@ interface Props {
     title?: string;
 }
 
+/** Tab-indented sources, such as gofmt output, render four columns wide. */
+const TAB_AS_SPACES = "    ";
+
 const { file, region, lang, title } = Astro.props;
 
 let code: string;
@@ -35,7 +38,7 @@ try {
     const source = await loadExampleSource(file);
     const document = parseSnippetDocument(source);
     const selection = parseSnippetSelection(region);
-    code = renderSnippet(document, selection);
+    code = renderSnippet(document, selection).replaceAll("\t", TAB_AS_SPACES);
     language = lang ?? source.fileType.highlightAs;
 } catch (error) {
     throw snippetBuildError({ file, region }, error);
