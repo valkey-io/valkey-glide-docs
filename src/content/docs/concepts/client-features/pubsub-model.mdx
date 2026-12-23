@@ -114,7 +114,7 @@ Messages have three kinds based on how they were subscribed:
 * **PMessage** — from pattern subscriptions (`PSUBSCRIBE`)
 * **SMessage** — from sharded channel subscriptions (`SSUBSCRIBE`, cluster only)
 
-In Node.js, the decoder for an incoming message is chosen in this order: the decoder passed to `tryGetPubSubMessage()`, the `decoder` in `pubsubSubscriptions`, then the client's `defaultDecoder`. In callback mode, the subscription decoder applies, then `defaultDecoder`; a per-call decoder does not apply. With `Decoder.String`, a message, channel, or pattern that is not valid UTF-8 is delivered as a `Buffer` instead of being dropped. See [Decode messages](/how-to/publish-and-subscribe-messages/#decode-messages) for an example.
+Starting with GLIDE 2.8, in Node.js, the decoder for an incoming message is chosen in this order: the decoder passed to `tryGetPubSubMessage()`, the `decoder` in `pubsubSubscriptions`, then the client's `defaultDecoder`. In callback mode, the subscription decoder applies, then `defaultDecoder`; a per-call decoder does not apply. With `Decoder.String`, a message, channel, or pattern that is not valid UTF-8 is delivered as a `Buffer` instead of being dropped. See [Decoding Messages](/how-to/publish-and-subscribe-messages/#decoding-messages-glide-28) for an example.
 
 ## Unsubscribing
 
