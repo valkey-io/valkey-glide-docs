@@ -6,6 +6,7 @@ description: Learn about Valkey GLIDE client-side caching, TTL expiration, and s
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 import { Aside } from '@astrojs/starlight/components';
+import Var from '@components/Var.astro';
 
 Client-side caching in Valkey GLIDE stores responses from cacheable read commands in a local in-memory cache on the client, reducing network round-trips and server load. When a cached command is issued again, the response is served directly from local memory without contacting the server.
 
@@ -49,7 +50,7 @@ For an atomic read, use a client with caching disabled. In cluster mode, put all
 ### What Is Not Cached
 
 * **NIL responses** — If a key does not exist, the `nil` response is not stored in the cache.
-* **Entries larger than the cache** — If a single entry exceeds `maxCacheKb`, it is silently skipped.
+* **Entries larger than the cache** — If a single entry exceeds <Var name="maxCacheKb" />, it is silently skipped.
 
 ## Configuration
 
@@ -246,11 +247,11 @@ To enable client-side caching, pass a `ClientSideCache` configuration when creat
 
 | Option             | Type              | Default | Description                                                                                       |
 | ------------------ | ----------------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `maxCacheKb`       | integer           | —       | Maximum cache size in kilobytes. Required.                                                        |
-| `entryTtlMs`      | integer           | —       | Time-to-live per entry in milliseconds. Use `0` to disable TTL (entries persist until evicted).   |
-| `evictionPolicy`   | `LRU` or `LFU`   | `LRU`   | Policy for removing entries when the cache is full.                                               |
-| `enableMetrics`    | boolean           | `false` | When `true`, enables collection of hit/miss/eviction/expiration counters.                         |
-| `serverAssisted`   | boolean           | `false` | Enables server-assisted invalidation using Valkey's `CLIENT TRACKING ON BCAST` mode. Supported by Python, Java, Node.js, Go, and C#. Requires RESP3. |
+| <Var name="maxCacheKb" /> | integer           | —       | Maximum cache size in kilobytes. Required.                                                        |
+| <Var name="entryTtlMs" /> | integer           | —       | Time-to-live per entry in milliseconds. Use `0` to disable TTL (entries persist until evicted).   |
+| <Var name="evictionPolicy" /> | `LRU` or `LFU`   | `LRU`   | Policy for removing entries when the cache is full.                                               |
+| <Var name="enableMetrics" /> | boolean           | `false` | When `true`, enables collection of hit/miss/eviction/expiration counters.                         |
+| <Var name="serverAssisted" /> | boolean           | `false` | Enables server-assisted invalidation using Valkey's `CLIENT TRACKING ON BCAST` mode. Supported by Python, Java, Node.js, Go, and C#. Requires RESP3. |
 | `fastPath`         | boolean           | `false` | When `true`, `GET` answers a cache hit on the calling thread, skipping the async command path for much lower hit latency. The hit returns an already completed future, so non-async stages chained onto it run on the calling thread. Use the `...Async` stage variants for heavy work or for a stage that calls itself, such as a `thenCompose` or `thenAccept` loop, which can otherwise overflow the calling thread's stack. A hit is served even at the in-flight requests limit, with the circuit breaker open, or while reconnecting. No effect with `serverAssisted`, compression, `ClientPool` clients, or while OpenTelemetry is initialized. Supported by Java. |
 
 ## Eviction Policies
@@ -264,7 +265,7 @@ When the cache reaches its configured memory limit, it must remove entries to ma
 
 ## Cache Metrics
 
-When `enableMetrics` is set to `true`, you can query cache performance statistics at runtime.
+When <Var name="enableMetrics" /> is set to `true`, you can query cache performance statistics at runtime.
 
 <ClientTabs>
   <ClientTab slot="python">
@@ -362,7 +363,7 @@ When `enableMetrics` is set to `true`, you can query cache performance statistic
 </ClientTabs>
 
 <Aside type="note">
-  Calling any metrics method when caching is disabled or when `enableMetrics` is `false` will raise an error. The `getCacheEntryCount` method works regardless of the metrics flag as long as caching is enabled.
+  Calling any metrics method when caching is disabled or when <Var name="enableMetrics" /> is `false` will raise an error. The <Var name="getCacheEntryCount" /> method works regardless of the metrics flag as long as caching is enabled.
 </Aside>
 
 ## Shared Cache
@@ -724,14 +725,14 @@ If your deployment is in the last row, plan around the TTL-only model: cache onl
 
 ## Validating cache behavior
 
-The metrics counters show whether requests hit the cache. The following sequence assumes the default TTL-only mode with `serverAssisted` disabled:
+The metrics counters show whether requests hit the cache. The following sequence assumes the default TTL-only mode with <Var name="serverAssisted" /> disabled:
 
 | Step | Operation           | What you should see                                                                                                                                       |
 | ---- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | `SET k v1`          | Server-only. Cache state unchanged.                                                                                                                       |
-| 2    | `GET k`             | Cache **miss**, populates the entry. `entryCount=1`, `totalLookups=1`, `hitRate≈0`.                                                                       |
-| 3    | `GET k`             | Cache **hit**. `totalLookups=2`, `hitRate≈0.5`.                                                                                                           |
-| 4    | `GET nonexistent`   | Cache miss; the `nil` reply is **not** cached. `entryCount` stays at `1`, `missRate` rises.                                                               |
+| 2    | `GET k`             | Cache **miss**, populates the entry. <Var name="entryCount" />=1, <Var name="totalLookups" />=1, <Var name="hitRate" />≈0.                                                                       |
+| 3    | `GET k`             | Cache **hit**. <Var name="totalLookups" />=2, <Var name="hitRate" />≈0.5.                                                                                                           |
+| 4    | `GET nonexistent`   | Cache miss; the `nil` reply is **not** cached. <Var name="entryCount" /> stays at `1`, <Var name="missRate" /> rises.                                                               |
 | 5    | `SET k v2`          | Server-only. **The cache still holds `v1`** because TTL-only mode does not invalidate it.                                                               |
 | 6    | `GET k`             | Returns the stale value `v1`. The cache catches up only after the entry's TTL expires or memory pressure evicts it.                                     |
 

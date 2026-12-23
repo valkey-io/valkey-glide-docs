@@ -6,6 +6,7 @@ description: Available connection configuration options across all Valkey GLIDE 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 import { Badge } from '@astrojs/starlight/components';
+import Var from '@components/Var.astro';
 
 Valkey GLIDE maintains consistent and intuitive configuration across all supported languages.
 This guides will go over how connection configurations are handled across clients and listing the available options.
@@ -178,12 +179,12 @@ through `~` (U+007E), excluding `(` and `)`.
 
 Choose the option that matches how the connection should be identified:
 
-* **Client information tag only (`client_info_tag` or `clientInfoTag`)** — Appends a
+* **Client information tag only (<Var name="client_info_tag" />)** — Appends a
   parenthesized tag while retaining GLIDE’s default identity, for example
   `GlidePy(my-framework:1.2.3)`. This is recommended for libraries and frameworks that embed
   GLIDE because it attributes the embedding layer while the connection still counts toward
   GLIDE-level adoption metrics.
-* **Library-name override only (`lib_name` or `libName`)** — Replaces the default name, for
+* **Library-name override only (<Var name="lib_name" />)** — Replaces the default name, for
   example `custom-client`. Use this only when the connection should be presented as a different
   client, such as through a compatibility layer. The reported name no longer indicates that
   GLIDE is underneath.

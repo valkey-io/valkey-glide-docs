@@ -4,6 +4,7 @@ description: Guide for configuring timeout settings and reconnection strategies 
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
 Valkey GLIDE allows you to configure timeout settings and reconnect strategies. These configurations can be applied through the client configuration parameters.
 
@@ -244,7 +245,7 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
 
 ## Configuring Reconnect Strategy
 
-Reconnect delays use exponential backoff with optional jitter. `numOfRetries`, `factor`, and `exponentBase` must be non-negative 32-bit integers, and `jitterPercent` must be between 0 and 100. Invalid values fail client creation instead of being clamped. A factor or exponent base of zero uses the core default, while zero retries disables the finite retry phase. Jitter randomizes each calculated delay by up to the configured percentage, which helps prevent many clients from reconnecting at the same instant.
+Reconnect delays use exponential backoff with optional jitter. `numOfRetries`, `factor`, and <Var name="exponentBase" /> must be non-negative 32-bit integers, and <Var name="jitterPercent" /> must be between 0 and 100. Invalid values fail client creation instead of being clamped. A factor or exponent base of zero uses the core default, while zero retries disables the finite retry phase. Jitter randomizes each calculated delay by up to the configured percentage, which helps prevent many clients from reconnecting at the same instant.
 
 <ClientTabs>
   <ClientTab slot="python">

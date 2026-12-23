@@ -1,0 +1,27 @@
+---
+import { buildVarSpellings } from "./var-spellings";
+
+interface Props {
+    /** Local variable name in snake_case or lowerCamelCase. */
+    name: string;
+}
+
+const { name } = Astro.props;
+const spellings = buildVarSpellings(name);
+---
+
+{
+    spellings.length === 1 ? (
+        <code>{spellings[0].text}</code>
+    ) : (
+        <code data-client-var>
+            <>
+                {spellings.map((spelling) => (
+                    <span data-languages={spelling.languages.join(" ")}>
+                        {spelling.text}
+                    </span>
+                ))}
+            </>
+        </code>
+    )
+}

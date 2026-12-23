@@ -1,0 +1,18 @@
+---
+import Layout from "../components/Layout.astro";
+import Pickers from "../components/Pickers.astro";
+import Var from "@components/Var.astro";
+import ClientTabs from "@components/ClientTabs.astro";
+import { siteLanguageContentCss } from "@components/site-language-content-css";
+---
+
+<Layout title="Site language fixture, content">
+    <style is:inline set:html={siteLanguageContentCss}></style>
+    <Pickers />
+    <ClientTabs>
+        <div slot="java">Java content</div>
+        <div slot="python">Python content</div>
+    </ClientTabs>
+    <p>Set <Var name="request_timeout" /> before connecting.</p>
+    <p>Shared <Var name="timeout" /> name.</p>
+</Layout>

@@ -4,8 +4,9 @@ description: Track active connections and clients using GLIDE statistics API.
 ---
 
 import { ClientTab, ClientTabs } from '@components/client-tabs';
+import Var from '@components/Var.astro';
 
-GLIDE 1.2 introduces a new non-Valkey API: `getStatistics` which returns statistics with (currently) 2 properties (available for both `GlideClient` & `GlideClusterClient`):
+GLIDE 1.2 introduces a new non-Valkey API: <Var name="getStatistics" /> which returns statistics with (currently) 2 properties (available for both `GlideClient` & `GlideClusterClient`):
 
 * `total_connections` contains the number of active connections across **all** clients
 * `total_clients` contains the number of active clients (regardless of its type)
