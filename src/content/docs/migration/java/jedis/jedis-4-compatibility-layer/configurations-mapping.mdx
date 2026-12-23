@@ -72,7 +72,7 @@ The following Jedis 4.x configuration parameters are:
 | `rediss://` URI scheme | `new JedisPooled("rediss://localhost:6380")` |
 | Insecure mode (testing only) | `SslOptions.builder().sslVerifyMode(SslVerifyMode.INSECURE).build()` |
 
-### Not Supported (throws `JedisConfigurationException`)
+### Not Supported (fails with a `JedisException` on first connect)
 
 | Configuration | Alternative |
 |---|---|

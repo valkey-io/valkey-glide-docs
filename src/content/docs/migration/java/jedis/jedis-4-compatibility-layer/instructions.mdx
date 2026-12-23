@@ -150,7 +150,7 @@ JedisPooled jedis = new JedisPooled("rediss://localhost:6380");
 ```
 
 <Aside type="caution" title="TLS limitations">
-  Only basic TLS via system trust store is supported. Custom `SSLSocketFactory`, `HostnameVerifier`, keystore/truststore, cipher suites, TLS protocol versions, and client-auth are **not** supported and will throw `JedisConfigurationException` at client creation.
+  Only basic TLS via system trust store is supported. Custom `SSLSocketFactory`, `HostnameVerifier`, keystore/truststore, cipher suites, TLS protocol versions, and client-auth are **not** supported. The client fails with a `JedisException` when it first connects.
 </Aside>
 
 ## Testing Your Application
@@ -185,7 +185,7 @@ After migration, it is crucial to thoroughly evaluate your application to ensure
 
 ## Troubleshooting
 
-### Compilation Error: Cannot find symbol `GenericObjectPoolConfig<Connection>`
+### Compilation error: no suitable constructor found for `JedisPooled(GenericObjectPoolConfig<Connection>, ...)`
 
 **Solution:** You may be accidentally using the Jedis 5.x compatibility layer. Switch to `jedis-4-compatibility`:
 
