@@ -1005,7 +1005,7 @@ Starting with GLIDE 2.8, custom decoding of incoming messages is available in th
   <ClientTab slot="node">
     By default, a `Decoder.String` client delivers every message. A message, channel, or pattern that is not valid UTF-8 arrives as a `Buffer`, and the other fields stay strings. Code that assumes strings needs a type check. A text message that starts with a byte order mark (U+FEFF) keeps it.
 
-    To choose how incoming messages are decoded, set `decoder` in `pubsubSubscriptions`. It works for `GlideClientConfiguration` and `GlideClusterClientConfiguration`, and affects only incoming pub/sub messages, not command replies or subscribe acknowledgements. It also applies to channels you subscribe to later with `subscribe()`.
+    To choose how incoming messages are decoded, set `decoder` in `pubsubSubscriptions`. It works for `GlideClientConfiguration` and `GlideClusterClientConfiguration`, and affects only incoming pub/sub messages, not command replies or subscribe acknowledgements. It also applies to channels you subscribe to later with `subscribe()`. A client that only subscribes at runtime sets it with `pubsubSubscriptions: { channelsAndPatterns: {}, decoder }`.
 
     ```typescript
     const config = {
