@@ -90,9 +90,4 @@ These clients ignore `GLIDE_TOKIO_WORKER_THREADS`. Where a client has its own wa
 
 If one thread sends several commands without waiting for each reply, the Java client does not guarantee that they reach the server in the order they were sent. This happens with the default of one worker thread, and much more often with more workers. In our tests, sending 1,000 `RPUSH` commands to one key from one thread without awaiting put about 2% of neighbouring commands out of order with 1 worker, about 20% with 2 workers and about 31% with 4 workers.
 
-If your code depends on the order, do one of the following:
-
-* Wait for each command before sending the next one, or chain the next command onto the previous future with `thenCompose`.
-* Send the commands together as one non-atomic [batch](/how-to/send-batch-commands/#pipelining-commands-non-atomic-batch), which keeps their order.
-
-Go is not affected: each Go call blocks the calling goroutine until its reply arrives.
+For why this happens and how to keep the order, see [Order of Commands Sent Without Awaiting](/concepts/architecture/async-execution/#order-of-commands-sent-without-awaiting).
