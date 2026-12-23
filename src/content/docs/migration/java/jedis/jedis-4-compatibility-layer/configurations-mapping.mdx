@@ -89,12 +89,11 @@ The following Jedis 4.x configuration parameters are:
 
 | Parameter | GLIDE Mapping | Notes |
 |---|---|---|
-| `Set<HostAndPort> nodes` | Cluster node addresses | Fully supported |
-| `connectionTimeout` | Connection timeout | Fully supported |
-| `soTimeout` | Socket/request timeout | Fully supported |
-| `maxAttempts` | Retry configuration | Mapped to GLIDE retry strategy |
-| `password` | Authentication credentials | Fully supported |
-| `clientName` | Client name | Fully supported |
+| `Set<HostAndPort> nodes` or `HostAndPort node` | Cluster node addresses | Fully supported |
+| `int timeout` | `BaseClientConfiguration.requestTimeout` | Sets only the socket timeout; the connection timeout keeps its default |
+| `JedisClientConfig clientConfig` | Same as the `DefaultJedisClientConfig` table above | Use it for `password`, `user`, `clientName`, `ssl` and separate connection and socket timeouts |
+| `maxAttempts` | Ignored | GLIDE handles retries and reconnection internally |
+| `GenericObjectPoolConfig<Connection> poolConfig` | Ignored | GLIDE manages cluster connections internally |
 
 ## Key Migration Insights
 
