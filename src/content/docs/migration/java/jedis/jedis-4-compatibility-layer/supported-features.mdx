@@ -32,8 +32,7 @@ import { Aside } from '@astrojs/starlight/components';
 ### Advanced Features
 
 * ✅ Transactions (MULTI/EXEC)
-* ✅ Pipelining
-* ✅ Pub/Sub (publish/subscribe)
+* ✅ Pub/Sub `publish()`
 * ✅ Cluster mode (standalone and cluster deployment)
 
 ### Configuration
@@ -83,7 +82,7 @@ import { Aside } from '@astrojs/starlight/components';
 ### Connection Management
 
 * ⚠️ Pool configuration values are accepted but **ignored** (GLIDE manages pooling internally)
-* ❌ Custom `JedisSocketFactory` implementations (accepted but not used)
+* ❌ `JedisSocketFactory` is not available; code that uses it does not compile
 * ❌ Connection validation / health checks (Jedis-style)
 
 ### Protocol Limitations
@@ -93,6 +92,8 @@ import { Aside } from '@astrojs/starlight/components';
 
 ### Other Limitations
 
+* ❌ Pipelining (`pipelined()`, `Pipeline`)
+* ❌ Pub/Sub subscriptions (`subscribe()`, `psubscribe()`, `JedisPubSub`)
 * ❌ Custom serializers
 * ❌ Jedis-specific retry logic
 * ❌ Custom `ProtocolCommand` implementations (only `Protocol.Command` types via `sendCommand()`)
@@ -103,4 +104,4 @@ import { Aside } from '@astrojs/starlight/components';
 |---|---|
 | Standalone | ✅ |
 | Cluster | ✅ |
-| Sentinel | ⚠️ Limited |
+| Sentinel | ❌ |
