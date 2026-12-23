@@ -210,7 +210,7 @@ pnpm run format:check:mdx       # Markdown/MDX content only
 The supported features page uses:
 
 - `src/data/supported-features/features.json` as the feature catalog and source of grouping and display order
-- `src/data/supported-features/<language>.json` for client metadata and a flat list of supported feature keys
+- `src/data/clients/<language>.json` for client metadata (language, displayName, variableCase) and a flat list of supported feature keys
 - `src/content/docs/reference/supported-features.mdx` to validate and render the data
 
 Supported statuses are:

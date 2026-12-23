@@ -5,17 +5,14 @@
  * Uses ParamTabs underneath, so tabs are fully compatible with ?lang URL parameter.
  */
 import { TabItem } from "@astrojs/starlight/components";
+import {
+    CLIENT_LANGUAGE_ALIASES,
+    CLIENT_LANGUAGE_LABELS,
+    CLIENT_LANGUAGE_SYNC_KEY,
+} from "./client-languages";
 import ParamTabs from "./ParamTabs.astro";
 
-export const LABELS = {
-    java: "Java",
-    python: "Python",
-    node: "Node",
-    go: "Go",
-    php: "PHP",
-    csharp: "C#",
-    ruby: "Ruby",
-};
+export const LABELS = CLIENT_LANGUAGE_LABELS;
 
 const suppliedSlots = Object.keys(Astro.slots).filter(
     (slot) => slot !== "default",
@@ -43,7 +40,11 @@ if (suppliedSlots.length === 0) {
 }
 ---
 
-<ParamTabs param="lang" syncKey="progLangInExamples" aliases={LABELS}>
+<ParamTabs
+    param="lang"
+    syncKey={CLIENT_LANGUAGE_SYNC_KEY}
+    aliases={CLIENT_LANGUAGE_ALIASES}
+>
     {
         Astro.slots.has("java") && (
             <TabItem label={LABELS.java}>

@@ -1,6 +1,7 @@
 {
   "language": "java",
   "displayName": "Java",
+  "variableCase": "camelCase",
   "version": "2.7.0",
   "async": true,
   "features": [

@@ -1,6 +1,7 @@
 {
   "language": "python",
   "displayName": "Python",
+  "variableCase": "snake_case",
   "version": "2.7.0",
   "async": true,
   "features": [
