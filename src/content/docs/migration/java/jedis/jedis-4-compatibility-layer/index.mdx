@@ -62,10 +62,11 @@ The compatibility layer is essentially **a wrapper** around Valkey GLIDE that im
 As such, not all Jedis and Valkey GLIDE features are supported.
 
 Key limitations include:
-- **Connection pooling**: `JedisPool` honors its pool configuration. `JedisPooled` and `JedisCluster` accept pool configuration but ignore it, because GLIDE manages their connections internally.
-- **Protocol**: Always RESP2. For RESP3, upgrade to Jedis 5.x and use the Jedis 5.x compatibility layer.
-- **SSL/TLS**: Basic TLS via `ssl(true)` and `rediss://` URIs is supported (system trust store). Custom `SSLSocketFactory`, `HostnameVerifier`, keystore/truststore, cipher suites, and client-auth are **not** supported.
-- **AuthXManager**: Not supported. Use standard username/password authentication.
+
+* **Connection pooling**: `JedisPool` honors its pool configuration. `JedisPooled` and `JedisCluster` accept pool configuration but ignore it, because GLIDE manages their connections internally.
+* **Protocol**: Always RESP2. For RESP3, upgrade to Jedis 5.x and use the Jedis 5.x compatibility layer.
+* **SSL/TLS**: Basic TLS via `ssl(true)` and `rediss://` URIs is supported (system trust store). Custom `SSLSocketFactory`, `HostnameVerifier`, keystore/truststore, cipher suites, and client-auth are **not** supported.
+* **AuthXManager**: Not supported. Use standard username/password authentication.
 
 For simple applications, the wrapper may be enough. For applications that need advanced features or want to take full advantage of Valkey GLIDE, a full migration to the native GLIDE API is recommended.
 
