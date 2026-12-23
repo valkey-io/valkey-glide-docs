@@ -1,0 +1,15 @@
+---
+import { siteLanguageScript } from "@components/site-language";
+
+const { title } = Astro.props;
+---
+
+<html lang="en">
+    <head>
+        <title>{title}</title>
+        <script is:inline set:html={siteLanguageScript} />
+    </head>
+    <body>
+        <slot />
+    </body>
+</html>

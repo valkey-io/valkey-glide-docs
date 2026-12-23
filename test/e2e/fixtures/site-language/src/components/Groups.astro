@@ -1,0 +1,29 @@
+---
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+import ClientTabs from "@components/ClientTabs.astro";
+---
+
+<div id="java-python">
+    <ClientTabs>
+        <div slot="java">Java content</div>
+        <div slot="python">Python content</div>
+    </ClientTabs>
+</div>
+<div id="node-csharp">
+    <ClientTabs>
+        <div slot="node">Node content</div>
+        <div slot="csharp">C# content</div>
+    </ClientTabs>
+</div>
+<div id="unrelated">
+    <Tabs>
+        <TabItem label="Java">Unrelated Java</TabItem>
+        <TabItem label="Python">Unrelated Python</TabItem>
+    </Tabs>
+</div>
+<div id="other-sync">
+    <Tabs syncKey="other">
+        <TabItem label="Java">Other Java</TabItem>
+        <TabItem label="Python">Other Python</TabItem>
+    </Tabs>
+</div>

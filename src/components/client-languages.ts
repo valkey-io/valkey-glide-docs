@@ -123,3 +123,9 @@ export const CLIENT_LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
 
 /** Starlight tab sync key shared by all client language tabs. */
 export const CLIENT_LANGUAGE_SYNC_KEY = "progLangInExamples";
+
+/** Attribute on `<html>` holding the selected client language key. */
+export const SITE_LANGUAGE_ATTRIBUTE = "data-client-lang";
+
+/** Language selected when nothing is saved or the choice is reset. */
+export const DEFAULT_CLIENT_LANGUAGE: ClientLanguage = "java";

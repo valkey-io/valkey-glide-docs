@@ -2,15 +2,14 @@
 /**
  * Renders GLIDE client examples in the canonical labels and order.
  *
- * Uses ParamTabs underneath, so tabs are fully compatible with ?lang URL parameter.
+ * Tabs sync across the page through Starlight's syncKey. The ?lang URL parameter
+ * and the saved choice are resolved by the site language head script.
  */
-import { TabItem } from "@astrojs/starlight/components";
+import { TabItem, Tabs } from "@astrojs/starlight/components";
 import {
-    CLIENT_LANGUAGE_ALIASES,
     CLIENT_LANGUAGE_LABELS,
     CLIENT_LANGUAGE_SYNC_KEY,
 } from "./client-languages";
-import ParamTabs from "./ParamTabs.astro";
 
 export const LABELS = CLIENT_LANGUAGE_LABELS;
 
@@ -40,11 +39,7 @@ if (suppliedSlots.length === 0) {
 }
 ---
 
-<ParamTabs
-    param="lang"
-    syncKey={CLIENT_LANGUAGE_SYNC_KEY}
-    aliases={CLIENT_LANGUAGE_ALIASES}
->
+<Tabs syncKey={CLIENT_LANGUAGE_SYNC_KEY}>
     {
         Astro.slots.has("java") && (
             <TabItem label={LABELS.java}>
@@ -94,4 +89,4 @@ if (suppliedSlots.length === 0) {
             </TabItem>
         )
     }
-</ParamTabs>
+</Tabs>
