@@ -1,8 +1,14 @@
 #!/usr/bin/env node
 /**
- * Validates the example projects under examples/ against the released clients.
+ * Validates the example projects under examples/ against a GLIDE client.
  *
  *   node scripts/examples/check.mjs [--mode release] [--language python]...
+ *   node scripts/examples/check.mjs --mode dev --client python=<wheel> [--client <language>=<path>]...
+ *
+ * Release mode uses the public packages that each project pins. Dev mode uses
+ * one prepared client input per language, from `--client <language>=<path>` or
+ * `EXAMPLES_CLIENT_<LANGUAGE>`. The checker never clones, builds, or picks a
+ * client revision; see scripts/examples/prepare/ and examples/README.md.
  *
  * Run it inside the examples-runner container. The checker does not start or
  * stop Docker; it waits for the runner's disposable Valkey endpoints and
@@ -14,6 +20,8 @@ import { mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { assertClientInput } from "./lib/client-validation.mjs";
+import { resolveClientInputs } from "./lib/client-inputs.mjs";
 import { runExamples } from "./lib/example-runner.mjs";
 import { loadExpectations } from "./lib/expectations.mjs";
 import {
@@ -55,17 +63,24 @@ function parseCommandLine() {
     options: {
       mode: { type: "string", default: "release" },
       language: { type: "string", multiple: true },
+      client: { type: "string", multiple: true },
     },
   });
-  if (values.mode === "dev") {
-    throw new UsageError("--mode dev is not supported yet; use --mode release");
+  if (values.mode !== "release" && values.mode !== "dev") {
+    throw new UsageError("--mode must be release or dev");
   }
-  if (values.mode !== "release") {
-    throw new UsageError("--mode must be release");
-  }
+  const knownLanguages = availableLanguages();
+  const languages = values.language ?? knownLanguages;
   return {
     mode: values.mode,
-    languages: values.language ?? availableLanguages(),
+    languages,
+    clientInputs: resolveClientInputs({
+      entries: values.client,
+      env: process.env,
+      mode: values.mode,
+      knownLanguages,
+      selectedLanguages: languages,
+    }),
   };
 }
 
@@ -79,8 +94,14 @@ async function loadAdapter(language) {
 }
 
 function createContext(adapter, environment) {
-  const { mode, flush, valkeyEnvironment, versions, exampleResults } =
-    environment;
+  const {
+    mode,
+    clientPath,
+    flush,
+    valkeyEnvironment,
+    versions,
+    exampleResults,
+  } = environment;
   const prefix = `[${adapter.language} ${mode}] `;
   const projectDirectory = path.join(examplesRoot, adapter.language);
   const workDirectory = path.join(cacheRoot, "work", adapter.language, mode);
@@ -103,6 +124,7 @@ function createContext(adapter, environment) {
 
   return {
     mode,
+    clientPath,
     projectDirectory,
     workDirectory,
     valkeyEnvironment,
@@ -125,9 +147,14 @@ async function runLanguage(adapter, options, valkey) {
   };
 
   try {
+    const clientPath = options.clientInputs.get(adapter.language);
+    if (options.mode === "dev") {
+      assertClientInput(adapter.language, clientPath);
+    }
     const snapshotBefore = await snapshotExampleFiles(repositoryRoot);
     const context = createContext(adapter, {
       mode: options.mode,
+      clientPath,
       flush: valkey.flush,
       valkeyEnvironment: valkey.environment,
       versions,

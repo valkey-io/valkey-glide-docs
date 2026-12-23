@@ -3,18 +3,23 @@
  *
  * Each language module default-exports a {@link LanguageAdapter}. Adapters must
  * not modify tracked files under `examples/`; the orchestrator fails the run if
- * they do. Put virtual environments, tarballs, and other scratch files in
- * `context.workDirectory`.
+ * they do. Put virtual environments, tarballs, project copies, and other scratch
+ * files in `context.workDirectory`. Dev mode never builds a client: it consumes
+ * the prepared input at `context.clientPath`, which the orchestrator has already
+ * validated with `assertClientInput`.
  *
  * @typedef {object} LanguageAdapter
  * @property {string} language Directory name under `examples/` and the `--language` value.
  * @property {(context: AdapterContext) => Promise<void>} release Validates against the
  *   public packages pinned by the project's manifest and lock file.
+ * @property {(context: AdapterContext) => Promise<void>} dev Validates against the prepared
+ *   client input in `context.clientPath`, without editing tracked files under `examples/`.
  */
 
 /**
  * @typedef {object} AdapterContext
- * @property {"release"} mode
+ * @property {"release" | "dev"} mode
+ * @property {string | undefined} clientPath Absolute path to the prepared client input; set in dev mode only.
  * @property {string} projectDirectory Absolute path to `examples/<language>`.
  * @property {string} workDirectory Persistent, gitignored scratch directory for this language and mode.
  * @property {Record<string, string>} valkeyEnvironment VALKEY_HOST, VALKEY_PORT, VALKEY_CLUSTER_HOST, VALKEY_CLUSTER_PORT.

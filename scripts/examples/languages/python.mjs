@@ -17,9 +17,9 @@ function venvPython(venvDirectory) {
 }
 
 /** Installs the locked dependencies into a virtual environment under workDirectory. */
-async function syncLockedEnvironment(context) {
+async function syncLockedEnvironment(context, syncArguments = []) {
   const venvDirectory = path.join(context.workDirectory, "venv");
-  await context.run("uv", ["sync", "--locked"], {
+  await context.run("uv", ["sync", "--locked", ...syncArguments], {
     ...infrastructure,
     env: { UV_PROJECT_ENVIRONMENT: venvDirectory },
   });
@@ -39,8 +39,7 @@ async function reportClientVersion(context, python) {
 }
 
 /** Type-checks every example, then runs each one against Valkey. */
-async function release(context) {
-  const venvDirectory = await syncLockedEnvironment(context);
+async function validate(context, venvDirectory) {
   const python = venvPython(venvDirectory);
   await reportClientVersion(context, python);
   await context.run(
@@ -63,8 +62,30 @@ async function release(context) {
   );
 }
 
-/** Validates examples/python with the locked PyPI release of the client. */
+async function release(context) {
+  await validate(context, await syncLockedEnvironment(context));
+}
+
+/** Installs every locked dependency except the client, then the prepared wheel. */
+async function dev(context) {
+  const venvDirectory = await syncLockedEnvironment(context, [
+    "--no-install-package",
+    packageName,
+  ]);
+  await context.run(
+    "uv",
+    ["pip", "install", "--python", venvPython(venvDirectory), context.clientPath],
+    infrastructure,
+  );
+  await validate(context, venvDirectory);
+}
+
+/**
+ * Validates examples/python with the locked PyPI release of the client, or in
+ * dev mode with a prepared wheel installed into the same locked environment.
+ */
 export default {
   language: "python",
   release,
+  dev,
 };

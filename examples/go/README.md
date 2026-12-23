@@ -9,3 +9,16 @@ Start the environment as described in [examples/README.md](../README.md), then r
 ```bash
 docker compose exec -T examples-runner node scripts/examples/check.mjs --mode release --language go
 ```
+
+## Dev mode
+
+Dev mode checks these scenarios against a client prepared from the client repository's `main` branch. The input is a module directory with `go.mod`, the generated `internal/protobuf`, and the native `rustbin/` outputs, used through a `replace` directive in a scratch copy of the project. `scripts/examples/prepare/go.sh` builds it with `make install-build-tools` and `make build` from `valkey-glide/go`.
+
+```bash
+cd examples
+docker compose run --rm --no-deps examples-runner scripts/examples/prepare/go.sh
+docker compose exec -T examples-runner sh -c \
+  'node scripts/examples/check.mjs --mode dev --language go $(scripts/examples/prepare/client-arguments.sh .cache/clients go)'
+```
+
+See [Release mode and dev mode](../README.md#release-mode-and-dev-mode) for the input rules.

@@ -3,8 +3,11 @@ plugins {
     id 'com.google.osdetector' version '1.7.3'
 }
 
+// Dev mode passes a prepared Maven repository and its version:
+//   -PglideRepository=<maven repository directory> -PglideVersion=<version>
 // -PexamplesBuildDirectory=<directory> keeps build output outside this project.
 def glideVersion = providers.gradleProperty('glideVersion').get()
+def glideRepository = providers.gradleProperty('glideRepository')
 def examplesBuildDirectory = providers.gradleProperty('examplesBuildDirectory')
 
 if (examplesBuildDirectory.isPresent()) {
@@ -12,13 +15,21 @@ if (examplesBuildDirectory.isPresent()) {
 }
 
 repositories {
+    if (glideRepository.isPresent()) {
+        maven {
+            url = file(glideRepository.get()).toURI()
+            content { includeGroup 'io.valkey' }
+        }
+    }
     mavenCentral()
 }
 
-// The lock file pins the public release.
-dependencyLocking {
-    lockAllConfigurations()
-    lockMode = LockMode.STRICT
+// The lock file pins the public release. A prepared client replaces it.
+if (!glideRepository.isPresent()) {
+    dependencyLocking {
+        lockAllConfigurations()
+        lockMode = LockMode.STRICT
+    }
 }
 
 dependencies {
