@@ -1,2 +1,5 @@
 # Ignore all MDX files as remark-cli is used for formatting them
 **/*.mdx
+# Example projects hold the exact code that pages render
+examples/
+.cache/

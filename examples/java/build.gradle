@@ -1,0 +1,97 @@
+plugins {
+    id 'java'
+    id 'com.google.osdetector' version '1.7.3'
+}
+
+// Dev mode passes a prepared Maven repository and its version:
+//   -PglideRepository=<maven repository directory> -PglideVersion=<version>
+// -PexamplesBuildDirectory=<directory> keeps build output outside this project.
+def glideVersion = providers.gradleProperty('glideVersion').get()
+def glideRepository = providers.gradleProperty('glideRepository')
+def examplesBuildDirectory = providers.gradleProperty('examplesBuildDirectory')
+
+if (examplesBuildDirectory.isPresent()) {
+    layout.buildDirectory = file(examplesBuildDirectory.get())
+}
+
+repositories {
+    if (glideRepository.isPresent()) {
+        maven {
+            url = file(glideRepository.get()).toURI()
+            content { includeGroup 'io.valkey' }
+        }
+    }
+    mavenCentral()
+}
+
+// The lock file pins the public release. A prepared client replaces it.
+if (!glideRepository.isPresent()) {
+    dependencyLocking {
+        lockAllConfigurations()
+        lockMode = LockMode.STRICT
+    }
+}
+
+dependencies {
+    implementation "io.valkey:valkey-glide:${glideVersion}:${osdetector.classifier}"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 11
+    options.compilerArgs += ['-Xlint:all,-classfile', '-Werror']
+}
+
+// Every class under src/main/java/examples except the support package is one runnable example.
+def examplesSourceDirectory = file('src/main/java')
+def exampleClasses = fileTree(examplesSourceDirectory) {
+    include 'examples/**/*.java'
+    exclude 'examples/support/**'
+}.files.collect { source ->
+    examplesSourceDirectory.toPath().relativize(source.toPath()).toString()
+        .replace(File.separator, '.')
+        .replaceFirst(/\.java$/, '')
+}.sort()
+
+def exampleTasks = exampleClasses.collect { exampleClass ->
+    def simpleName = exampleClass.tokenize('.').last()
+    tasks.register("run${simpleName}", JavaExec) {
+        group = 'examples'
+        description = "Runs ${exampleClass}."
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = exampleClass
+    }
+}
+
+tasks.register('runExamples') {
+    group = 'examples'
+    description = 'Runs every example. Add --continue to run the rest after a failure.'
+    dependsOn exampleTasks
+}
+
+tasks.register('listExamples') {
+    group = 'examples'
+    description = 'Prints the run task name of every example, one per line.'
+    def exampleTaskNames = exampleTasks.collect { it.name }
+    doLast {
+        exampleTaskNames.each { println it }
+    }
+}
+
+tasks.register('printGlideVersion') {
+    group = 'examples'
+    description = 'Resolves dependencies and prints the resolved valkey-glide version.'
+    def runtimeClasspath = configurations.runtimeClasspath
+    inputs.files(runtimeClasspath)
+    doLast {
+        def glide = runtimeClasspath.incoming.resolutionResult.allComponents.find {
+            it.moduleVersion?.group == 'io.valkey' && it.moduleVersion?.name == 'valkey-glide'
+        }
+        println "valkey-glide=${glide.moduleVersion.version}"
+    }
+}

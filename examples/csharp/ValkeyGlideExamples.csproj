@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(GlideClientDirectory)' == ''">
+    <PackageReference Include="Valkey.Glide" Version="1.3.0" />
+  </ItemGroup>
+
+  <!--
+    Dev mode: -p:GlideClientDirectory=<directory holding Valkey.Glide.dll and the
+    libglide_rs native library> replaces the NuGet package with that prepared build.
+    The checked-in lock file pins the package, so NuGet writes a scratch one under obj/.
+  -->
+  <PropertyGroup Condition="'$(GlideClientDirectory)' != ''">
+    <NuGetLockFilePath>$(MSBuildProjectExtensionsPath)packages.dev.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(GlideClientDirectory)' != ''">
+    <Reference Include="Valkey.Glide">
+      <HintPath>$(GlideClientDirectory)/Valkey.Glide.dll</HintPath>
+    </Reference>
+    <None Include="$(GlideClientDirectory)/libglide_rs.*" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>

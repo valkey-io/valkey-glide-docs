@@ -1,0 +1,53 @@
+---
+/**
+ * Renders a checked-in example file, or one or more named regions of it,
+ * from `examples/`. Snippet markers never appear in the output. Missing files,
+ * missing regions, and malformed markers fail the build.
+ */
+import { Code } from "@astrojs/starlight/components";
+import { loadExampleSource } from "../lib/example-source.ts";
+import { snippetBuildError } from "../lib/snippet-diagnostics.ts";
+import {
+    parseSnippetDocument,
+    parseSnippetSelection,
+    renderSnippet,
+} from "../lib/snippet-document.ts";
+import {
+    getBuildUsageRegistry,
+    recordSelection,
+} from "../lib/snippet-usage.ts";
+
+interface Props {
+    /** Repository path such as `/examples/python/basic_operations.py`. */
+    file: string;
+    /**
+     * Region name from `snippet-start:[name]`, or a comma-separated list of
+     * names rendered in order as one block. Omit to render the whole file.
+     */
+    region?: string;
+    /** Highlighting language; inferred from the extension when omitted. */
+    lang?: string;
+    /** Title shown in the code frame. */
+    title?: string;
+}
+
+/** Tab-indented sources, such as gofmt output, render four columns wide. */
+const TAB_AS_SPACES = "    ";
+
+const { file, region, lang, title } = Astro.props;
+
+let code: string;
+let language: string;
+try {
+    const source = await loadExampleSource(file);
+    const document = parseSnippetDocument(source);
+    const selection = parseSnippetSelection(region);
+    code = renderSnippet(document, selection).replaceAll("\t", TAB_AS_SPACES);
+    recordSelection(getBuildUsageRegistry(), document, selection);
+    language = lang ?? source.fileType.highlightAs;
+} catch (error) {
+    throw snippetBuildError({ file, region }, error);
+}
+---
+
+<Code code={code} lang={language} title={title} />

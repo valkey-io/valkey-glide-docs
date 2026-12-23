@@ -3,6 +3,7 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import starlightLinksValidator from "starlight-links-validator";
 import mermaid from "astro-mermaid";
+import { snippetUsage } from "./src/integrations/snippet-usage.ts";
 
 function collapsed(isCollapsed = false, sidebarItems) {
   return sidebarItems.map((item) => {
@@ -51,6 +52,7 @@ export default defineConfig({
       "/concepts/client-features/transparent-compression",
   },
   integrations: [
+    snippetUsage(),
     mermaid({
       theme: "default",
       autoTheme: true,

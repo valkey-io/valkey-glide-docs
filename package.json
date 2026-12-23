@@ -15,6 +15,7 @@
     "test": "pnpm test:unit && pnpm test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
+    "examples:check": "node scripts/examples/check.mjs",
     "format:non-mdx": "prettier --write .",
     "format:mdx": "remark \"src/content/docs/**/*.{md,mdx}\" --output --frail; bash scripts/fix-remark-escapes.sh",
     "format": "pnpm run format:non-mdx && pnpm run format:mdx",

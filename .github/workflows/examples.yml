@@ -1,0 +1,116 @@
+name: Check Examples
+
+# Pull requests into main and the daily run check the examples against each
+# client repository's main branch (dev mode). Pull requests into public check the
+# released clients (release mode). A manual run picks either.
+on:
+  pull_request:
+    branches: [main, public]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Which clients to check the examples against
+        type: choice
+        options: [dev, release]
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+  select-mode:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - name: Select the checker mode
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_BRANCH: ${{ github.base_ref }}
+          DISPATCH_MODE: ${{ inputs.mode }}
+        run: |
+          mode=dev
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            mode="${DISPATCH_MODE}"
+          elif [[ "${BASE_BRANCH}" == "public" ]]; then
+            mode=release
+          fi
+          echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
+
+  # Each client builds with its own repository's documented build, inside the
+  # examples-runner image so the native libraries match the checking environment.
+  prepare-client:
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, go, java, node, php, python, ruby]
+    steps:
+      - name: Checkout valkey-glide-docs
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build the examples-runner image
+        run: docker compose -f examples/compose.yaml build examples-runner
+
+      - name: Build the ${{ matrix.language }} client from its main branch
+        run: >-
+          docker compose -f examples/compose.yaml run --rm --no-deps examples-runner
+          scripts/examples/prepare/${{ matrix.language }}.sh
+
+      - name: Upload the prepared client
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.language }}
+          path: .cache/clients/${{ matrix.language }}
+          if-no-files-found: error
+          retention-days: 3
+
+  check-examples:
+    needs: [select-mode, prepare-client]
+    if: >-
+      !cancelled() && needs.select-mode.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.prepare-client.result)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout valkey-glide-docs
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download the prepared clients
+        if: needs.select-mode.outputs.mode == 'dev'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: client-*
+          path: .cache/clients
+
+      - name: Start the examples environment
+        run: docker compose -f examples/compose.yaml up -d --build --wait
+
+      - name: Check the examples against the ${{ needs.select-mode.outputs.mode }} clients
+        env:
+          MODE: ${{ needs.select-mode.outputs.mode }}
+        run: |
+          client_arguments=()
+          if [[ "${MODE}" == "dev" ]]; then
+            for language in csharp go java node php python ruby; do
+              mv ".cache/clients/client-${language}" ".cache/clients/${language}"
+            done
+            read -r -a client_arguments <<< "$(scripts/examples/prepare/client-arguments.sh .cache/clients | tr '\n' ' ')"
+          fi
+          docker compose -f examples/compose.yaml exec -T examples-runner \
+            node scripts/examples/check.mjs --mode "${MODE}" "${client_arguments[@]}"
+
+      - name: Stop the examples environment
+        if: always()
+        run: docker compose -f examples/compose.yaml down --volumes
