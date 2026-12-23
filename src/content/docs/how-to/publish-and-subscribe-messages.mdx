@@ -1014,7 +1014,7 @@ Starting with GLIDE 2.8, custom decoding of incoming messages is available in th
             channelsAndPatterns: {
                 [GlideClusterClientConfiguration.PubSubChannelModes.Exact]: new Set(["ch1"]),
             },
-            // Binary payloads arrive as Buffers. defaultDecoder is unchanged.
+            // Every message, channel, and pattern arrives as a Buffer. defaultDecoder is unchanged.
             decoder: Decoder.Bytes,
         },
     };
