@@ -3,7 +3,7 @@ title: Timeouts and Reconnect Strategy
 description: Guide for configuring timeout settings and reconnection strategies in Valkey GLIDE.
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 Valkey GLIDE allows you to configure timeout settings and reconnect strategies. These configurations can be applied through the client configuration parameters.
 
@@ -11,14 +11,14 @@ Valkey GLIDE allows you to configure timeout settings and reconnect strategies. 
 
 | Configuration Setting | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                         | **Default Value**   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Request Timeout       | This specified timeout duration represents the period during which the client will await the completion of a request. This includes the process of sending the request, waiting for a response from the node(s), and any necessary reconnection or retry attempts. If a pending request exceeds the specified timeout, it will trigger a timeout error. If no timeout value is explicitly set, a default value will be employed. | 250 milliseconds    |
+| Request Timeout       | This specified timeout duration represents the period during which the client will await the completion of a request. This includes the process of sending the request, waiting for a response from the node(s), and any necessary reconnection or retry attempts. If a pending request exceeds the specified timeout, it will trigger a timeout error. If no timeout value is explicitly set, a default value will be employed. | 250 milliseconds (PHP: 5 seconds) |
 | Connection Timeout    | The duration in milliseconds to wait for a TCP/TLS connection to complete. This applies both during initial client creation and any reconnection that may occur during request processing. A high connection timeout may lead to prolonged blocking of the entire command pipeline. This is configured via the advanced client configuration. | 2000 milliseconds   |
 | Reconnect Strategy    | The reconnection strategy defines how and when reconnection attempts are made in the event of connection failures.                                                                                                                                                                                                                                                                                                                                                  | Exponential backoff |
 
 ## Setting Request Timeout for Long-Running Commands
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClient,
@@ -31,9 +31,9 @@ Valkey GLIDE allows you to configure timeout settings and reconnect strategies. 
 
     client = await GlideClusterClient.create(client_config)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClusterClient;
     import glide.api.models.configuration.GlideClusterClientConfiguration;
@@ -48,9 +48,9 @@ Valkey GLIDE allows you to configure timeout settings and reconnect strategies. 
 
     GlideClusterClient client = GlideClusterClient.createClient(config).get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClusterClient} from "@valkey/valkey-glide";
 
@@ -66,26 +66,28 @@ Valkey GLIDE allows you to configure timeout settings and reconnect strategies. 
         requestTimeout: 500
     });
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
+        "time"
+
         glide "github.com/valkey-io/valkey-glide/go/v2"
         "github.com/valkey-io/valkey-glide/go/v2/config"
     )
 
-    func ConnectClusterWithTimeout() {
+    func ConnectClusterWithTimeout() (*glide.ClusterClient, error) {
         myConfig := config.NewClusterClientConfiguration().
             WithAddress(&config.NodeAddress{Host: "address.example.com", Port: 6379}).
-            WithRequestTimeout(500)
+            WithRequestTimeout(500 * time.Millisecond)
 
-        client, err := glide.NewClusterClient(myConfig)
+        return glide.NewClusterClient(myConfig)
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     $addresses = [
         ['host' => 'address.example.com', 'port' => 6379]
@@ -96,9 +98,9 @@ Valkey GLIDE allows you to configure timeout settings and reconnect strategies. 
         request_timeout: 500
     );
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -110,15 +112,27 @@ Valkey GLIDE allows you to configure timeout settings and reconnect strategies. 
 
     await using var client = await GlideClusterClient.CreateClient(config);
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true,
+      timeout: 0.5 # request timeout in seconds (500 ms)
+    )
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ## Setting Connection Timeout
 
 The connection timeout controls how long the client waits for a TCP/TLS connection to establish. This is separate from the request timeout and is configured via the advanced configuration.
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClient,
@@ -130,16 +144,16 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
     addresses = [NodeAddress(host="address.example.com", port=6379)]
     client_config = GlideClusterClientConfiguration(
         addresses,
-        advanced_configuration=AdvancedGlideClusterClientConfiguration(
+        advanced_config=AdvancedGlideClusterClientConfiguration(
             connection_timeout=5000
         )
     )
 
     client = await GlideClusterClient.create(client_config)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClusterClient;
     import glide.api.models.configuration.AdvancedGlideClusterClientConfiguration;
@@ -157,9 +171,9 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
 
     GlideClusterClient client = GlideClusterClient.createClient(config).get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClusterClient} from "@valkey/valkey-glide";
 
@@ -170,36 +184,38 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
         }
     });
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
+        "time"
+
         glide "github.com/valkey-io/valkey-glide/go/v2"
         "github.com/valkey-io/valkey-glide/go/v2/config"
     )
 
-    func ConnectClusterWithConnectionTimeout() {
+    func ConnectClusterWithConnectionTimeout() (*glide.ClusterClient, error) {
         myConfig := config.NewClusterClientConfiguration().
             WithAddress(&config.NodeAddress{Host: "address.example.com", Port: 6379}).
             WithAdvancedConfiguration(config.NewAdvancedClusterClientConfiguration().
                 WithConnectionTimeout(5 * time.Second))
 
-        client, err := glide.NewClusterClient(myConfig)
+        return glide.NewClusterClient(myConfig)
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     $client = new ValkeyGlideCluster(
         addresses: [['host' => 'address.example.com', 'port' => 6379]],
         advanced_config: ['connection_timeout' => 5000]
     );
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -211,13 +227,27 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
 
     await using var client = await GlideClusterClient.CreateClient(config);
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true,
+      connect_timeout: 5.0 # connection timeout in seconds (5000 ms)
+    )
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ## Configuring Reconnect Strategy
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+Reconnect delays use exponential backoff with optional jitter. `numOfRetries`, `factor`, and `exponentBase` must be non-negative 32-bit integers, and `jitterPercent` must be between 0 and 100. Invalid values fail client creation instead of being clamped. A factor or exponent base of zero uses the core default, while zero retries disables the finite retry phase. Jitter randomizes each calculated delay by up to the configured percentage, which helps prevent many clients from reconnecting at the same instant.
+
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClient,
@@ -229,14 +259,19 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
     addresses = [NodeAddress(host="address.example.com", port=6379)]
     client_config = GlideClusterClientConfiguration(
         addresses,
-        reconnect_strategy=BackoffStrategy(num_of_retries=3, factor=2, exponent_base=2)
+        reconnect_strategy=BackoffStrategy(
+            num_of_retries=3,
+            factor=2,
+            exponent_base=2,
+            jitter_percent=20,
+        )
     )
 
     client = await GlideClusterClient.create(client_config)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClusterClient;
     import glide.api.models.configuration.BackoffStrategy;
@@ -251,14 +286,15 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
             .numOfRetries(3)
             .factor(2)
             .exponentBase(2)
+            .jitterPercent(20)
             .build())
         .build();
 
     GlideClusterClient client = GlideClusterClient.createClient(config).get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClusterClient} from "@valkey/valkey-glide";
 
@@ -271,37 +307,34 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
 
     const client = await GlideClusterClient.createClient({
         addresses: addresses,
-        reconnectStrategy: {
-            numOfRetries: 3,
+        connectionBackoff: {
+            numberOfRetries: 3,
             factor: 2,
-            exponentBase: 2
+            exponentBase: 2,
+            jitterPercent: 20
         }
     });
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
         glide "github.com/valkey-io/valkey-glide/go/v2"
         "github.com/valkey-io/valkey-glide/go/v2/config"
     )
 
-    func ConnectClusterWithReconnectStrategy() {
+    func ConnectClusterWithReconnectStrategy() (*glide.ClusterClient, error) {
         myConfig := config.NewClusterClientConfiguration().
             WithAddress(&config.NodeAddress{Host: "address.example.com", Port: 6379}).
-            WithReconnectStrategy(config.BackoffStrategy{
-                NumOfRetries: 3,
-                Factor:       2,
-                ExponentBase: 2,
-            })
+            WithReconnectStrategy(config.NewBackoffStrategy(3, 2, 2).WithJitterPercent(20))
 
-        client, err := glide.NewClusterClient(myConfig)
+        return glide.NewClusterClient(myConfig)
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     $addresses = [
         ['host' => 'address.example.com', 'port' => 6379]
@@ -318,9 +351,9 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
         reconnect_strategy: $reconnect_strategy
     );
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -335,5 +368,21 @@ The connection timeout controls how long the client waits for a TCP/TLS connecti
 
     await using var client = await GlideClient.CreateClient(config);
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    # GLIDE derives an exponential backoff strategy from these
+    # redis-rb-style options (delays are in seconds)
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true,
+      reconnect_attempts: 3,
+      reconnect_delay: 0.5,
+      reconnect_delay_max: 5.0
+    )
+    ```
+  </ClientTab>
+</ClientTabs>

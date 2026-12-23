@@ -14,6 +14,7 @@ GLIDE provides client implementations in multiple languages, all sharing a commo
 | Go       | https://github.com/valkey-io/valkey-glide/tree/main/go     |
 | C#       | https://github.com/valkey-io/valkey-glide-csharp           |
 | PHP      | https://github.com/valkey-io/valkey-glide-php              |
+| Ruby     | https://github.com/valkey-io/valkey-glide-ruby             |
 
 The core Rust engine lives at https://github.com/valkey-io/valkey-glide/tree/main/glide-core and provides the shared connection management, routing, and protocol logic that all language clients wrap.
 
@@ -116,18 +117,29 @@ Contains the automated audit of command implementations across all clients:
 - `ISSUE_CREATION_PLAN.md` — full plan for the issue creation workflow
 - Repos: `valkey-io/valkey-glide` (python/node/java/go), `valkey-io/valkey-glide-php`, `valkey-io/valkey-glide-csharp`
 
-### Local Source Repos (for verification)
-
-- Main (Python, Node.js, Java, Go): `../valkey-glide`
-- PHP: `../valkey-glide-php`
-- C#: `../valkey-glide-csharp`
-
 ## Content Guidelines
 
 - Each MDX page should have frontmatter with `title` and `description` fields
 - The `description` field is used for SEO and should be a concise summary of the page content
 - Internal links are validated at build time by `starlight-links-validator`
 - Use relative links for internal pages, not absolute URLs
+
+### Code Examples
+
+All code examples across tabs on the same page should be equivalent: same key names, values, hosts/ports, and flow.
+
+### Language Tabs
+
+Per-language code examples should use the <ClientTabs> and <ClientTab>.
+
+```mdx
+<ClientTabs>
+  <ClientTab slot="java"> ... </ClientTab>
+  <ClientTab slot="node"> ... </ClientTab>
+</ClientTabs>
+```
+
+See `ClientTabs.astro` for supported slot names.
 
 ## Commit Requirements
 
@@ -192,3 +204,19 @@ pnpm run format:check
 pnpm run format:check:non-mdx   # Non-content files only
 pnpm run format:check:mdx       # Markdown/MDX content only
 ```
+
+## Supported client features
+
+The supported features page uses:
+
+- `src/data/supported-features/features.json` as the feature catalog and source of grouping and display order
+- `src/data/supported-features/<language>.json` for client metadata and a flat list of supported feature keys
+- `src/content/docs/reference/supported-features.mdx` to validate and render the data
+
+Supported statuses are:
+
+- available: fully functional
+- not_available: not functional
+- partial: functional but missing some capabilities.
+
+Short hand: a feature name string appearing in a client feature list means it is supported.

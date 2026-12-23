@@ -3,19 +3,15 @@ title: Compressing Data
 description: Learn how to enable and configure GLIDE's compression feature.
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
-
-:::caution[Experimental Feature]
-Compression was added in Valkey GLIDE 2.4.0 and is currently an experimental feature. The API may change in future releases.
-:::
+import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 Valkey GLIDE supports compressing string values, reducing memory usage and network bandwidth.
 When enabled, values are transparently compressed before being sent to the server and decompressed on retrieval.
 
 ## Usage
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClient,
@@ -38,9 +34,9 @@ When enabled, values are transparently compressed before being sent to the serve
     )
     client = await GlideClient.create(config)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClient;
     import glide.api.models.configuration.*;
@@ -59,9 +55,9 @@ When enabled, values are transparently compressed before being sent to the serve
 
     GlideClient client = GlideClient.createClient(config).get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import { GlideClient, CompressionBackend } from "@valkey/valkey-glide";
 
@@ -75,9 +71,9 @@ When enabled, values are transparently compressed before being sent to the serve
         },
     });
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
         "github.com/valkey-io/valkey-glide/go/v2/config"
@@ -95,9 +91,9 @@ When enabled, values are transparently compressed before being sent to the serve
 
     client, err := glide.NewClient(clientConfig)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -114,9 +110,9 @@ When enabled, values are transparently compressed before being sent to the serve
 
     await using var client = await GlideClient.CreateClient(config);
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     $client = new ValkeyGlide();
     $client->connect(
@@ -129,14 +125,14 @@ When enabled, values are transparently compressed before being sent to the serve
         ],
     );
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+</ClientTabs>
 
 ## When to use compression
 
-Compression works well when you primarily use basic read/write commands (`SET`/`GET` and variants) with large string values.
+Compression works well when you primarily use supported read and write commands with large string values. If you also need incompatible commands such as `INCR`, use a compression-disabled client with separate keys.
 
-If your application uses server-side string manipulation on the same keys (append, increment, bit operations), don't compress those keys. The server would operate on compressed bytes and produce garbage. Handle compression at the application level for those cases.
+See [Compatibility](/concepts/client-features/transparent-compression/#compatibility) for the full list of supported and incompatible commands.
 
 ## Configuration options
 
@@ -148,23 +144,6 @@ If your application uses server-side string manipulation on the same keys (appen
 | `minCompressionSize`  | 64 bytes                        | Values below this threshold are not compressed (minimum: 6 bytes) |
 | `maxDecompressedSize` | 512 MB                          | Maximum decompressed size; protects against decompression bombs   |
 
-## Supported commands
-
-The following commands are enabled when compression is configured:
-
-* `SET`, `GET`
-* `MGET`, `MSET`
-* `GETEX`, `GETDEL`
-* `SETEX`, `PSETEX`, `SETNX`
-
-## Incompatible commands
-
-The following commands are not supported and will return an error while compression is enabled:
-
-* String manipulation: `APPEND`, `GETRANGE`, `SETRANGE`, `STRLEN`, `LCS`
-* Numeric operations: `INCR`, `INCRBY`, `INCRBYFLOAT`, `DECR`, `DECRBY`
-* Bit operations: `GETBIT`, `SETBIT`, `BITCOUNT`, `BITPOS`, `BITFIELD`, `BITFIELD_RO`, `BITOP`
-
 ## Learn more
 
-To understand how compression works under the hood, see our section on [Data Compression](/concepts/client-features/compression/).
+To understand how compression works under the hood, see [Transparent Compression](/concepts/client-features/transparent-compression/).

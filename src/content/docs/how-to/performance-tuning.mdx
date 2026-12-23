@@ -1,0 +1,98 @@
+---
+title: Performance Tuning
+description: Get the most throughput and the lowest latency from Valkey GLIDE clients, including when to change the Tokio worker thread count.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This page covers the settings and usage patterns that matter most for client-side performance. For settings that keep a client responsive during outages and overload, see [Resilience Best Practices](/how-to/connections/resilience-best-practices/).
+
+## Share a Single Client Instance
+
+A GLIDE client multiplexes all requests over one connection per node, so the way to get more throughput is to send more requests concurrently through the same client, not to create more clients. See [Single Client Instance](/how-to/connections/resilience-best-practices/#single-client-instance) for the general rule.
+
+Extra clients cost more than connections:
+
+* In Go and Python async, each client starts its own Rust runtime with its own worker threads.
+* In Java, all clients in a process share one runtime, so extra clients add connections but no threads.
+
+Reach for a [client pool](/how-to/client-pool/) for what a shared client does not do well, such as long blocking commands or connection isolation.
+
+## Batch Commands
+
+When you already have several commands to send together, send them as one [batch](/how-to/send-batch-commands/). A batch is encoded and written in one pass and needs one round trip (in cluster mode, one per node, sent to the nodes in parallel), while separate commands each cost a round trip and their own bookkeeping in the client. A non-atomic batch (pipeline) also sends the commands for each node in the order you added them, which separate commands sent without awaiting do not guarantee (see [below](#java-order-of-commands-sent-without-awaiting)).
+
+## Tokio Worker Threads
+
+The Java, Go and Python async clients run network I/O, command encoding, reply parsing and completion callbacks on a Rust [Tokio](https://tokio.rs/) runtime. In GLIDE 2.7 this runtime has **one worker thread by default**. The `GLIDE_TOKIO_WORKER_THREADS` environment variable changes it.
+
+The default is right for most applications. At high concurrency the single worker can become the bottleneck: throughput stops rising while latency keeps growing. A second worker removes that limit when the client has enough CPUs, but it costs CPU and can make low-concurrency workloads slower.
+
+### Signs that the worker thread is the bottleneck
+
+No single sign is enough on its own. Look for all of these together:
+
+1. One thread of the client process sits at about 100% of a core (for example `top -H -p <pid>`). The thread is named `glide-worker` in Java and `Valkey-GLIDE th` in Go and Python.
+2. Adding concurrency no longer raises throughput, while latency keeps rising.
+3. The process uses only about two cores even though more are available.
+4. The Valkey server is far from busy.
+
+If the busiest thread belongs to your application rather than to GLIDE, changing `GLIDE_TOKIO_WORKER_THREADS` will not help.
+
+### Recommended values
+
+| Client | When | `GLIDE_TOKIO_WORKER_THREADS` | Context |
+|---|---|---|---|
+| Java | Container limit ≤2 CPUs or few in-flight requests | **1** | |
+| Java | 4+ CPUs and more than ~20 in-flight requests per process | **2** | Commands sent without awaiting can arrive out of order more often. See [Order of Commands Sent Without Awaiting](#java-order-of-commands-sent-without-awaiting). |
+| Java | 8+ CPUs and fan-out with hundreds of in-flight requests | **4** | Same ordering caveat as for 2. |
+| Go | Fewer than 4 CPUs or up to ~10 goroutines per client | **1** | |
+| Go | 4+ CPUs and hundreds of goroutines per client | **2** | Values above 2 did not help in our tests. |
+| Python async | Always | **1** | The asyncio event loop is the bottleneck. More workers only increase CPU usage. |
+| Go and Python async | With client pooling | **1** | Each client starts its own runtime with the configured number of workers. A pool of 32 clients with a value of 2 runs 64 worker threads. |
+| Node.js, C#, Rust, Python sync, Ruby, PHP | Always | Not applicable | These clients ignore the variable. See [Clients that do not use it](#clients-that-do-not-use-it). |
+
+In our tests on 8-vCPU EC2 hosts, the right value roughly doubled throughput (Go 2–2.4×, Java 1.6–2.1×) and halved median latency, while the wrong one cost Go a third of its throughput on 2 CPUs, raised p99 latency 2–11× under a 2-CPU container limit, and added up to 45% (Go) or 10% (Java) CPU per command at low concurrency. Measure with your own workload before rolling a change out.
+
+### Configuring Tokio worker threads
+
+Set the variable in the environment of the client process, to a whole number of 1 or more, before the first client is created:
+
+```bash
+export GLIDE_TOKIO_WORKER_THREADS=2
+```
+
+* **Java** reads the value once per process, when the first client is created; all clients in the JVM share the runtime. Java cannot change its own environment, so set the variable where the JVM is launched (container `env`, systemd `Environment=`, or the launch script). System properties have no effect.
+* **Go** reads the value every time a client is created, and each client gets its own runtime: three clients with a value of 2 start six worker threads. Calling `os.Setenv("GLIDE_TOKIO_WORKER_THREADS", "2")` before `NewClient` or `NewClusterClient` works.
+* **Python async** reads it per client, like Go.
+
+<Aside type="caution">
+  In GLIDE 2.7, setting `GLIDE_TOKIO_WORKER_THREADS=0` crashes the Java process when the first client is created. Go and Python treat `0` as 1. In all clients, a value that is not a number is ignored and the default of 1 is used.
+</Aside>
+
+### Client pools
+
+A [client pool](/how-to/client-pool/) in Go, Python async or Node.js also starts one process-wide runtime with a fixed 2 worker threads (`glide-pool`, or `glide-node-pool` in Node.js) that manages the pool. `GLIDE_TOKIO_WORKER_THREADS` does not change it. In Java, pools run on the shared client runtime.
+
+### Clients that do not use it
+
+These clients ignore `GLIDE_TOKIO_WORKER_THREADS`. Where a client has its own way to change its runtime threads, the table lists it.
+
+| Client | Alternative | How it runs network I/O |
+|---|---|---|
+| Node.js | `GLIDE_SOCKET_LISTENER_WORKERS` sets the pool size. | A process-wide pool of single-threaded runtimes, one per CPU up to 8. Each client is pinned to one of them. |
+| C# | None. | 10 runtime threads per client. |
+| Rust, sync API | Tokio's own `TOKIO_WORKER_THREADS`. | One shared runtime with one thread per CPU. |
+| Rust, async API | Your runtime's configuration. | Your application's Tokio runtime. |
+| Python sync, Ruby, PHP | None. Run more processes to scale. | The calling thread, plus one background runtime thread. |
+
+## Java: Order of Commands Sent Without Awaiting
+
+If one thread sends several commands without waiting for each reply, the Java client does not guarantee that they reach the server in the order they were sent. This happens with the default of one worker thread, and much more often with more workers. In our tests, sending 1,000 `RPUSH` commands to one key from one thread without awaiting put about 2% of neighbouring commands out of order with 1 worker, about 20% with 2 workers and about 31% with 4 workers.
+
+If your code depends on the order, do one of the following:
+
+* Wait for each command before sending the next one, or chain the next command onto the previous future with `thenCompose`.
+* Send the commands together as one non-atomic [batch](/how-to/send-batch-commands/#pipelining-commands-non-atomic-batch), which keeps their order.
+
+Go is not affected: each Go call blocks the calling goroutine until its reply arrives.

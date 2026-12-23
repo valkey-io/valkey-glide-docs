@@ -3,10 +3,6 @@ title: Pubsub Model
 description: Unified Pub/Sub interface across standalone, cluster, and sharded configurations
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
-import { Tabs, TabItem } from '@astrojs/starlight/components';
-
 The design of the PubSub support in GLIDE aims to unify various nuances into a coherent interface, minimizing differences between Sharded, Cluster, and Standalone configurations.
 GLIDE is also responsible for tracking topology changes in real time, ensuring the client remains subscribed regardless of any connectivity issues.
 
@@ -74,7 +70,7 @@ Dynamic subscriptions allow you to subscribe and unsubscribe at runtime without 
 | Unsubscribe from patterns | `punsubscribe(patterns, timeout_ms)` | `punsubscribe_lazy(patterns)` |
 | Unsubscribe from sharded channels (cluster only) | `sunsubscribe(channels, timeout_ms)` | `sunsubscribe_lazy(channels)` |
 
-*NOTE: Method naming varies by language (e.g., `subscribeLazy` in Java/Node.js/Go, `subscribe_lazy` in Python). To unsubscribe from all channels/patterns, pass `None`/`null`/empty or use the constants `ALL_CHANNELS`, `ALL_PATTERNS`, `ALL_SHARDED_CHANNELS`.*
+\*NOTE: Method naming varies by language (e.g., `subscribeLazy` in Java/Node.js/Go, `subscribe_lazy` in Python and Ruby). To unsubscribe from all channels/patterns, pass `None`/`null`/empty or use the constants `ALL_CHANNELS`, `ALL_PATTERNS`, `ALL_SHARDED_CHANNELS`.
 
 Dynamic subscriptions work with both static and dynamic subscriptions — you can use `unsubscribe` to remove a channel that was originally defined in the static config.
 
@@ -117,6 +113,8 @@ Messages have three kinds based on how they were subscribed:
 * **Message** — from exact channel subscriptions (`SUBSCRIBE`)
 * **PMessage** — from pattern subscriptions (`PSUBSCRIBE`)
 * **SMessage** — from sharded channel subscriptions (`SSUBSCRIBE`, cluster only)
+
+Starting with GLIDE 2.8, in Node.js, the decoder for an incoming message is chosen in this order: the decoder passed to `tryGetPubSubMessage()`, the `decoder` in `pubsubSubscriptions`, then the client's `defaultDecoder`. In callback mode, the subscription decoder applies, then `defaultDecoder`; a per-call decoder does not apply. With `Decoder.String`, a message, channel, or pattern that is not valid UTF-8 is delivered as a `Buffer` instead of being dropped. See [Decoding Messages](/how-to/publish-and-subscribe-messages/#decoding-messages-glide-28) for an example.
 
 ## Unsubscribing
 

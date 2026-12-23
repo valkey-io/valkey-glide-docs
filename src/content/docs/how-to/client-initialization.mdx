@@ -3,7 +3,7 @@ title: Client Initialization
 description: Guide for initializing Valkey GLIDE clients in cluster and standalone configurations.
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 Valkey GLIDE provides support for both [Cluster](#cluster) and [Standalone](#standalone) configurations. Please refer to the relevant section based on your specific setup.
 
@@ -17,8 +17,8 @@ To initialize a cluster client, you need to provide a configuration that include
 
 The `NodeAddress` type represents the host and port of a cluster node. The host can be either an IP address, a hostname, or a fully qualified domain name (FQDN).
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClient,
@@ -31,9 +31,9 @@ The `NodeAddress` type represents the host and port of a cluster node. The host 
 
     client = await GlideClusterClient.create(client_config)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClusterClient;
     import glide.api.models.configuration.GlideClusterClientConfiguration;
@@ -50,9 +50,9 @@ The `NodeAddress` type represents the host and port of a cluster node. The host 
 
     GlideClusterClient clusterClient = GlideClusterClient.createClient(config).get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClusterClient} from "@valkey/valkey-glide";
 
@@ -67,9 +67,9 @@ The `NodeAddress` type represents the host and port of a cluster node. The host 
         addresses: addresses
     });
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
         glide "github.com/valkey-io/valkey-glide/go/v2"
@@ -83,9 +83,9 @@ The `NodeAddress` type represents the host and port of a cluster node. The host 
         client, err := glide.NewClusterClient(myConfig)
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     try {
         $addresses = [
@@ -97,9 +97,9 @@ The `NodeAddress` type represents the host and port of a cluster node. The host 
         error_log("Failed to connect to cluster: " . $e->getMessage());
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -110,8 +110,19 @@ The `NodeAddress` type represents the host and port of a cluster node. The host 
 
     await using var client = await GlideClusterClient.CreateClient(config);
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true
+    )
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ### Request Routing
 
@@ -119,31 +130,35 @@ In the cluster, data is divided into slots, and each primary node within the clu
 
 For more details on the routing of specific commands:
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     Please refer to the documentation within the code.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide/blob/main/java/client/src/main/java/glide/api/models/configuration/RequestRoutingConfiguration.java) for routing configuration.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     Please refer to the documentation within the code.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide/blob/main/go/config/request_routing_config.go) for routing configuration.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide-php/blob/main/valkey_glide_cluster.stub.php#L411-L419) for routing configuration.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide-csharp/blob/main/sources/Valkey.Glide/Route.cs) for routing configuration.
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide-ruby/blob/main/lib/valkey/route.rb) for routing configuration.
+  </ClientTab>
+</ClientTabs>
 
 ### Response Aggregation
 
@@ -151,31 +166,35 @@ When requests are dispatched to multiple shards in a cluster (as discussed in th
 
 To learn more about response aggregation for specific commands:
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     Please refer to the documentation within the code.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide/blob/main/java/client/src/main/java/glide/api/models/ClusterValue.java).
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     Please refer to the documentation within the code.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide/blob/main/go/models/response_types.go).
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide-php/blob/main/valkey_glide_cluster.stub.php) for command return types.
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     Please refer to [the documentation within the code](https://github.com/valkey-io/valkey-glide-csharp/blob/main/sources/Valkey.Glide/ClusterValue.cs) for cluster response types.
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    Please refer to the documentation within the code.
+  </ClientTab>
+</ClientTabs>
 
 ### Topology Updates
 
@@ -187,8 +206,8 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
 
 ### Connecting to a Standalone Server
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClient,
@@ -205,9 +224,9 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
 
     client = await GlideClient.create(client_config)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClient;
     import glide.api.models.configuration.GlideClientConfiguration;
@@ -230,9 +249,9 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
 
     GlideClient standaloneClient = GlideClient.createClient(config).get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClient} from "@valkey/valkey-glide";
 
@@ -255,9 +274,9 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
         addresses: addresses
     });
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
         glide "github.com/valkey-io/valkey-glide/go/v2"
@@ -273,9 +292,9 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
         client, err := glide.NewClient(myConfig)
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     try {
         $addresses = [
@@ -290,9 +309,9 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
         error_log("Failed to connect to standalone server: " . $e->getMessage());
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -305,8 +324,259 @@ Valkey GLIDE also supports Standalone deployments, where the database is hosted 
 
     await using var client = await GlideClient.CreateClient(config);
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    # The Ruby client connects to a single standalone address.
+    # Use the read_from option to route reads to replicas.
+    client = Valkey.new(host: "primary.example.com", port: 6379)
+
+    # Or connect with a URL
+    client = Valkey.new(url: "redis://primary.example.com:6379/0")
+    ```
+  </ClientTab>
+</ClientTabs>
+
+### Connect through a Unix domain socket
+
+Unix domain socket connections are currently available only in the Python standalone client.
+
+<ClientTabs>
+  <ClientTab slot="java">
+    :::note[Not currently supported]
+    The Java client does not currently support Unix domain socket connections.
+    :::
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import GlideClient, GlideClientConfiguration, NodeAddress
+
+    config = GlideClientConfiguration(
+        addresses=[NodeAddress(unix_socket_path="/run/valkey/valkey.sock")],
+    )
+    client = await GlideClient.create(config)
+    ```
+
+    The synchronous client accepts the same `GlideClientConfiguration`.
+  </ClientTab>
+
+  <ClientTab slot="node">
+    :::note[Not currently supported]
+    The Node.js client does not currently support Unix domain socket connections.
+    :::
+  </ClientTab>
+
+  <ClientTab slot="go">
+    :::note[Not currently supported]
+    The Go client does not currently support Unix domain socket connections.
+    :::
+  </ClientTab>
+
+  <ClientTab slot="php">
+    :::note[Not currently supported]
+    The PHP client does not currently support Unix domain socket connections.
+    :::
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    :::note[Not currently supported]
+    The C# client does not currently support Unix domain socket connections.
+    :::
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    :::note[Not currently supported]
+    The Ruby client does not currently support Unix domain socket connections.
+    :::
+  </ClientTab>
+</ClientTabs>
+
+#### Unix domain socket limitations
+
+GLIDE rejects the client configuration at creation time if a Unix domain socket address:
+
+* Uses a relative path. The path must be absolute, for example `/run/valkey/valkey.sock`, and short enough to fit in a socket address.
+* Also sets a host or port.
+* Is mixed with TCP addresses in the same configuration.
+* Is used with TLS.
+* Is used with the `DISCOVER_ALL` node discovery mode.
+* Is used with a cluster client. Unix domain sockets are supported only for standalone clients.
+* Is used on Windows. Unix domain sockets are supported only on Unix platforms.
+
+### Configure node discovery
+
+For standalone clients, the node discovery mode controls how the client identifies the primary and replicas:
+
+* `STANDARD` is the default. It verifies node roles with `INFO REPLICATION` and uses only the addresses you provide.
+* `STATIC` trusts the provided addresses without checking their roles. The first address is treated as the primary. Use this mode when connecting through a proxy such as Envoy or HAProxy that does not support `INFO`.
+* `DISCOVER_ALL` discovers the primary and all replicas from any starting node. Discovery runs once, at client creation. `DISCOVER_ALL` cannot be combined with read-only mode or Unix domain socket addresses.
+
+When using `STATIC` mode through a proxy, do not configure a client name because the proxy might not support `CLIENT SETNAME`. The examples below configure `STATIC` mode; use the corresponding `DISCOVER_ALL` value with any primary or replica address to discover the complete standalone topology.
+
+<ClientTabs>
+  <ClientTab slot="java">
+    ```java
+    import glide.api.GlideClient;
+    import glide.api.models.configuration.GlideClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.NodeDiscoveryMode;
+
+    GlideClientConfiguration config = GlideClientConfiguration.builder()
+        .address(NodeAddress.builder()
+            .host("proxy.example.com")
+            .port(6379)
+            .build())
+        .nodeDiscoveryMode(NodeDiscoveryMode.STATIC)
+        .build();
+
+    GlideClient client = GlideClient.createClient(config).get();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        GlideClient,
+        GlideClientConfiguration,
+        NodeAddress,
+        NodeDiscoveryMode,
+    )
+
+    config = GlideClientConfiguration(
+        addresses=[NodeAddress(host="proxy.example.com", port=6379)],
+        node_discovery_mode=NodeDiscoveryMode.STATIC,
+    )
+    client = await GlideClient.create(config)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideClient, NodeDiscoveryMode } from "@valkey/valkey-glide";
+
+    const client = await GlideClient.createClient({
+        addresses: [{ host: "proxy.example.com", port: 6379 }],
+        nodeDiscoveryMode: NodeDiscoveryMode.Static,
+    });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+    )
+
+    clientConfig := config.NewClientConfiguration().
+        WithAddress(&config.NodeAddress{Host: "proxy.example.com", Port: 6379}).
+        WithNodeDiscoveryMode(config.NodeDiscoveryModeStatic)
+
+    client, err := glide.NewClient(clientConfig)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $client = new ValkeyGlide();
+    $client->connect(
+        addresses: [['host' => 'proxy.example.com', 'port' => 6379]],
+        node_discovery_mode: ValkeyGlide::NODE_DISCOVERY_MODE_STATIC
+    );
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using static Valkey.Glide.ConnectionConfiguration;
+
+    var config = new StandaloneClientConfigurationBuilder()
+        .WithAddress("proxy.example.com", 6379)
+        .WithNodeDiscoveryMode(NodeDiscoveryMode.Static)
+        .Build();
+
+    await using var client = await GlideClient.CreateClient(config);
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    :::note[Not currently supported]
+    The Ruby client does not currently expose a node discovery mode.
+    :::
+  </ClientTab>
+</ClientTabs>
+
+### Standalone read-only mode
+
+Enable read-only mode on a standalone client to connect to a replica-only endpoint. The option is off by default. With it enabled, the client skips primary-role discovery. At least one configured endpoint must be reachable to serve reads. The client rejects write commands, including writes in batches and transactions.
+
+This option is currently not available for C#, PHP, and Ruby. Do not combine it with AZ-affinity read strategies.
+
+<ClientTabs>
+  <ClientTab slot="python">
+    ```python
+    from glide import GlideClient, GlideClientConfiguration, NodeAddress
+
+    config = GlideClientConfiguration(
+        addresses=[NodeAddress(host="replica.example.com", port=6379)],
+        read_only=True,
+    )
+    client = await GlideClient.create(config)
+    ```
+  </ClientTab>
+
+  <ClientTab slot="java">
+    ```java
+    import glide.api.GlideClient;
+    import glide.api.models.configuration.GlideClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+
+    GlideClientConfiguration config = GlideClientConfiguration.builder()
+        .address(NodeAddress.builder()
+            .host("replica.example.com")
+            .port(6379)
+            .build())
+        .readOnly(true)
+        .build();
+    GlideClient client = GlideClient.createClient(config).get();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideClient } from "@valkey/valkey-glide";
+
+    const client = await GlideClient.createClient({
+        addresses: [{ host: "replica.example.com", port: 6379 }],
+        readOnly: true,
+    });
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+    )
+
+    func newReplicaClient() (*glide.Client, error) {
+        clientConfig := config.NewClientConfiguration().
+            WithAddress(&config.NodeAddress{Host: "replica.example.com", Port: 6379}).
+            WithReadOnly(true)
+
+        return glide.NewClient(clientConfig)
+    }
+    ```
+  </ClientTab>
+</ClientTabs>
+
+[Read strategies](/how-to/connections/read-strategy/) choose where to send reads within the known topology. Setting `ReadFrom` alone still requires a primary for a standalone client. Enabling standalone read-only mode does not send the Valkey Cluster [`READONLY` command](https://valkey.io/commands/readonly/), which configures reads on a cluster replica connection.
 
 ## Configuration Options
 

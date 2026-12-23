@@ -16,12 +16,89 @@ For most workloads, **use a single GLIDE client instance for the best performanc
 GLIDE leverages Valkey's [pipelining](https://valkey.io/topics/pipelining/) capabilities to efficiently handle large amounts of requests, even from multiple threads, using a single connection.
 For more on GLIDE's multiplex architecture, take a look at [Asynchronous Execution](/concepts/architecture/async-execution/).
 
+### PHP persistent clients
+
+PHP normally closes a client at the end of each request. In PHP-FPM and other long-lived workers, use `persistent_id`, `pconnect()`, or the cluster constructor's `persistent: true` option to reuse a client in later requests handled by the same process.
+
+```php
+$client = new ValkeyGlide();
+$client->connect(
+    addresses: [['host' => 'localhost', 'port' => 6379]],
+    persistent_id: 'orders'
+);
+
+$phpredisStyle = new ValkeyGlide();
+$phpredisStyle->pconnect('localhost', 6379);
+
+$cluster = new ValkeyGlideCluster(
+    addresses: [['host' => 'localhost', 'port' => 7001]],
+    persistent: true
+);
+```
+
+A client is reused only when its configuration matches and no other object is using it. GLIDE clears an active `WATCH` and restores the configured database before keeping the client. It discards the client if cleanup fails or if the request changed connection state through operations such as `RESET`, `CLIENT SETNAME`, subscriptions, password rotation, or raw `AUTH`, `HELLO`, `MULTI`, or `WATCH`. Persistent clients are not reused across `fork()`, and custom address resolvers disable persistence.
+
+`valkey_glide.max_persistent_clients` limits retained clients per process or per thread in a ZTS build. The default is 32; setting it to 0 disables persistent clients.
+
+#### Persistent client statistics
+
+`ValkeyGlide::getStatistics()` and `ValkeyGlideCluster::getStatistics()` also return per-process (per-thread under ZTS) persistent-client counters. They are appended after the existing keys, which are unchanged. For the existing keys, see [Tracking resources](/how-to/monitoring/tracking-resources/).
+
+```php
+$stats = $client->getStatistics();
+
+echo "Kept: {$stats['persistent_clients_kept']}\n";
+echo "Reused: {$stats['persistent_clients_reused']}\n";
+echo "Busy: {$stats['persistent_clients_busy']}\n";
+echo "Evicted: {$stats['persistent_clients_evicted']}\n";
+```
+
+| Key                                   | Meaning                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `persistent_clients_kept`             | Clients kept now. A gauge, and the only key that can decrease.                           |
+| `persistent_clients_created`          | New clients kept.                                                                        |
+| `persistent_clients_reused`           | Kept clients reused by a later request.                                                  |
+| `persistent_clients_busy`             | A kept client was busy, so a non-kept client was used instead.                           |
+| `persistent_clients_not_kept`         | The limit was reached and every kept client was in use.                                  |
+| `persistent_clients_evicted`          | An idle client was closed to make room at `valkey_glide.max_persistent_clients`.         |
+| `persistent_clients_closed`           | A kept client was closed by `close()`.                                                   |
+| `persistent_clients_discarded_state`  | Closed after a connection-state change (`reset()`, subscribe, raw `SELECT`/`AUTH`, ...). |
+| `persistent_clients_discarded_restore`| Closed after a failed `UNWATCH` or database restore.                                     |
+| `persistent_clients_discarded_fork`   | Inherited through `fork()`, then replaced or removed at the limit.                       |
+
+Notes:
+
+* With `valkey_glide.max_persistent_clients = 0`, all `persistent_clients_*` keys stay 0.
+* Each discard reason has its own counter because each points to a different cause: a code path that dirties the connection, a failing restore, explicit `close()` calls, a limit that is too low, or forking.
+
+Limitations:
+
+* In a forked child, the counters start from the parent's values, and `persistent_clients_kept` includes inherited clients that the child cannot use.
+* The `persistent_clients_*` keys are per process (per thread under ZTS). The existing `total_*` keys are process-wide.
+* Clients that are never kept because an `address_resolver` is configured are not counted.
+
 ## When to Use Multiple Clients
 
 Due to the multiplex design, a single connection becomes a bottleneck when executing commands that can block the connection. Currently, it is recommended
 to use separate clients in these situations.
 
 Be aware that in cluster mode, GLIDE maintains a connection to each node in the cluster; it is not scalable to open a large number of clients.
+
+### Connection count in large clusters
+
+A cluster client opens two connections to every node of the cluster, primaries and replicas alike, whatever `ReadFrom` strategy it uses: one carries commands, the other carries only topology queries. With `lazyConnect`, the same connections are opened at the first command instead of at creation. Each client instance has its own connections, so the total grows with the number of clients:
+
+| Cluster | 1 client | 4 clients | Client pool, `MaxSize` 10 |
+| --- | --- | --- | --- |
+| 3 primaries + 3 replicas | 12 | 48 | up to 120 |
+| 30 primaries + 30 replicas | 120 | 480 | up to 1,200 |
+| 100 primaries + 100 replicas | 400 | 1,600 | up to 4,000 |
+
+The table gives totals across the whole cluster for one application process. Each node carries two connections per client instance in every process, so a node's load, the number its `maxclients` limit has to allow, is 2 x clients per process x processes: for example 2 x 4 x 50 = 400 connections on every node for 50 processes with 4 clients each. On large clusters:
+
+* Use one client per process, shared by all threads or goroutines, unless one of the cases above applies.
+* When a case above needs extra clients, create only those, for example one dedicated client for blocking commands.
+* Size a [client pool](/how-to/client-pool/) by the number of commands that must run at the same time, not by the number of callers: every pooled client is a full cluster client with its own connections to every node.
 
 ### Reading and Writing Large Values
 
@@ -41,6 +118,10 @@ Using a blocking command will prevent all subsequent commands on the pipeline fr
 High-throughput Pub/Sub workloads can decrease overall throughput on a shared connection. Consider using a dedicated client for Pub/Sub for the best performance.
 
 For more details on configuring Pub/Sub with GLIDE, see [Pub/Sub Messaging](/how-to/publish-and-subscribe-messages/).
+
+### Ruby processes that fork
+
+Do not use a Ruby `Valkey` instance inherited from a parent process. Commands on an inherited client raise `Valkey::InheritedError`; create a new client in each child, such as in a Puma or Unicorn worker boot hook.
 
 ### WATCH/UNWATCH Commands
 

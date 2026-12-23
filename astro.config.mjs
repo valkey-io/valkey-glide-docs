@@ -46,6 +46,10 @@ const googleTagManagerBody = isDev
 
 export default defineConfig({
   site: "https://glide.valkey.io",
+  redirects: {
+    "/concepts/client-features/compression":
+      "/concepts/client-features/transparent-compression",
+  },
   integrations: [
     mermaid({
       theme: "default",
@@ -54,7 +58,10 @@ export default defineConfig({
     starlight({
       title: "Valkey Glide",
       head: [...googleTagManagerHeader],
-      components: { ...googleTagManagerBody },
+      components: {
+        ...googleTagManagerBody,
+        Search: "./src/components/Search.astro",
+      },
       logo: {
         light: "./src/assets/valkey-glide-logo-with-name-light.svg",
         dark: "./src/assets/valkey-glide-logo-with-name-dark.svg",
@@ -145,12 +152,16 @@ export default defineConfig({
             "how-to/connection-management",
             "how-to/publish-and-subscribe-messages",
             "how-to/send-batch-commands",
+            "how-to/client-pool",
+            "how-to/performance-tuning",
+            "how-to/isolated-scope",
             "how-to/synchronous-connection",
             "how-to/execute-custom-scripts",
             "how-to/execute-custom-commands",
             "how-to/load-and-execute-functions",
             "how-to/scan-cluster",
             "how-to/compressing-data",
+            "how-to/rdma-transfers",
             {
               label: "Security",
               items: [
@@ -179,7 +190,9 @@ export default defineConfig({
                 "how-to/connections/circuit-breaker",
                 "how-to/connections/configure-lazy-connection",
                 "how-to/connections/limit-inflight-requests",
+                "how-to/connections/periodic-checks",
                 "how-to/connections/read-strategy",
+                "how-to/connections/recovery-queue",
                 "how-to/connections/resilience-best-practices",
                 "how-to/connections/timeouts-and-reconnect-strategy",
               ],
@@ -339,6 +352,7 @@ export default defineConfig({
           collapsed: true,
           items: [
             "commands/supported-commands",
+            "reference/supported-features",
             "reference/access-control",
             "reference/scripting-reference",
             "reference/client-comparisons",
@@ -376,6 +390,11 @@ export default defineConfig({
                 {
                   label: "PHP",
                   link: "https://github.com/valkey-io/valkey-glide-php/blob/main/valkey_glide.stub.php",
+                  attrs: { style: "font-style: italic", target: "_blank" },
+                },
+                {
+                  label: "Ruby",
+                  link: "https://github.com/valkey-io/valkey-glide-ruby",
                   attrs: { style: "font-style: italic", target: "_blank" },
                 },
               ],

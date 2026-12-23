@@ -128,14 +128,15 @@ Valkey GLIDE PHP supports flexible connection patterns for compatibility with PH
             ['host' => '127.0.0.1', 'port' => 7000],
             ['host' => '127.0.0.1', 'port' => 7001]
         ],
-        timeout: 2.5
+        timeout: 2.5,  // Connection timeout in seconds
+        auth: ['user', 'password']  // Username and password
     );
     ```
   </TabItem>
 </Tabs>
 
 :::caution
-You cannot mix PHPRedis-style and ValkeyGlide-style parameters in the same call. Choose one style and use it consistently.
+Do not combine PHPRedis-style parameters with `addresses` or with the equivalent Valkey GLIDE parameter: `auth` with `credentials`, a non-zero `read_timeout` with `request_timeout`, or a non-zero `timeout` with `advanced_config['connection_timeout']`.
 :::
 
 ### PHPRedis Compatibility
@@ -309,7 +310,7 @@ $cluster = new ValkeyGlideCluster(
 ```
 
 :::caution
-Cannot mix PHPRedis-style and ValkeyGlide-style parameters.
+Cannot mix PHPRedis-style parameters with `addresses` or with the ValkeyGlide-style parameter they replace. See [Cluster Connection](#cluster-connection).
 :::
 
 ### 2. Method Signatures
@@ -361,9 +362,69 @@ if ($client->get('nonexistent') === false) {
 }
 ```
 
+#### Error introspection: `getLastError()` / `clearLastError()`
+
+`ValkeyGlide` and `ValkeyGlideCluster` implement the PHPRedis `getLastError()` and `clearLastError()` methods.
+
+| Method             | Signature                  | Description                                                     |
+| ------------------ | -------------------------- | --------------------------------------------------------------- |
+| `getLastError()`   | `getLastError(): ?string`  | Returns the last command error message, or `NULL` if none is set |
+| `clearLastError()` | `clearLastError(): bool`   | Clears the last error message. Always returns `true`            |
+
+* A command that fails and returns `false` records the server error message.
+* Successful commands do not clear the last error.
+* A new error overwrites the previous one.
+* Only `clearLastError()` resets it.
+
+<Tabs>
+  <TabItem label="PHPRedis">
+    ```php
+    $redis = new Redis();
+    $redis->connect('127.0.0.1', 6379);
+
+    // Force an error: INCR on a list
+    $redis->rPush('mylist', 'a');
+    $redis->incr('mylist'); // returns false
+
+    echo $redis->getLastError(); // contains "WRONGTYPE"
+
+    // Successful commands do not clear the error
+    $redis->set('other', 'value');
+    echo $redis->getLastError(); // still contains "WRONGTYPE"
+
+    $redis->clearLastError(); // returns true
+    var_dump($redis->getLastError()); // NULL
+    ```
+  </TabItem>
+
+  <TabItem label="Valkey GLIDE">
+    ```php
+    $client = new ValkeyGlide();
+    $client->connect('127.0.0.1', 6379);
+
+    // Force an error: INCR on a list
+    $client->rPush('mylist', 'a');
+    $client->incr('mylist'); // returns false
+
+    echo $client->getLastError(); // contains "WRONGTYPE"
+
+    // Successful commands do not clear the error
+    $client->set('other', 'value');
+    echo $client->getLastError(); // still contains "WRONGTYPE"
+
+    $client->clearLastError(); // returns true
+    var_dump($client->getLastError()); // NULL
+    ```
+  </TabItem>
+</Tabs>
+
+:::note
+`NOSCRIPT` errors keep the `NOSCRIPT` prefix (for example, `"NOSCRIPT No matching script..."`), so libraries such as Symfony Lock that match on it to reload scripts work unchanged.
+:::
+
 ### 5. Configuration Options
 
-PHPRedis options such as `OPT_SERIALIZER`, `OPT_PREFIX`, `OPT_SCAN`, and `OPT_COMPRESSION` are not currently supported. Use application-level serialization and key prefixing instead.
+The compatibility layer supports the PHPRedis `OPT_PREFIX` and `OPT_SCAN` options through `setOption()` and `getOption()`. `OPT_SERIALIZER` and `OPT_COMPRESSION` are not currently supported. Use application-level serialization instead.
 
 #### `OPT_REPLY_LITERAL` Support
 
@@ -380,6 +441,16 @@ $result = $client->set('key', 'value'); // Returns true (default)
 <Aside type="note">
   `OPT_REPLY_LITERAL` affects: `SET`, `MSET`, `SETEX`, `PSETEX`, `SELECT`, `FLUSHDB`, `FLUSHALL`, `RENAME`, `RESTORE`, `CONFIG SET`, `LSET`, `LTRIM`, and `HMSET`.
 </Aside>
+
+### 6. DELEX compatibility
+
+`delex()` requires Valkey 9.2 or later. PHPRedis calls that use `['IFEQ' => $value]` or `['IFNE' => $value]` with a string value work unchanged.
+
+When migrating other calls:
+
+* PHPRedis with Redis allows `delex($key)`, `delex($key, null)`, and `delex($key, [])` as unconditional deletes. Valkey requires a condition, so GLIDE returns `false`. Use `del($key)` instead.
+* PHPRedis supports the Redis-only `IFDEQ` and `IFDNE` digest conditions. Valkey does not provide an equivalent.
+* GLIDE requires the `IFEQ` or `IFNE` comparison value to be a string. Convert or serialize other values before calling `delex()`.
 
 ## Advanced Features
 
@@ -419,6 +490,20 @@ if ($balance >= 100) {
     $client->exec();
 }
 ```
+
+:::caution[SCAN commands in multi() or pipeline]
+`scan()`, `sScan()`, `hScan()` and `zScan()` (standalone and cluster) throw a `ValkeyGlideException` when called inside `multi()` or `multi(ValkeyGlide::PIPELINE)`. Nothing is queued, the iterator or cursor is not modified, and the batch stays open so `exec()` and `discard()` still work. PHPRedis raises a fatal `E_ERROR` for `Redis` and throws `RedisClusterException` for `RedisCluster`. GLIDE throws a catchable `ValkeyGlideException` in both cases. Run SCAN commands outside the batch:
+
+```php
+$client->multi();
+$client->set('key1', 'value1');
+$results = $client->exec();
+
+$iterator = null;
+$keys = $client->sScan('myset', $iterator);
+```
+
+:::
 
 ### TLS/SSL Support
 
@@ -484,6 +569,10 @@ while ($cursor->hasNext()) {
 }
 ```
 
+:::caution
+Cluster `scan()` cannot be called inside `multi()` or `multi(ValkeyGlide::PIPELINE)`. It throws a `ValkeyGlideException`, so run it outside the batch.
+:::
+
 ## Supported Features
 
 Valkey GLIDE PHP supports all major Redis/Valkey features including:
@@ -505,6 +594,8 @@ Valkey GLIDE PHP supports all major Redis/Valkey features including:
 * [ ] Add exception handling around connection operations
 * [ ] Update return type expectations for consistency
 * [ ] Test cluster operations if using cluster mode
+* [ ] Verify code that depends on `getLastError()` / `clearLastError()`, such as Symfony Lock
+* [ ] Move SCAN, SSCAN, HSCAN and ZSCAN calls out of multi()/pipeline()
 * [ ] Update configuration to use `connect()` method parameters
 * [ ] Verify TLS/SSL configuration if using encrypted connections
 * [ ] Test IAM authentication if using AWS ElastiCache
@@ -524,7 +615,7 @@ Valkey GLIDE PHP typically provides:
 * **PHP Version**: Requires PHP 8.1+ (PHP 8.3+ for `ValkeyGlide::registerPHPRedisAliases()` method)
 * **Redis/Valkey**: Compatible with Redis 6.2, 7.0, 7.2 and Valkey 7.2, 8.0, 8.1
 * **Extensions**: No conflicts with other Redis extensions
-* **Platforms**: Linux (Ubuntu 20+), macOS 14.7+ (Alpine/MUSL not supported)
+* **Platforms**: Linux (Ubuntu 24.04, Alpine 3.19+), macOS 14.7+
 
 ## Getting Help
 

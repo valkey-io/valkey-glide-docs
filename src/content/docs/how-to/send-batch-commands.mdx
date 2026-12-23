@@ -3,7 +3,9 @@ title: Send Batch Commands
 description: Learn how to send batch commands with GLIDE clients.
 ---
 
-import {LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
+import { ClientTab, ClientTabs } from '@components/client-tabs';
+
+import { LinkCard } from '@astrojs/starlight/components';
 
 With GLIDE 2.0, `Batch` API replaces the previous `Transaction` API to support both atomic and non-atomic execution of commands in batches.
 This guide will go over how to send commands in batches using the new `Batch` API.
@@ -20,8 +22,8 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
 
 ### Standalone
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
      GlideClientConfiguration,
@@ -59,9 +61,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
      except RequestError as e:
         print(f"Batch failed:", e)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClient;
     import glide.api.models.configuration.GlideClientConfiguration;
@@ -99,9 +101,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
         System.err.println("Batch failed: " + e.getMessage());
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import { GlideClient, Batch, BatchOptions } from "@valkey/valkey-glide";
 
@@ -138,9 +140,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
         console.error("Batch failed:", e.message);
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
     	glide "github.com/valkey-io/valkey-glide/go/v2"
@@ -176,9 +178,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
         // Atomic Batch Results: [OK OK 50 50 50]
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     // Create client configuration
     $client = new ValkeyGlide();
@@ -196,9 +198,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
     echo "Atomic Transaction Results: " . print_r($results, true);
     // Atomic Transaction Results: [true, true, 50, 50, "50"]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using Valkey.Glide.Pipeline;
@@ -225,13 +227,48 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
     Console.WriteLine($"Atomic Batch Results: {string.Join(", ", results!)}");
     // Atomic Batch Results: OK, OK, 50, 50, 50
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    # Initialize client
+    client = Valkey.new(host: "localhost", port: 6379)
+
+    # Create an atomic transaction using multi
+    results = client.multi do |tx|
+      tx.set("account:source", "100")
+      tx.set("account:dest", "0")
+      tx.incrby("account:dest", 50)
+      tx.decrby("account:source", 50)
+      tx.get("account:source")
+    end
+
+    puts "Atomic Transaction Results: #{results.inspect}"
+    # Atomic Transaction Results: ["OK", "OK", 50, 50, "50"]
+    ```
+
+    Use `watch` / `unwatch` for optimistic locking around a transaction:
+
+    ```ruby
+    client.watch("account:source") do
+      if client.get("account:source") == "100"
+        client.multi do |tx|
+          tx.decrby("account:source", 50)
+        end
+      else
+        client.unwatch
+      end
+    end
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ### Cluster
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClientConfiguration,
@@ -267,9 +304,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
     except RequestError as e:
         print("Atomic cluster batch failed:", e)
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.models.ClusterBatch;
     import glide.api.models.ClusterBatchOptions;
@@ -311,9 +348,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
         System.err.println("Atomic cluster batch failed: " + e.getMessage());
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import { GlideClusterClient, ClusterBatch, ClusterBatchOptions } from "@valkey/valkey-glide";
 
@@ -348,9 +385,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
         console.error("Atomic cluster batch failed:", e);
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
     	glide "github.com/valkey-io/valkey-glide/go/v2"
@@ -384,9 +421,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
         // Atomic Cluster Batch Results: [OK 6 6]
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     // Initialize cluster client
     $client = new ValkeyGlideCluster(
@@ -403,9 +440,9 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
     echo "Atomic Cluster Transaction: " . print_r($results, true);
     // Atomic Cluster Transaction: [true, 6, "6"]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using Valkey.Glide.Pipeline;
@@ -432,8 +469,45 @@ A transaction is an all-or-nothing set of commands sent in a single request to V
     Console.WriteLine($"Atomic Cluster Batch: {string.Join(", ", results!)}");
     // Atomic Cluster Batch: OK, 6, 6
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    # Initialize cluster client
+    nodes = [{ host: "127.0.0.1", port: 6379 }]
+    client = Valkey.new(nodes: nodes, cluster_mode: true)
+
+    # Create an atomic transaction (all keys map to same slot)
+    visits = nil
+    results = client.multi do |tx|
+      tx.set("user:100:visits", "1")
+      visits = tx.incrby("user:100:visits", 5)
+      tx.get("user:100:visits")
+    end
+
+    puts "Atomic Cluster Transaction: #{results.inspect}"
+    # Atomic Cluster Transaction: ["OK", 6, "6"]
+    puts visits.value # 6
+    ```
+
+    Commands queued in `multi` and `pipelined` blocks return `Valkey::Future` placeholders. Read `future.value` after the block finishes to obtain that command's reply. Reading it inside the block raises `Valkey::FutureNotReady`; an aborted batch or `WATCH` conflict raises `Valkey::FutureAborted`.
+
+    Runtime command errors raise by default. Pass `exception: false` to keep successful replies and return a `Valkey::CommandError` in the failed command's result slot. Queue-time transaction errors still raise `Valkey::ExecAbortError`.
+
+    ```ruby
+    results = client.multi(exception: false) do |tx|
+      tx.set("{batch}:counter", "not-a-number")
+      tx.incr("{batch}:counter")
+      tx.set("{batch}:other", "saved")
+    end
+
+    results[1].is_a?(Valkey::CommandError) # true
+    client.get("{batch}:other")            # "saved"
+    ```
+  </ClientTab>
+</ClientTabs>
 
 :::caution[Important]
 If you attempt to include keys from different slots, the batch creation will throw an exception informing you that keys must map to the same slot when `isAtomic = true`.
@@ -443,10 +517,12 @@ If you attempt to include keys from different slots, the batch creation will thr
 
 Pipelining is a group of commands sent in a single request that does not guarantee atomicity or isolation. GLIDE handles this as non-atomic batches.
 
+For details about read routing, see [Read routing for non-atomic batches](/concepts/client-features/batch-commands/#read-routing-for-non-atomic-batches).
+
 ### Standalone
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClientConfiguration,
@@ -480,9 +556,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     print("Pipeline Results:", results)
     # Expected output: Pipeline Results: ['OK', 'OK', 'value1', 'value2']
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClient;
     import glide.api.models.Batch;
@@ -511,9 +587,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     System.out.println("Pipeline Results: " + Arrays.toString(results));
     // Pipeline Results: ["OK", "OK", "value1", "value2"]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import { GlideClient, Batch, BatchOptions} from "@valkey/valkey-glide";
 
@@ -545,9 +621,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     console.log("Pipeline Results:", results);
     // Pipeline Results: ["OK", "OK", "value1", "value2"]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
     	glide "github.com/valkey-io/valkey-glide/go/v2"
@@ -577,9 +653,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     fmt.Printf("Pipeline Results: %+v\n", res)
     // Pipeline Results: [OK OK value1 value2]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     // Create client configuration
     $client = new ValkeyGlide();
@@ -596,9 +672,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     echo "Pipeline Results: " . print_r($results, true);
     // Pipeline Results: [true, true, "value1", "value2"]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using Valkey.Glide.Pipeline;
@@ -626,13 +702,35 @@ Pipelining is a group of commands sent in a single request that does not guarant
     Console.WriteLine($"Pipeline Results: {string.Join(", ", results!)}");
     // Pipeline Results: OK, OK, value1, value2
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    # Initialize client
+    client = Valkey.new(host: "localhost", port: 6379)
+
+    # Create non-atomic pipeline using pipelined
+    first_value = nil
+    results = client.pipelined do |pipe|
+      pipe.set("temp:key1", "value1")
+      pipe.set("temp:key2", "value2")
+      first_value = pipe.get("temp:key1")
+      pipe.get("temp:key2")
+    end
+
+    puts "Pipeline Results: #{results.inspect}"
+    # Pipeline Results: ["OK", "OK", "value1", "value2"]
+    puts first_value.value # value1
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ### Cluster
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClientConfiguration,
@@ -677,9 +775,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     print("Pipeline Cluster Results:", pipeline_results)
     # Expected output: Pipeline Cluster Results: ['OK', 125, '125', 1, 2, ['user2', 'user1']]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.models.ClusterBatch;
     import glide.api.models.ClusterBatchOptions;
@@ -725,9 +823,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     System.out.println("Pipeline Cluster Results: " + Arrays.toString(pipelineResults));
     // Pipeline Cluster Results: ["OK", 125, "125", 1, 2, ["user2", "user1"]]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import { GlideClusterClient, ClusterBatch, ClusterBatchOptions, ClusterBatchRetryStrategy } from "@valkey/valkey-glide";
     // Initialize cluster client configuration
@@ -761,15 +859,14 @@ Pipelining is a group of commands sent in a single request that does not guarant
         .lpush("recent:logins", ["user2"])
         .lrange("recent:logins", 0, 1);
 
-
     // Execute with raiseOnError = false
     const pipelineResults = await glideClusterClient.exec(pipelineCluster, false, pipelineOptions);
     console.log("Pipeline Cluster Results:", pipelineResults);
     // Expected output: Pipeline Cluster Results: ["OK", 125, "125", 1, 2, ["user2", "user1"]]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
     	glide "github.com/valkey-io/valkey-glide/go/v2"
@@ -807,9 +904,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     fmt.Printf("Pipeline Cluster Results: %+v\n", res)
     // Pipeline Cluster Results: [OK 125 125 1 2 [user2 user1]]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     // Initialize cluster client
     $client = new ValkeyGlideCluster(
@@ -829,9 +926,9 @@ Pipelining is a group of commands sent in a single request that does not guarant
     echo "Pipeline Cluster Results: " . print_r($results, true);
     // Pipeline Cluster Results: [true, 125, "125", 1, 2, ["user2", "user1"]]
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using Valkey.Glide.Pipeline;
@@ -865,8 +962,56 @@ Pipelining is a group of commands sent in a single request that does not guarant
     Console.WriteLine($"Pipeline Cluster Results: {string.Join(", ", results!)}");
     // Pipeline Cluster Results: OK, 125, 125, 1, 2, [user2, user1]
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    # Initialize cluster client
+    nodes = [{ host: "localhost", port: 6379 }]
+    client = Valkey.new(nodes: nodes, cluster_mode: true)
+
+    # Create pipeline spanning multiple slots
+    results = client.pipelined do |pipe|
+      pipe.set("page:home:views", "100")
+      pipe.incrby("page:home:views", 25)
+      pipe.get("page:home:views")
+      pipe.lpush("recent:logins", "user1")
+      pipe.lpush("recent:logins", "user2")
+      pipe.lrange("recent:logins", 0, 1)
+    end
+
+    puts "Pipeline Cluster Results: #{results.inspect}"
+    # Pipeline Cluster Results: ["OK", 125, "125", 1, 2, ["user2", "user1"]]
+    ```
+  </ClientTab>
+</ClientTabs>
+
+## SCAN commands in a batch (PHP)
+
+:::caution[PHP only]
+In the PHP client, `scan()`, `sScan()`, `hScan()` and `zScan()` (standalone and cluster, including cluster `scan()` with `ClusterScanCursor`) cannot be called inside `multi()` or `multi(ValkeyGlide::PIPELINE)`. The call throws a `ValkeyGlideException` with the message `Can't call SCAN commands in multi or pipeline mode`.
+:::
+
+The call queues nothing and leaves the by-reference iterator or cursor untouched. The batch stays open, so `exec()` and `discard()` still work. Run SCAN commands outside the batch:
+
+```php
+$client->multi();
+try {
+    $iterator = null;
+    $client->sScan('myset', $iterator);
+} catch (ValkeyGlideException $e) {
+    // "Can't call SCAN commands in multi or pipeline mode"
+}
+$client->exec(); // or $client->discard()
+
+// Run SCAN outside the batch
+$iterator = null;
+$members = $client->sScan('myset', $iterator);
+```
+
+Earlier versions queued these calls, which could return corrupted data at `exec()`, and cluster `scan()` ran immediately outside the batch.
 
 ## Next Steps
 

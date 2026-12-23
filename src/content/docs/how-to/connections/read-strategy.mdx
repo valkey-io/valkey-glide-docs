@@ -3,7 +3,7 @@ title: Specify a Read Strategy
 description: Guide for configuring read strategies to route read commands to primary or replica nodes.
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { ClientTab, ClientTabs } from '@components/client-tabs';
 
 By default, Valkey GLIDE directs read commands to the primary node that owns a specific slot. For applications that prioritize read throughput and can tolerate possibly stale data, Valkey GLIDE provides the flexibility to route reads to replica nodes.
 
@@ -11,17 +11,140 @@ Valkey GLIDE provides support for the following read strategies, allowing you to
 
 ## Available Read Strategies
 
-| Strategy                                                                            | Description                                                                                                                                                                                                           |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Primary (Default)**                                                               | Always read from primary, in order to get the freshest data.                                                                                                                                                          |
-| [Prefer Replica](#prefer-replica)                                                   | Spread requests between all replicas in a round robin manner. If no replica is available, route the requests to the primary.                                                                                          |
-| [AZ Affinity](#az-affinity)                                                         | Spread the read requests between replicas in the same client's availability zone in a round robin manner, falling back to other replicas or the primary if needed.                                                    |
-| [AZ Affinity Replicas and Primary](#az-affinity-replicas-and-primary-read-strategy) | Spread the read requests among nodes within the client's availability zone in a round robin manner, prioritizing local replicas, then the local primary, and falling back to other replicas or the primary if needed. |
+The table describes ordinary cluster reads. Candidate nodes belong to the key's shard; “local” means the client's configured availability zone (AZ). Writes continue to go to the primary. See [command routing](/concepts/client-features/command-routing/#read-strategy) for the standalone fallback difference.
+
+| Strategy                                                                            | Description                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Primary (Default)**                                                               | Always read from primary, in order to get the freshest data.                                                                                                                                                                                                |
+| [All Nodes](#all-nodes)                                                             | Rotate reads across available primary and replica connections, without an AZ preference.                                                                                                                                                                    |
+| [Prefer Replica](#prefer-replica)                                                   | Spread requests between all replicas in a round robin manner. If no replica is available, route the requests to the primary.                                                                                                                                |
+| [AZ Affinity](#az-affinity)                                                         | Spread the read requests between replicas in the same client's availability zone in a round robin manner, falling back to other available replicas, then to the primary only if no replica is available.                                                    |
+| [AZ Affinity Replicas and Primary](#az-affinity-replicas-and-primary-read-strategy) | Spread the read requests among nodes within the client's availability zone in a round robin manner, prioritizing local replicas, then the local primary, and falling back to other available replicas, then to the primary only if no replica is available. |
+| [AZ Affinity All Nodes](#az-affinity-all-nodes)                                     | Spread the read requests equally among all nodes (primary and replicas) within the client's availability zone in a round robin manner, falling back to a round robin across all nodes if no node in the client's availability zone is available.            |
+
+:::note[Replica reads]
+Strategies that include replicas can return stale data. The `set`/`get` examples below demonstrate routing; a read from a replica is not guaranteed to observe the preceding write immediately.
+:::
+
+:::note[Configuring AZ strategies]
+All AZ strategies require the application's AZ. The value must match the node AZ information reported by the server. An incorrect nonempty AZ can match no nodes and cause cross-AZ fallback. AZ strategies are incompatible with standalone `readOnly` mode.
+:::
+
+### All Nodes
+
+Use All Nodes to share reads between the primary and replicas without preferring an AZ. It does not require a client AZ.
+
+<ClientTabs>
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        GlideClusterClient,
+        GlideClusterClientConfiguration,
+        NodeAddress,
+        ReadFrom
+    )
+
+    addresses = [NodeAddress(host="address.example.com", port=6379)]
+    client_config = GlideClusterClientConfiguration(addresses, read_from=ReadFrom.ALL_NODES)
+
+    client = await GlideClusterClient.create(client_config)
+    await client.set("key1", "val1")
+    # get rotates across available primary and replicas for the key's shard
+    await client.get("key1")
+    ```
+  </ClientTab>
+
+  <ClientTab slot="java">
+    ```java
+    import glide.api.GlideClusterClient;
+    import glide.api.models.configuration.GlideClusterClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.ReadFrom;
+
+    GlideClusterClientConfiguration config = GlideClusterClientConfiguration.builder()
+        .address(NodeAddress.builder()
+            .host("address.example.com")
+            .port(6379)
+            .build())
+        .readFrom(ReadFrom.ALL_NODES)
+        .build();
+    GlideClusterClient client = GlideClusterClient.createClient(config).get();
+
+    client.set("key1", "val1").get();
+
+    // get rotates across available primary and replicas for the key's shard
+    client.get("key1").get();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import {GlideClusterClient} from "@valkey/valkey-glide";
+
+    const addresses = [
+        {
+            host: "address.example.com",
+            port: 6379
+        }
+    ];
+
+    const client = await GlideClusterClient.createClient({
+        addresses: addresses,
+        readFrom: "allNodes"
+    });
+    await client.set("key1", "val1");
+    // get rotates across available primary and replicas for the key's shard
+    await client.get("key1");
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        "context"
+
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+    )
+
+    func ConnectClusterWithReadStrategyAllNodes() {
+        myConfig := config.NewClusterClientConfiguration().
+            WithAddress(&config.NodeAddress{Host: "address.example.com", Port: 6379}).
+            WithReadFrom(config.ReadFromAllNodes)
+
+        client, _ := glide.NewClusterClient(myConfig)
+
+        client.Set(context.Background(), "key1", "val1")
+
+        // Get rotates across available primary and replicas for the key's shard
+        client.Get(context.Background(),"key1")
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using static Valkey.Glide.ConnectionConfiguration;
+
+    var config = new ClusterClientConfigurationBuilder()
+        .WithAddress("address.example.com", 6379)
+        .WithReadFrom(new ReadFrom(ReadFromStrategy.AllNodes))
+        .Build();
+
+    await using var client = await GlideClusterClient.CreateClient(config);
+    await client.SetAsync("key1", "val1");
+
+    // GetAsync rotates across available primary and replicas for the key's shard
+    await client.GetAsync("key1");
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ### Prefer Replica
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClient,
@@ -38,13 +161,14 @@ Valkey GLIDE provides support for the following read strategies, allowing you to
     # get will read from one of the replicas
     await client.get("key1")
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClusterClient;
     import glide.api.models.configuration.GlideClusterClientConfiguration;
     import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.ReadFrom;
 
     GlideClusterClientConfiguration config = GlideClusterClientConfiguration.builder()
         .address(NodeAddress.builder()
@@ -60,9 +184,9 @@ Valkey GLIDE provides support for the following read strategies, allowing you to
     // get will read from one of the replicas
     client.get("key1").get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClusterClient} from "@valkey/valkey-glide";
 
@@ -81,9 +205,9 @@ Valkey GLIDE provides support for the following read strategies, allowing you to
     // get will read from one of the replicas
     await client.get("key1");
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
         "context"
@@ -105,9 +229,9 @@ Valkey GLIDE provides support for the following read strategies, allowing you to
         client.Get(context.Background(),"key1")
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -123,9 +247,9 @@ Valkey GLIDE provides support for the following read strategies, allowing you to
     // GetAsync will read from one of the replicas
     await client.GetAsync("key1");
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     $addresses = [
         ['host' => 'address.example.com', 'port' => 6379]
@@ -140,15 +264,31 @@ Valkey GLIDE provides support for the following read strategies, allowing you to
     // get will read from one of the replicas
     $client->get('key1');
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true,
+      read_from: Valkey::ReadFrom::PREFER_REPLICA
+    )
+
+    client.set("key1", "val1")
+    # get will read from one of the replicas
+    client.get("key1")
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ### AZ Affinity
 
-When using the AZ Affinity read strategy, the `clientAz` setting is required to ensure that readonly commands are directed to replicas within the specified availability zone if they exist.
+When using the AZ Affinity read strategy, the client AZ setting is required to ensure that readonly commands are directed to replicas within the specified availability zone if they exist. Reads fall back to other available replicas, then to the primary only if no replica is available.
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClient,
@@ -165,13 +305,14 @@ When using the AZ Affinity read strategy, the `clientAz` setting is required to 
     # get will read from one of the replicas in the same client's availability zone if they exist
     await client.get("key1")
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClusterClient;
     import glide.api.models.configuration.GlideClusterClientConfiguration;
     import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.ReadFrom;
 
     GlideClusterClientConfiguration config = GlideClusterClientConfiguration.builder()
         .address(NodeAddress.builder()
@@ -188,9 +329,9 @@ When using the AZ Affinity read strategy, the `clientAz` setting is required to 
     // get will read from one of the replicas in the same client's availability zone if they exist
     client.get("key1").get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClusterClient} from "@valkey/valkey-glide";
 
@@ -203,16 +344,16 @@ When using the AZ Affinity read strategy, the `clientAz` setting is required to 
 
     const client = await GlideClusterClient.createClient({
         addresses: addresses,
-        readFrom: "AZAffinity" as ReadFrom,
+        readFrom: "AZAffinity",
         clientAz: "us-east-1a",
     });
     await client.set("key1", "val1");
     // get will read from one of the replicas in the same client's availability zone if they exist
     await client.get("key1");
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
         "context"
@@ -235,9 +376,9 @@ When using the AZ Affinity read strategy, the `clientAz` setting is required to 
         client.Get(context.Background(),"key1")
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -253,9 +394,9 @@ When using the AZ Affinity read strategy, the `clientAz` setting is required to 
     // GetAsync will read from one of the replicas in the same client's availability zone if they exist
     await client.GetAsync("key1");
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     $addresses = [
         ['host' => 'address.example.com', 'port' => 6379]
@@ -271,15 +412,34 @@ When using the AZ Affinity read strategy, the `clientAz` setting is required to 
     // get will read from one of the replicas in the same client's availability zone if they exist
     $client->get('key1');
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true,
+      read_from: Valkey::ReadFrom::AZ_AFFINITY,
+      client_az: "us-east-1a"
+    )
+
+    client.set("key1", "val1")
+    # get will read from one of the replicas in the same client's availability zone if they exist
+    client.get("key1")
+    ```
+  </ClientTab>
+</ClientTabs>
 
 ### AZ Affinity Replicas and Primary Read Strategy
 
-When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` setting is required to ensure that readonly commands are directed to replicas or the primary within the specified availability zone if they exist.
+When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` setting is required to ensure that readonly commands are directed to replicas or the primary within the specified availability zone if they exist. In cluster mode, reads prefer local replicas, then the local primary, then any available replica, and use the primary only when no replica is available. If the only available local node is the primary, it receives reads even when remote replicas are available.
 
-<Tabs syncKey="progLangInExamples">
-  <TabItem label="Python">
+In standalone mode, the final fallback instead rotates across all available primary and replica nodes. Local replicas still take priority over the local primary.
+
+<ClientTabs>
+  <ClientTab slot="python">
     ```python
     from glide import (
         GlideClusterClient,
@@ -293,16 +453,17 @@ When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` se
 
     client = await GlideClusterClient.create(client_config)
     await client.set("key1", "val1")
-    # get will read from one of the replicas or the primary in the same client's availability zone if they exist
+    # get prefers local replicas, then the local primary, then remote replicas, then the primary
     await client.get("key1")
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Java">
+  <ClientTab slot="java">
     ```java
     import glide.api.GlideClusterClient;
     import glide.api.models.configuration.GlideClusterClientConfiguration;
     import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.ReadFrom;
 
     GlideClusterClientConfiguration config = GlideClusterClientConfiguration.builder()
         .address(NodeAddress.builder()
@@ -316,12 +477,12 @@ When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` se
 
     client.set("key1", "val1").get();
 
-    // get will read from one of the replicas or the primary in the same client's availability zone if they exist
+    // get prefers local replicas, then the local primary, then remote replicas, then the primary
     client.get("key1").get();
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Node">
+  <ClientTab slot="node">
     ```typescript
     import {GlideClusterClient} from "@valkey/valkey-glide";
 
@@ -334,16 +495,16 @@ When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` se
 
     const client = await GlideClusterClient.createClient({
         addresses: addresses,
-        readFrom: "AZAffinityReplicasAndPrimary" as ReadFrom,
+        readFrom: "AZAffinityReplicasAndPrimary",
         clientAz: "us-east-1a",
     });
     await client.set("key1", "val1");
-    // get will read from one of the replicas or the primary in the same client's availability zone if they exist
+    // get prefers local replicas, then the local primary, then remote replicas, then the primary
     await client.get("key1");
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="Go">
+  <ClientTab slot="go">
     ```go
     import (
         "context"
@@ -362,13 +523,13 @@ When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` se
 
         client.Set(context.Background(), "key1", "val1")
 
-        // Get will read from one of the replicas or the primary in the same client's availability zone if they exist
+        // Get prefers local replicas, then the local primary, then remote replicas, then the primary
         client.Get(context.Background(),"key1")
     }
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="C#">
+  <ClientTab slot="csharp">
     ```csharp
     using Valkey.Glide;
     using static Valkey.Glide.ConnectionConfiguration;
@@ -381,12 +542,12 @@ When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` se
     await using var client = await GlideClusterClient.CreateClient(config);
     await client.SetAsync("key1", "val1");
 
-    // GetAsync will read from one of the replicas or the primary in the same client's availability zone if they exist
+    // GetAsync prefers local replicas, then the local primary, then remote replicas, then the primary
     await client.GetAsync("key1");
     ```
-  </TabItem>
+  </ClientTab>
 
-  <TabItem label="PHP">
+  <ClientTab slot="php">
     ```php
     $addresses = [
         ['host' => 'address.example.com', 'port' => 6379]
@@ -399,8 +560,177 @@ When using the AZ Affinity Replicas and Primary read strategy, the `clientAz` se
     );
 
     $client->set('key1', 'val1');
-    // get will read from one of the replicas or the primary in the same client's availability zone if they exist
+    // get prefers local replicas, then the local primary, then remote replicas, then the primary
     $client->get('key1');
     ```
-  </TabItem>
-</Tabs>
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    require "valkey"
+
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true,
+      read_from: Valkey::ReadFrom::AZ_AFFINITY_REPLICAS_AND_PRIMARY,
+      client_az: "us-east-1a"
+    )
+
+    client.set("key1", "val1")
+    # get prefers local replicas, then the local primary, then remote replicas, then the primary
+    client.get("key1")
+    ```
+  </ClientTab>
+</ClientTabs>
+
+### AZ Affinity All Nodes
+
+When using the AZ Affinity All Nodes read strategy, the `clientAz` setting is required to ensure that readonly commands are spread equally across all nodes (primary and replicas) within the specified availability zone if they exist. Unlike AZ Affinity Replicas and Primary, the local primary is an equal member of the rotation rather than a fallback, so it shares reads even when local replicas are available. If no local node is available, reads rotate across all available primary and replica nodes for the key's shard, including a remote primary even when remote replicas are available.
+
+Compared with AZ Affinity Replicas and Primary in cluster mode:
+
+* A local primary shares reads while local replicas are also available.
+* If no local node is available, a remote primary shares reads with remote replicas.
+* If the only available local node is the primary, both strategies use it; this case is unchanged.
+
+Standalone clients use the same local-first, all-node rotation. However, including the primary in the final fallback pool is already the behavior of standalone AZ Affinity Replicas and Primary. See [command routing](/concepts/client-features/command-routing/#read-strategy) for the comparison.
+
+<ClientTabs>
+  <ClientTab slot="python">
+    ```python
+    from glide import (
+        GlideClusterClient,
+        GlideClusterClientConfiguration,
+        NodeAddress,
+        ReadFrom
+    )
+
+    addresses = [NodeAddress(host="address.example.com", port=6379)]
+    client_config = GlideClusterClientConfiguration(addresses, read_from=ReadFrom.AZ_AFFINITY_ALL_NODES, client_az="us-east-1a")
+
+    client = await GlideClusterClient.create(client_config)
+    await client.set("key1", "val1")
+    # get will read from one of the nodes (primary or replicas) in the same client's availability zone if they exist
+    await client.get("key1")
+    ```
+  </ClientTab>
+
+  <ClientTab slot="java">
+    ```java
+    import glide.api.GlideClusterClient;
+    import glide.api.models.configuration.GlideClusterClientConfiguration;
+    import glide.api.models.configuration.NodeAddress;
+    import glide.api.models.configuration.ReadFrom;
+
+    GlideClusterClientConfiguration config = GlideClusterClientConfiguration.builder()
+        .address(NodeAddress.builder()
+            .host("address.example.com")
+            .port(6379)
+            .build())
+        .readFrom(ReadFrom.AZ_AFFINITY_ALL_NODES)
+        .clientAZ("us-east-1a")
+        .build();
+    GlideClusterClient client = GlideClusterClient.createClient(config).get();
+
+    client.set("key1", "val1").get();
+
+    // Rotate across local primary and replicas; if none are available,
+    // rotate across all available primary and replicas for the key's shard.
+    client.get("key1").get();
+    ```
+  </ClientTab>
+
+  <ClientTab slot="node">
+    ```typescript
+    import { GlideClusterClient } from "@valkey/valkey-glide";
+
+    const client = await GlideClusterClient.createClient({
+        addresses: [{ host: "address.example.com", port: 6379 }],
+        readFrom: "AZAffinityAllNodes",
+        clientAz: "us-east-1a",
+    });
+
+    await client.get("key1");
+    ```
+  </ClientTab>
+
+  <ClientTab slot="go">
+    ```go
+    import (
+        "context"
+
+        glide "github.com/valkey-io/valkey-glide/go/v2"
+        "github.com/valkey-io/valkey-glide/go/v2/config"
+    )
+
+    func ConnectClusterWithReadStrategyAZAffinityAllNodes() {
+        myConfig := config.NewClusterClientConfiguration().
+            WithAddress(&config.NodeAddress{Host: "address.example.com", Port: 6379}).
+            WithReadFrom(config.AzAffinityAllNodes).
+            WithClientAZ("us-east-1a")
+
+        client, _ := glide.NewClusterClient(myConfig)
+        client.Get(context.Background(), "key1")
+    }
+    ```
+  </ClientTab>
+
+  <ClientTab slot="csharp">
+    ```csharp
+    using Valkey.Glide;
+    using static Valkey.Glide.ConnectionConfiguration;
+
+    var config = new ClusterClientConfigurationBuilder()
+        .WithAddress("address.example.com", 6379)
+        .WithReadFrom(new ReadFrom(ReadFromStrategy.AzAffinityAllNodes, "us-east-1a"))
+        .Build();
+
+    await using var client = await GlideClusterClient.CreateClient(config);
+    await client.GetAsync("key1");
+    ```
+  </ClientTab>
+
+  <ClientTab slot="php">
+    ```php
+    $client = new ValkeyGlideCluster(
+        addresses: [['host' => 'address.example.com', 'port' => 6379]],
+        read_from: ValkeyGlide::READ_FROM_AZ_AFFINITY_ALL_NODES,
+        client_az: 'us-east-1a'
+    );
+
+    $client->get('key1');
+    ```
+  </ClientTab>
+
+  <ClientTab slot="ruby">
+    ```ruby
+    client = Valkey.new(
+      nodes: [{ host: "address.example.com", port: 6379 }],
+      cluster_mode: true,
+      read_from: Valkey::ReadFrom::AZ_AFFINITY_ALL_NODES,
+      client_az: "us-east-1a"
+    )
+
+    client.get("key1")
+    ```
+  </ClientTab>
+</ClientTabs>
+
+### PHPRedis cluster failover option
+
+`ValkeyGlideCluster` uses primary reads by default for PHPRedis-style construction. `OPT_SLAVE_FAILOVER` maps PHPRedis failover modes to GLIDE read strategies:
+
+| PHP option | GLIDE read strategy |
+| --- | --- |
+| `FAILOVER_NONE` or `FAILOVER_ERROR` | Primary |
+| `FAILOVER_DISTRIBUTE` | All Nodes |
+| `FAILOVER_DISTRIBUTE_SLAVES` | Prefer Replica |
+
+```php
+$cluster->setOption(
+    ValkeyGlideCluster::OPT_SLAVE_FAILOVER,
+    ValkeyGlideCluster::FAILOVER_DISTRIBUTE_SLAVES
+);
+```
+
+Changing this option recreates the underlying client. It returns `false` while keys are watched, inside `MULTI` or a pipeline, while subscribed, or for a persistent client. Call `getLastError()` for the reason.
