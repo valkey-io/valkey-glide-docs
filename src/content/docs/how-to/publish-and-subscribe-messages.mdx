@@ -321,6 +321,21 @@ No special configuration is needed at client creation time — you can subscribe
     ```
 
     When `OPT_PREFIX` is set, PHP prefixes shard channels before sending them. The callback receives the prefixed channel name, but `sunsubscribe()` accepts the original unprefixed name passed to `ssubscribe()`.
+
+    :::caution[psubscribe() callback argument order]
+    By default, `psubscribe()` callbacks receive `($client, $channel, $message, $pattern)`, and each call with at least one pattern raises an `E_DEPRECATED` notice. Enable `ValkeyGlide::OPT_PSUBSCRIBE_PHPREDIS_ORDER` to receive the PHPRedis order `($client, $pattern, $channel, $message)` and silence the notice. In GLIDE 2.0, the PHPRedis order becomes the default order. The option is available on `ValkeyGlide` and `ValkeyGlideCluster`, and every new client object starts with it off, including when it reuses a persistent connection. See the [PHPRedis migration guide](/migration/php/phpredis/#pubsub).
+
+    ```php
+    $client->setOption(ValkeyGlide::OPT_PSUBSCRIBE_PHPREDIS_ORDER, true);
+
+    $client->psubscribe(['chat*', 'event*'], function ($client, $pattern, $channel, $message) {
+        echo "[$pattern] $channel: $message\n";
+        $client->punsubscribe([$pattern]);
+    });
+    ```
+
+    `subscribe()` and `ssubscribe()` callbacks are unchanged: `($client, $channel, $message)`.
+    :::
   </ClientTab>
 
   <ClientTab slot="csharp">
@@ -1186,6 +1201,8 @@ Prior to GLIDE 2.3, runtime unsubscribing is not available. Subscriptions are re
         // $client->sunsubscribe();
     });
     ```
+
+    For the PHPRedis `psubscribe()` argument order, see the PHP note under [Dynamic Subscriptions](#dynamic-subscriptions-glide-23).
   </ClientTab>
 
   <ClientTab slot="csharp">
