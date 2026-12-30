@@ -86,6 +86,40 @@ These clients ignore `GLIDE_TOKIO_WORKER_THREADS`. Where a client has its own wa
 | Rust, async API | Your runtime's configuration. | Your application's Tokio runtime. |
 | Python sync, Ruby, PHP | None. Run more processes to scale. | The calling thread, plus one background runtime thread. |
 
+## CPU Idle States
+
+When a CPU has nothing to run, Linux can put it into a deep idle state (C6 on Intel). Waking a thread on a CPU in C6 takes 100 to 200 µs, against about 5 µs from a light idle state. Every GLIDE request wakes several threads in turn: your application thread, the client's runtime thread and the server. When requests are sent one at a time, those threads idle between requests, and each wake that lands on a CPU in C6 adds its exit latency to the request.
+
+This mostly affects applications that send one request at a time, or that have long round trips, on hosts whose CPUs expose C6 (bare metal, and cloud instances that expose C-states). In our tests on a 32-vCPU EC2 host with C6 and a 3-node cluster running on the same host, sequential Python async requests that went to a different node each time ran 2 to 7 times slower than requests to one node, and a request with a 300 µs round trip took about 2.5 times as long. Limiting idle states brought both back to the expected latency. Workloads with many concurrent requests keep the CPUs busy and are rarely affected.
+
+### Check whether your host is affected
+
+List the idle states the CPUs can enter, with their exit latency in microseconds:
+
+```bash
+for s in /sys/devices/system/cpu/cpu0/cpuidle/state*; do
+  echo "$(cat $s/name) $(cat $s/latency)"
+done
+```
+
+If a state with an exit latency of 100 µs or more is listed (for example `C6 190`), and sequential latency is much higher or less stable than the network round trip explains, idle states are a likely cause.
+
+### Limit idle states
+
+On latency-sensitive client hosts, disable the deep idle states with one of the following. Each keeps the light idle states, so idle CPUs still save some power.
+
+* `sudo cpupower idle-set -D 10` disables every idle state with an exit latency of 10 µs or more, until the next reboot.
+* The `latency-performance` profile of [tuned](https://tuned-project.org/) (`sudo tuned-adm profile latency-performance`) limits idle states and keeps the setting across reboots.
+* An application can hold its own limit while it runs by keeping `/dev/cpu_dma_latency` open with a limit in microseconds written to it, as a binary 32-bit integer or a hex string such as `0x0000000a` (10 µs). Writing 0 turns off the light idle states too. The device is writable only by root by default.
+
+Deep idle states save power. Limiting them raises the host's power use, so apply it only where latency matters, and measure with your own workload first.
+
+## CPU Pinning
+
+Pinning a client process to one CPU (for example `taskset -c 3 python app.py`, or a container's `--cpuset-cpus`) runs all of its threads on that CPU, so each hand-off between the client's threads happens on a CPU that is already awake instead of waking an idle one. In our tests on a host with C6, a Python process that sent one request at a time ran faster pinned to one CPU than unpinned, and never showed the slowdown described in [CPU Idle States](#cpu-idle-states).
+
+Pinning also caps the process at the CPUs you give it. Pin only processes that do not need more than one core, such as a Python process that sends one request at a time. For processes that need more cores, limit idle states instead. When the client and the Valkey server share a host, keep them on separate CPUs.
+
 ## Java: Order of Commands Sent Without Awaiting
 
 If one thread sends several commands without waiting for each reply, the Java client does not guarantee that they reach the server in the order they were sent. This happens with the default of one worker thread, and much more often with more workers. In our tests, sending 1,000 `RPUSH` commands to one key from one thread without awaiting put about 2% of neighbouring commands out of order with 1 worker, about 20% with 2 workers and about 31% with 4 workers.
